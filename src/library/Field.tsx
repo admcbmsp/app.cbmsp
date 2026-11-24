@@ -2,7 +2,7 @@ import { ReactNode, useId } from 'react';
 import { cn } from './utils/cn';
 import { fieldErrorClasses, fieldHelperClasses, fieldLabelClasses } from './utils/fieldStyles';
 
-export type FieldProps = {
+export interface FieldProps {
   label?: ReactNode;
   description?: ReactNode;
   error?: ReactNode;
@@ -10,7 +10,7 @@ export type FieldProps = {
   id?: string;
   children: ReactNode;
   className?: string;
-};
+}
 
 export function Field({
   label,

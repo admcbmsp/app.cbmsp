@@ -3,12 +3,12 @@ import { cn } from './utils/cn';
 
 export type BadgeVariant = 'neutral' | 'info' | 'success' | 'warning' | 'danger';
 
-export type BadgeProps = HTMLAttributes<HTMLSpanElement> & {
+export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
   variant?: BadgeVariant;
   size?: 'sm' | 'md';
   dot?: boolean;
   children: ReactNode;
-};
+}
 
 const variantClasses: Record<BadgeVariant, string> = {
   neutral: 'bg-slate-100 text-slate-600 ring-slate-500/20',

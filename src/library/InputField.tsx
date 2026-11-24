@@ -1,9 +1,9 @@
 import { forwardRef, InputHTMLAttributes, useId } from 'react';
 import { Field } from './Field';
-import { FieldMetaProps } from './types';
+import type { FieldMetaProps } from './types';
 import { getFieldInputClasses } from './utils/fieldStyles';
 
-export type InputFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'id'> & FieldMetaProps;
+export interface InputFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'id'>, FieldMetaProps {}
 
 export const InputField = forwardRef<HTMLInputElement, InputFieldProps>(function InputField(
   {

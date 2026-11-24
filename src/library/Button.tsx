@@ -2,14 +2,14 @@ import { ButtonHTMLAttributes, ReactNode } from 'react';
 import { cn } from './utils/cn';
 import { ButtonSize, ButtonVariant, getButtonClasses } from './utils/buttonStyles';
 
-export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
+export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
   size?: ButtonSize;
   loading?: boolean;
   fullWidth?: boolean;
   leftIcon?: ReactNode;
   rightIcon?: ReactNode;
-};
+}
 
 function LoadingSpinner() {
   return <span aria-hidden="true" className="h-4 w-4 animate-spin rounded-full border-2 border-current border-r-transparent" />;

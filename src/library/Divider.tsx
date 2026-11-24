@@ -1,9 +1,9 @@
 import { HTMLAttributes } from 'react';
 import { cn } from './utils/cn';
 
-export type DividerProps = HTMLAttributes<HTMLHRElement> & {
+export interface DividerProps extends HTMLAttributes<HTMLHRElement> {
   orientation?: 'horizontal' | 'vertical';
-};
+}
 
 export function Divider({ orientation = 'horizontal', className, ...props }: DividerProps) {
   return (

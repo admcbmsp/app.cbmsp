@@ -1,11 +1,11 @@
 import { forwardRef, TextareaHTMLAttributes, useId } from 'react';
 import { Field } from './Field';
-import { FieldMetaProps } from './types';
+import type { FieldMetaProps } from './types';
 import { COLOR_TRANSITION_CLASS } from '../theme/motion';
 import { cn } from './utils/cn';
 import { fieldInputStateClasses } from './utils/fieldStyles';
 
-export type TextAreaFieldProps = Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'id'> & FieldMetaProps;
+export interface TextAreaFieldProps extends Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'id'>, FieldMetaProps {}
 
 export const TextAreaField = forwardRef<HTMLTextAreaElement, TextAreaFieldProps>(function TextAreaField(
   { label, description, error, required, id, fieldClassName, className, ...props },

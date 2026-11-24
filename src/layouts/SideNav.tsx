@@ -1,33 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { Icon, IconButton, IconName, cn } from '../library';
+import { Icon, IconButton, cn } from '../library';
+import type { IconName } from '../library';
 import { COLOR_TRANSITION_CLASS } from '../theme/motion';
-import type { ApiAppUserDto as AppUser } from '../types/api';
+import type { ApiAppUserDto as AppUser } from '../services/api/dto';
 import type { AppPage } from '../types/app';
 import { getInitials, getRoleLabel } from '../utils/inventory';
+import type { SideNavProps } from './SideNav.types';
 
 const sideNavId = 'inventory-side-navigation';
 const closingDurationMs = 300;
-
-type NavigationItem = {
-  id: AppPage;
-  href: `#${AppPage}`;
-  icon: IconName;
-  label: string;
-};
-
-export type SideNavProps = {
-  isClosing: boolean;
-  isVisible: boolean;
-  navigation: ReadonlyArray<NavigationItem>;
-  navigationLabel: string;
-  user: AppUser;
-  onClose: () => void;
-  onClosed: () => void;
-  onExportAll: () => void;
-  onLogout: () => void;
-  onNavigate: (page: AppPage) => void;
-  page: AppPage;
-};
 
 export function SideNav({
   isClosing,

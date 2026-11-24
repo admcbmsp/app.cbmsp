@@ -1,9 +1,9 @@
 import { HTMLAttributes } from 'react';
 import { cn } from './utils/cn';
 
-export type ContainerProps = HTMLAttributes<HTMLDivElement> & {
+export interface ContainerProps extends HTMLAttributes<HTMLDivElement> {
   size?: 'sm' | 'md' | 'lg' | 'xl' | 'full';
-};
+}
 
 const sizeClasses = {
   sm: 'max-w-2xl',

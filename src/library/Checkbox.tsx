@@ -4,14 +4,14 @@ import { COLOR_TRANSITION_CLASS } from '../theme/motion';
 import { cn } from './utils/cn';
 import { fieldErrorClasses, fieldHelperClasses } from './utils/fieldStyles';
 
-export type CheckboxProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'id' | 'type'> & {
+export interface CheckboxProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'id' | 'type'> {
   label: ReactNode;
   description?: ReactNode;
   error?: ReactNode;
   required?: boolean;
   id?: string;
   fieldClassName?: string;
-};
+}
 
 export function Checkbox({
   label,

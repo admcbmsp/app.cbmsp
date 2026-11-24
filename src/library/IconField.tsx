@@ -1,13 +1,13 @@
 import { forwardRef, InputHTMLAttributes, ReactNode, useId } from 'react';
 import { Field } from './Field';
-import { FieldMetaProps } from './types';
+import type { FieldMetaProps } from './types';
 import { cn } from './utils/cn';
 import { getFieldInputClasses } from './utils/fieldStyles';
 
-export type IconFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'id'> & FieldMetaProps & {
+export interface IconFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'id'>, FieldMetaProps {
   icon: ReactNode;
   iconLabel?: string;
-};
+}
 
 export const IconField = forwardRef<HTMLInputElement, IconFieldProps>(function IconField(
   {

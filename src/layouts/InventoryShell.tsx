@@ -1,12 +1,13 @@
-import { ReactNode, useCallback, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Icon, IconButton } from '../library';
-import { ThemeMode } from '../theme/theme';
-import type { ApiAppUserDto as AppUser } from '../types/api';
+import type { ThemeMode } from '../theme/theme';
+import type { ApiAppUserDto as AppUser } from '../services/api/dto';
 import type { AppPage } from '../types/app';
 import { getInitials, getRoleLabel } from '../utils/inventory';
 import { SideNav } from './SideNav';
+import type { InventoryShellProps, PageDetails } from './InventoryShell.types';
 
-const pageDetails: Record<AppPage, { label: string; description: string }> = {
+const pageDetails: Record<AppPage, PageDetails> = {
   dashboard: {
     label: 'Visão geral',
     description: 'Acompanhe o panorama do patrimônio operacional.',
@@ -21,17 +22,6 @@ const navigation = [
   { id: 'dashboard', href: '#dashboard', icon: 'dashboard', label: 'Visão geral' },
   { id: 'inventory', href: '#inventory', icon: 'archive', label: 'Estoque patrimonial' },
 ] as const;
-
-export type InventoryShellProps = {
-  user: AppUser;
-  page: AppPage;
-  onNavigate: (page: AppPage) => void;
-  onLogout: () => void;
-  onExportAll: () => void;
-  theme: ThemeMode;
-  onToggleTheme: () => void;
-  children: ReactNode;
-};
 
 export function InventoryShell({ user, page, onNavigate, onLogout, onExportAll, theme, onToggleTheme, children }: InventoryShellProps) {
   const [sideNavVisible, setSideNavVisible] = useState(false);

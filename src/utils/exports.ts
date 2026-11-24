@@ -1,8 +1,6 @@
-export type ExportColumn<T> = {
-  key: string;
-  label: string;
-  getValue: (row: T) => string;
-};
+import type { ExportColumn } from './exports.types';
+
+export type { ExportColumn } from './exports.types';
 
 const normalizeForPdf = (value: string) => value
   .normalize('NFD')

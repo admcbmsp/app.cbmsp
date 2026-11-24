@@ -3,14 +3,14 @@ import { COLOR_TRANSITION_CLASS } from '../theme/motion';
 import { cn } from './utils/cn';
 import { fieldErrorClasses, fieldHelperClasses, fieldLabelClasses } from './utils/fieldStyles';
 
-export type RadioOption = {
+export interface RadioOption {
   value: string;
   label: ReactNode;
   description?: ReactNode;
   disabled?: boolean;
-};
+}
 
-export type RadioGroupProps = {
+export interface RadioGroupProps {
   label?: ReactNode;
   description?: ReactNode;
   error?: ReactNode;
@@ -23,7 +23,7 @@ export type RadioGroupProps = {
   onChange?: (value: string) => void;
   orientation?: 'vertical' | 'horizontal';
   className?: string;
-};
+}
 
 export function RadioGroup({
   label,

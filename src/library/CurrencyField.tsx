@@ -1,12 +1,12 @@
 import { forwardRef, InputHTMLAttributes, useId } from 'react';
 import { Field } from './Field';
-import { FieldMetaProps } from './types';
+import type { FieldMetaProps } from './types';
 import { cn } from './utils/cn';
 import { getFieldInputClasses } from './utils/fieldStyles';
 
-export type CurrencyFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'id' | 'type'> & FieldMetaProps & {
+export interface CurrencyFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'id' | 'type'>, FieldMetaProps {
   currencySymbol?: string;
-};
+}
 
 export const CurrencyField = forwardRef<HTMLInputElement, CurrencyFieldProps>(function CurrencyField(
   {

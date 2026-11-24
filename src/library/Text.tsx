@@ -1,12 +1,12 @@
 import { HTMLAttributes } from 'react';
 import { cn } from './utils/cn';
 
-export type TextProps = HTMLAttributes<HTMLElement> & {
+export interface TextProps extends HTMLAttributes<HTMLElement> {
   as?: 'p' | 'span' | 'div';
   size?: 'xs' | 'sm' | 'md' | 'lg';
   tone?: 'default' | 'muted' | 'subtle' | 'danger' | 'success';
   weight?: 'normal' | 'medium' | 'semibold' | 'bold';
-};
+}
 
 const sizeClasses = {
   xs: 'text-xs leading-5',

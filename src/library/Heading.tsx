@@ -3,9 +3,9 @@ import { cn } from './utils/cn';
 
 export type HeadingLevel = 1 | 2 | 3 | 4 | 5 | 6;
 
-export type HeadingProps = HTMLAttributes<HTMLHeadingElement> & {
+export interface HeadingProps extends HTMLAttributes<HTMLHeadingElement> {
   level?: HeadingLevel;
-};
+}
 
 const levelClasses: Record<HeadingLevel, string> = {
   1: 'text-4xl font-semibold tracking-tight text-slate-950 sm:text-5xl',

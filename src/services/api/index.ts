@@ -6,8 +6,9 @@ import type {
   InventoryQueryDto,
   InventoryWritePayloadDto,
   PagedResultDto,
-} from '../types/api';
-import { getSupabaseClient } from './supabase';
+} from './dto';
+import type { ApiFieldErrorDto, ApiProblemDto } from './dto';
+import { getSupabaseClient } from '../supabase';
 
 const API_BASE_URL = (process.env.REACT_APP_API_BASE_URL || 'http://localhost:8081').replace(/\/$/, '');
 export const ACCESS_RESTRICTION_MESSAGE = 'O cadastro é restrito a integrantes do Corpo de Bombeiros Militar do Estado de São Paulo. Se você é elegível, entre em contato com o administrador e informe o e-mail usado para entrar.';
@@ -15,9 +16,9 @@ export const ACCESS_RESTRICTION_MESSAGE = 'O cadastro é restrito a integrantes 
 export class ApiError extends Error {
   status: number;
   code?: string;
-  fieldErrors: Array<{ field: string; message: string }>;
+  fieldErrors: ApiFieldErrorDto[];
 
-  constructor(status: number, message: string, code?: string, fieldErrors: Array<{ field: string; message: string }> = []) {
+  constructor(status: number, message: string, code?: string, fieldErrors: ApiFieldErrorDto[] = []) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
@@ -26,16 +27,9 @@ export class ApiError extends Error {
   }
 }
 
-type ProblemResponse = {
-  title?: string;
-  detail?: string;
-  code?: string;
-  errors?: Array<{ field: string; message: string }>;
-};
-
-type ReadOptions = {
+interface ReadOptions {
   signal?: AbortSignal;
-};
+}
 
 function isAbortError(error: unknown): boolean {
   return typeof error === 'object'
@@ -77,9 +71,9 @@ async function request<T>(path: string, init: RequestInit = {}, accessToken?: st
   }
 
   if (!response.ok) {
-    let problem: ProblemResponse = {};
+    let problem: ApiProblemDto = {};
     try {
-      problem = await response.json() as ProblemResponse;
+      problem = await response.json() as ApiProblemDto;
     } catch (error) {
       if (isAbortError(error)) {
         throw error;

@@ -11,8 +11,14 @@ import type {
   InventoryHistoryEntryDto as InventoryHistoryEntry, InventoryItemDto as InventoryItem,
   InventoryQueryDto as InventoryQuery, InventoryWritePayloadDto as InventoryWritePayload,
   PagedResultDto as PagedResult,
-} from './types/api';
+} from './services/api/dto';
 import type { ItemState, ItemStatus, OperationalStatus } from './types/domain';
+import type {
+  AuthErrorShape, AuthMessage, ColumnKey, DashboardProps, ExportModalProps,
+  HistoryDrawerProps, InventoryColumn, InventoryFormState, InventoryModalState,
+  InventoryPageProps, ItemModalProps, LoginScreenProps, NullableOperationalProps,
+  NullableStateProps, StatusBadgeProps, Toast,
+} from './App.types';
 import {
   ACCESS_RESTRICTION_MESSAGE, ApiError, createInventoryItem, getAppProfile, listAllHistory, listAllInventory,
   listCatalog, listInventory, reviewInventoryItem, updateInventoryItem,
@@ -25,17 +31,14 @@ import {
   getTypeIcon,
 } from './utils/inventory';
 import { createCsvContent, createPdfContent, downloadTextFile } from './utils/exports';
-import type { ExportColumn } from './utils/exports';
+import type { ExportColumn } from './utils/exports.types';
 import { applyTheme, getInitialTheme } from './theme/theme';
 import type { ThemeMode } from './theme/theme';
 
-type Toast = { message: string; tone: 'success' | 'info' } | null;
-type AuthMessage = { text: string; tone: 'error' | 'info' } | null;
-type ColumnKey = 'item' | 'uuid' | 'type' | 'sgb' | 'eb' | 'internalLocation' | 'state' | 'operationalStatus' | 'quantidade' | 'valor' | 'status' | 'lastTimeTouched';
 const statuses: ItemStatus[] = ['active', 'pending', 'rejected', 'deactivated'];
 const states: ItemState[] = ['novo', 'bom', 'regular'];
 const operationalStatuses: OperationalStatus[] = ['operacional', 'em-manutencao', 'inservivel', 'em-transito'];
-const columns: Array<{ key: ColumnKey; label: string }> = [
+const columns: InventoryColumn[] = [
   { key: 'item', label: 'Item e patrimônio' }, { key: 'uuid', label: 'UUID' }, { key: 'type', label: 'Catálogo' },
   { key: 'sgb', label: 'SGB' }, { key: 'eb', label: 'EB' }, { key: 'internalLocation', label: 'Localização interna' },
   { key: 'state', label: 'Condição' }, { key: 'operationalStatus', label: 'Status operacional' },
@@ -56,17 +59,13 @@ function IconButton({ size = 'sm', ...props }: IconButtonProps) {
   return <PrimitiveIconButton size={size} {...props} />;
 }
 
-function StatusBadge({ status }: { status: ItemStatus }) {
+function StatusBadge({ status }: StatusBadgeProps) {
   return <Badge dot className={getStatusClasses(status)}>{getStatusLabel(status)}</Badge>;
 }
-function NullableState({ state }: { state: ItemState | null }) { return state ? <Badge className={getStateClasses(state)}>{getStateLabel(state)}</Badge> : <span className="text-xs text-slate-400">Não informado</span>; }
-function NullableOperational({ status }: { status: OperationalStatus | null }) { return status ? <Badge className={getOperationalStatusClasses(status)}>{getOperationalStatusLabel(status)}</Badge> : <span className="text-xs text-slate-400">Não informado</span>; }
+function NullableState({ state }: NullableStateProps) { return state ? <Badge className={getStateClasses(state)}>{getStateLabel(state)}</Badge> : <span className="text-xs text-slate-400">Não informado</span>; }
+function NullableOperational({ status }: NullableOperationalProps) { return status ? <Badge className={getOperationalStatusClasses(status)}>{getOperationalStatusLabel(status)}</Badge> : <span className="text-xs text-slate-400">Não informado</span>; }
 
-function LoginScreen({ onLogin, onSignUp, message, busy }: {
-  onLogin: (email: string, password: string) => Promise<void>;
-  onSignUp: (name: string, email: string, password: string) => Promise<void>;
-  message: AuthMessage; busy: boolean;
-}) {
+function LoginScreen({ onLogin, onSignUp, message, busy }: LoginScreenProps) {
   const [mode, setMode] = useState<'login' | 'signup'>('login');
   const [name, setName] = useState(''); const [email, setEmail] = useState(''); const [password, setPassword] = useState('');
   const submit = async (event: FormEvent<HTMLFormElement>) => {
@@ -83,11 +82,7 @@ function LoginScreen({ onLogin, onSignUp, message, busy }: {
   </div></main>;
 }
 
-function Dashboard({ user, items, loading, navigate, openHistory, approve, reject, create }: {
-  user: AppUser; items: InventoryItem[]; loading: boolean; navigate: (page: AppPage) => void;
-  openHistory: (item: InventoryItem) => void; approve: (item: InventoryItem) => void;
-  reject: (item: InventoryItem) => void; create: () => void;
-}) {
+function Dashboard({ user, items, loading, navigate, openHistory, approve, reject, create }: DashboardProps) {
   const pending = items.filter((item) => item.status === 'pending');
   const active = items.filter((item) => item.status === 'active');
   const attention = items.filter((item) => item.operationalStatus && item.operationalStatus !== 'operacional');
@@ -105,11 +100,7 @@ function Dashboard({ user, items, loading, navigate, openHistory, approve, rejec
   </>;
 }
 
-function InventoryPage({ user, refreshKey, onError, openHistory, edit, approve, reject, create, exportPage }: {
-  user: AppUser; refreshKey: number; onError: (error: unknown) => void; openHistory: (item: InventoryItem) => void;
-  edit: (item: InventoryItem) => void; approve: (item: InventoryItem) => void; reject: (item: InventoryItem) => void;
-  create: () => void; exportPage: (items: InventoryItem[], keys: ColumnKey[]) => void;
-}) {
+function InventoryPage({ user, refreshKey, onError, openHistory, edit, approve, reject, create, exportPage }: InventoryPageProps) {
   const [filters, setFilters] = useState({ q: '', status: '' as ItemStatus | '', operationalStatus: '' as OperationalStatus | '', sgb: '', eb: '', internalLocation: '' });
   const [page, setPage] = useState(0); const [result, setResult] = useState<PagedResult<InventoryItem> | null>(null); const [loadedRole, setLoadedRole] = useState<AppUser['role'] | null>(null);
   const [loading, setLoading] = useState(true); const [error, setError] = useState('');
@@ -170,23 +161,17 @@ function InventoryPage({ user, refreshKey, onError, openHistory, edit, approve, 
     </section></>;
 }
 
-function HistoryDrawer({ item, entries, loading, error, close }: { item: InventoryItem | null; entries: InventoryHistoryEntry[]; loading: boolean; error: string; close: () => void }) {
+function HistoryDrawer({ item, entries, loading, error, close }: HistoryDrawerProps) {
   if (!item) return null;
   return <div className="fixed inset-0 z-40 flex justify-end"><button type="button" aria-label="Fechar detalhes" onClick={close} className="absolute inset-0 bg-slate-950/40" /><aside className="relative flex h-full w-full max-w-xl flex-col bg-white shadow-2xl"><header className="flex justify-between border-b border-slate-100 px-6 py-5"><div><p className="text-xs font-bold uppercase text-primary">Histórico do servidor</p><h2 className="mt-2 text-xl font-semibold">Histórico de alterações</h2><p className="mt-1 text-sm text-slate-600">{item.description || item.type}</p><p className="mt-1 text-xs text-slate-500">Patrimônio {dash(item.nrPatrimonio)} · {dash(item.eb)}</p></div><IconButton label="Fechar histórico" onClick={close}><Icon name="close" className="h-5 w-5" /></IconButton></header><div className="flex-1 overflow-y-auto px-6 py-6"><div className="flex flex-wrap gap-2"><StatusBadge status={item.status} /><NullableState state={item.state} /><NullableOperational status={item.operationalStatus} /></div><div className="mt-6 rounded-2xl bg-slate-50 p-4"><p className="text-[10px] font-bold uppercase text-slate-400">Última movimentação</p><p className="mt-2 text-sm font-semibold">{formatDate(item.lastTimeTouched)}</p><p className="mt-1 text-xs text-slate-500">Eventos registrados pela API.</p></div>{loading && <p className="mt-5 text-sm text-slate-500">Carregando histórico…</p>}{error && <p role="alert" className="mt-5 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}<div className="mt-5 space-y-3">{entries.map((entry) => <article key={entry.id} className="rounded-2xl border border-slate-200 p-4"><div className="flex justify-between gap-3"><p className="text-sm font-semibold">{actionLabels[entry.action] ?? entry.action}</p><time className="text-[11px] text-slate-400">{formatDate(entry.timestamp)}</time></div><p className="mt-2 text-xs leading-5 text-slate-600">{entry.summary}</p><p className="mt-2 text-[11px] text-slate-400">Por {entry.userName || 'Usuário não identificado'}</p>{entry.documentReference && <p className="mt-1 text-[11px] text-slate-400">Documento: {entry.documentReference}</p>}</article>)}</div>{!loading && !error && entries.length === 0 && <p className="mt-5 text-sm text-slate-500">Nenhum evento de histórico disponível.</p>}</div><footer className="border-t border-slate-100 p-5"><Button variant="ghost" onClick={close} className="w-full">Fechar histórico</Button></footer></aside></div>;
 }
 
-type FormState = {
-  catalogRecordId: string; description: string; brand: string; model: string; specification: string; origin: string;
-  acquisitionDate: string; manufactureDate: string; state: ItemState | ''; operationalStatus: OperationalStatus | '';
-  valor: string; nrPatrimonio: string; sgb: string; eb: string; internalLocation: string; status: ItemStatus;
-};
-
-function ItemModal({ item, role, close, save, onApiError }: { item: InventoryItem | null; role: AppUser['role']; close: () => void; save: (payload: InventoryWritePayload, item: InventoryItem | null) => Promise<void>; onApiError: (error: unknown) => void }) {
+function ItemModal({ item, role, close, save, onApiError }: ItemModalProps) {
   const admin = canEditAdministrativeFields(role); const editing = Boolean(item);
   const [busy, setBusy] = useState(false); const [error, setError] = useState(''); const [catalogQuery, setCatalogQuery] = useState(item?.type ?? '');
   const [catalog, setCatalog] = useState<CatalogRecord[]>([]); const [catalogLoading, setCatalogLoading] = useState(false); const [catalogPage, setCatalogPage] = useState(0); const [catalogTotalPages, setCatalogTotalPages] = useState(0);
   const [selectedCatalog, setSelectedCatalog] = useState<CatalogRecord | null>(() => item ? { id: item.catalogRecordId, name: item.type, standardizedCode: null, category: null, subcategory: null, description: null } : null);
-  const [form, setForm] = useState<FormState>({ catalogRecordId: item?.catalogRecordId ?? '', description: item?.description ?? '', brand: item?.brand ?? '', model: item?.model ?? '', specification: item?.specification ?? '', origin: item?.origin ?? '', acquisitionDate: item?.acquisitionDate ?? '', manufactureDate: item?.manufactureDate ?? '', state: item?.state ?? '', operationalStatus: item?.operationalStatus ?? '', valor: item?.valor == null ? '' : String(item.valor), nrPatrimonio: item?.nrPatrimonio ?? '', sgb: item?.sgb ?? '', eb: item?.eb ?? '', internalLocation: item?.internalLocation ?? '', status: item?.status ?? 'active' });
+  const [form, setForm] = useState<InventoryFormState>({ catalogRecordId: item?.catalogRecordId ?? '', description: item?.description ?? '', brand: item?.brand ?? '', model: item?.model ?? '', specification: item?.specification ?? '', origin: item?.origin ?? '', acquisitionDate: item?.acquisitionDate ?? '', manufactureDate: item?.manufactureDate ?? '', state: item?.state ?? '', operationalStatus: item?.operationalStatus ?? '', valor: item?.valor == null ? '' : String(item.valor), nrPatrimonio: item?.nrPatrimonio ?? '', sgb: item?.sgb ?? '', eb: item?.eb ?? '', internalLocation: item?.internalLocation ?? '', status: item?.status ?? 'active' });
   useEffect(() => {
     let active = true;
     const controller = new AbortController();
@@ -199,7 +184,7 @@ function ItemModal({ item, role, close, save, onApiError }: { item: InventoryIte
     }, 180);
     return () => { active = false; window.clearTimeout(timer); controller.abort(); };
   }, [catalogQuery, catalogPage, onApiError]);
-  const set = <K extends keyof FormState>(key: K, value: FormState[K]) => setForm((current) => ({ ...current, [key]: value }));
+  const set = <K extends keyof InventoryFormState>(key: K, value: InventoryFormState[K]) => setForm((current) => ({ ...current, [key]: value }));
   const selectedOption = selectedCatalog?.id === form.catalogRecordId ? selectedCatalog : null;
   const choices = selectedOption ? [selectedOption, ...catalog.filter((record) => record.id !== selectedOption.id)] : catalog;
   const toPayload = (): InventoryWritePayload => {
@@ -226,18 +211,18 @@ function ItemModal({ item, role, close, save, onApiError }: { item: InventoryIte
     setBusy(true); try { await save(payload, item); } catch (failure) { setError(errorText(failure)); } finally { setBusy(false); }
   };
 
-  const textField = (id: string, label: string, key: keyof FormState, type = 'text') => <Input id={id} label={label} type={type} value={String(form[key])} onChange={(event) => set(key, event.target.value as never)} />;
+  const textField = (id: string, label: string, key: keyof InventoryFormState, type = 'text') => <Input id={id} label={label} type={type} value={String(form[key])} onChange={(event) => set(key, event.target.value as never)} />;
   return <div className="fixed inset-0 z-50 flex items-center justify-center p-4"><button type="button" aria-label="Fechar formulário" onClick={close} className="absolute inset-0 bg-slate-950/50" /><section className="relative flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl"><header className="border-b border-slate-100 px-6 py-5"><p className="text-xs font-bold uppercase text-primary">{editing ? 'Atualização patrimonial' : 'Novo patrimônio'}</p><h2 className="mt-2 text-xl font-semibold">{editing ? 'Editar registro' : 'Cadastrar novo item'}</h2><p className="mt-1 text-sm text-slate-500">{role === 'almoxarife' ? 'A API cria novos itens como pendentes e valida os campos do seu perfil.' : 'O servidor define status, autoria e histórico.'}</p></header><form id="inventory-item-form" onSubmit={submit} className="flex-1 overflow-y-auto px-6 py-5"><div className="grid gap-4 sm:grid-cols-2">
     {editing && !admin ? <div><label className="mb-2 block text-xs font-bold uppercase text-slate-500">Catálogo</label><div className="flex h-11 items-center rounded-xl border bg-slate-50 px-3 text-sm">{item?.type}</div></div> : <div className="sm:col-span-2"><Input id="catalog-query" label="Buscar catálogo aprovado" value={catalogQuery} onChange={(event) => { setCatalogQuery(event.target.value); setCatalogPage(0); setCatalog([]); }} placeholder="Nome ou código padronizado" /><Select label="Catálogo aprovado" id="item-catalog" required value={form.catalogRecordId} onChange={(event) => { set('catalogRecordId', event.target.value); setSelectedCatalog(catalog.find((record) => record.id === event.target.value) ?? null); }} className="mt-2"><option value="">{catalogLoading ? 'Carregando catálogo…' : 'Selecione um item'}</option>{choices.map((record) => <option key={record.id} value={record.id}>{record.name}{record.standardizedCode ? ` · ${record.standardizedCode}` : ''}</option>)}</Select>{catalogPage + 1 < catalogTotalPages && <button type="button" disabled={catalogLoading} onClick={() => setCatalogPage((current) => current + 1)} className="mt-2 text-xs font-semibold text-primary disabled:opacity-50">{catalogLoading ? 'Carregando…' : 'Carregar mais opções do catálogo'}</button>}</div>}
     {admin && <>{textField('item-description', 'Descrição física', 'description')}{textField('item-patrimony', 'Número de patrimônio', 'nrPatrimonio')}{textField('item-brand', 'Marca', 'brand')}{textField('item-model', 'Modelo', 'model')}{textField('item-value', 'Valor (R$)', 'valor', 'number')}{textField('item-origin', 'Origem', 'origin')}{textField('item-specification', 'Especificação', 'specification')}{textField('item-acquisition', 'Data de aquisição', 'acquisitionDate', 'date')}{textField('item-manufacture', 'Data de fabricação', 'manufactureDate', 'date')}{textField('item-sgb', 'SGB', 'sgb')}</>}
     {textField('item-eb', 'EB', 'eb')}{textField('item-location', 'Localização interna', 'internalLocation')}
-    <Select label="Status operacional" id="item-operational" value={form.operationalStatus} onChange={(event) => set('operationalStatus', event.target.value as FormState['operationalStatus'])}><option value="">Não informado</option>{operationalStatuses.map((status) => <option key={status} value={status}>{operationalStatusLabels[status]}</option>)}</Select>
-    <Select label="Condição" id="item-state" value={form.operationalStatus === 'operacional' ? form.state : ''} disabled={form.operationalStatus !== 'operacional'} onChange={(event) => set('state', event.target.value as FormState['state'])}><option value="">Não informado</option>{states.map((state) => <option key={state} value={state}>{stateLabels[state]}</option>)}</Select>
+    <Select label="Status operacional" id="item-operational" value={form.operationalStatus} onChange={(event) => set('operationalStatus', event.target.value as InventoryFormState['operationalStatus'])}><option value="">Não informado</option>{operationalStatuses.map((status) => <option key={status} value={status}>{operationalStatusLabels[status]}</option>)}</Select>
+    <Select label="Condição" id="item-state" value={form.operationalStatus === 'operacional' ? form.state : ''} disabled={form.operationalStatus !== 'operacional'} onChange={(event) => set('state', event.target.value as InventoryFormState['state'])}><option value="">Não informado</option>{states.map((state) => <option key={state} value={state}>{stateLabels[state]}</option>)}</Select>
     {admin && editing && <Select label="Status administrativo" id="item-status" value={form.status} onChange={(event) => set('status', event.target.value as ItemStatus)}>{statuses.map((status) => <option key={status} value={status}>{statusLabels[status]}</option>)}</Select>}
     </div>{error && <p role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}<p className="mt-5 rounded-xl bg-slate-50 p-4 text-xs leading-5 text-slate-500">Cada cadastro corresponde a um item físico. Quantidade, tipo, autor, status inicial e datas de auditoria são calculados ou definidos pelo servidor.</p></form><footer className="flex justify-end gap-2 border-t border-slate-100 p-5"><Button variant="ghost" onClick={close} disabled={busy}>Cancelar</Button><Button type="submit" form="inventory-item-form" disabled={busy || catalogLoading}>{busy ? 'Salvando…' : 'Salvar no servidor'}</Button></footer></section></div>;
 }
 
-function ExportModal({ count, close, exportAs }: { count: number; close: () => void; exportAs: (format: 'csv' | 'pdf') => void }) {
+function ExportModal({ count, close, exportAs }: ExportModalProps) {
   return <div className="fixed inset-0 z-50 flex items-center justify-center p-4"><button type="button" aria-label="Fechar exportação" onClick={close} className="absolute inset-0 bg-slate-950/50" /><section className="relative w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl"><p className="text-xs font-bold uppercase text-primary">Exportar almoxarifado</p><h2 className="mt-2 text-xl font-semibold">Escolha o formato</h2><p className="mt-2 text-sm text-slate-500">Todas as páginas acessíveis ao seu perfil foram carregadas: {formatQuantity(count)} registro(s).</p><div className="mt-6 grid gap-3 sm:grid-cols-2"><Button variant="secondary" onClick={() => exportAs('csv')}><Icon name="download" className="h-4 w-4" />Exportar CSV</Button><Button onClick={() => exportAs('pdf')}><Icon name="download" className="h-4 w-4" />Exportar PDF</Button></div><Button variant="ghost" onClick={close} className="mt-3 w-full">Cancelar</Button></section></div>;
 }
 
@@ -247,7 +232,7 @@ function App() {
   const [authReady, setAuthReady] = useState(false); const [authBusy, setAuthBusy] = useState(false); const [authMessage, setAuthMessage] = useState<AuthMessage>(null);
   const [dashboardItems, setDashboardItems] = useState<InventoryItem[]>([]); const [dashboardRole, setDashboardRole] = useState<AppUser['role'] | null>(null); const [dashboardLoading, setDashboardLoading] = useState(false); const [dashboardError, setDashboardError] = useState('');
   const [refreshKey, setRefreshKey] = useState(0); const [historyItem, setHistoryItem] = useState<InventoryItem | null>(null); const [history, setHistory] = useState<InventoryHistoryEntry[]>([]); const [historyLoading, setHistoryLoading] = useState(false); const [historyError, setHistoryError] = useState('');
-  const [modal, setModal] = useState<{ mode: 'create' } | { mode: 'edit'; item: InventoryItem } | null>(null); const [exportItems, setExportItems] = useState<InventoryItem[] | null>(null); const [exportLoading, setExportLoading] = useState(false); const [toast, setToast] = useState<Toast>(null);
+  const [modal, setModal] = useState<InventoryModalState>(null); const [exportItems, setExportItems] = useState<InventoryItem[] | null>(null); const [exportLoading, setExportLoading] = useState(false); const [toast, setToast] = useState<Toast>(null);
   useEffect(() => { applyTheme(theme); }, [theme]);
   useLayoutEffect(() => { setHistoryItem(null); setHistory([]); setHistoryError(''); setModal(null); setExportItems(null); }, [session?.role]);
 
@@ -311,7 +296,7 @@ function App() {
     setAuthBusy(true); setAuthMessage(null);
     try { const { data, error } = await getSupabaseClient().auth.signUp({ email, password, options: { data: { full_name: name } } }); if (error) throw error; if (!data.session) { setAuthMessage({ text: 'Cadastro iniciado. Confirme seu e-mail para concluir. O acesso é liberado apenas para endereços autorizados pelo administrador.', tone: 'info' }); return; } const profile = await getAppProfile(data.session.access_token); setSession(profile); setPage('dashboard'); }
     catch (error) {
-      const authStatus = error && typeof error === 'object' ? (error as { status?: number }).status : undefined;
+      const authStatus = error && typeof error === 'object' ? (error as AuthErrorShape).status : undefined;
       const authMessageText = error instanceof Error ? error.message.toLowerCase() : '';
       const restricted = (error instanceof ApiError && error.status === 403) || authStatus === 403 || /not authorized|not allowlisted|not allowed|restricted|authorized email/.test(authMessageText);
       setAuthMessage({ text: restricted ? ACCESS_RESTRICTION_MESSAGE : error instanceof ApiError ? error.message : error instanceof Error ? error.message : 'Não foi possível criar a conta.', tone: 'error' });

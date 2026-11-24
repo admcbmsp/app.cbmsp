@@ -1,4 +1,4 @@
-import type { ApiAppUserDto as AppUser, InventoryItemDto as InventoryItem } from '../types/api';
+import type { ApiAppUserDto as AppUser, InventoryItemDto as InventoryItem } from '../services/api/dto';
 import type { ItemState, ItemStatus, OperationalStatus, UserRole } from '../types/domain';
 import {
   operationalStatusLabels,

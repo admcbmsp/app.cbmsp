@@ -22,17 +22,19 @@ export const buttonSizeClasses: Record<ButtonSize, string> = {
   lg: 'min-h-12 px-5 text-base',
 };
 
+interface ButtonClassOptions {
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+  className?: string;
+  fullWidth?: boolean;
+}
+
 export function getButtonClasses({
   variant = 'primary',
   size = 'md',
   className,
   fullWidth = false,
-}: {
-  variant?: ButtonVariant;
-  size?: ButtonSize;
-  className?: string;
-  fullWidth?: boolean;
-}) {
+}: ButtonClassOptions) {
   return cn(
     buttonBaseClasses,
     buttonVariantClasses[variant],

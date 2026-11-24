@@ -1,11 +1,11 @@
 import { HTMLAttributes } from 'react';
 import { cn } from './utils/cn';
 
-export type StackProps = HTMLAttributes<HTMLDivElement> & {
+export interface StackProps extends HTMLAttributes<HTMLDivElement> {
   gap?: '0' | '1' | '2' | '3' | '4' | '5' | '6' | '8' | '10' | '12';
   align?: 'start' | 'center' | 'end' | 'stretch';
   justify?: 'start' | 'center' | 'end' | 'between';
-};
+}
 
 const gapClasses = {
   '0': 'gap-0',

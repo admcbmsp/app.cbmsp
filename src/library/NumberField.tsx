@@ -1,9 +1,9 @@
 import { forwardRef, InputHTMLAttributes, useId } from 'react';
 import { Field } from './Field';
-import { FieldMetaProps } from './types';
+import type { FieldMetaProps } from './types';
 import { getFieldInputClasses } from './utils/fieldStyles';
 
-export type NumberFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'id' | 'type'> & FieldMetaProps;
+export interface NumberFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'id' | 'type'>, FieldMetaProps {}
 
 export const NumberField = forwardRef<HTMLInputElement, NumberFieldProps>(function NumberField(
   { label, description, error, required, id, fieldClassName, className, ...props },

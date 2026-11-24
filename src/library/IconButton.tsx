@@ -2,13 +2,13 @@ import { ButtonHTMLAttributes, ReactNode } from 'react';
 import { cn } from './utils/cn';
 import { ButtonSize, ButtonVariant, getButtonClasses } from './utils/buttonStyles';
 
-export type IconButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'aria-label'> & {
+export interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'aria-label'> {
   label: string;
   children: ReactNode;
   variant?: ButtonVariant;
   size?: ButtonSize;
   loading?: boolean;
-};
+}
 
 export function IconButton({
   label,

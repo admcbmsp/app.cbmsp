@@ -9,13 +9,15 @@ export const fieldInputStateClasses = {
   invalid: 'border-rose-300 text-rose-900 focus:border-rose-500 focus:ring-rose-100',
 };
 
+interface FieldInputClassOptions {
+  invalid?: boolean;
+  className?: string;
+}
+
 export function getFieldInputClasses({
   invalid = false,
   className,
-}: {
-  invalid?: boolean;
-  className?: string;
-}) {
+}: FieldInputClassOptions) {
   return cn(fieldInputBaseClasses, invalid ? fieldInputStateClasses.invalid : fieldInputStateClasses.default, className);
 }
 

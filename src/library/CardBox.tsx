@@ -2,10 +2,10 @@ import { HTMLAttributes } from 'react';
 import { INTERACTION_TRANSITION_CLASS } from '../theme/motion';
 import { cn } from './utils/cn';
 
-export type CardBoxProps = HTMLAttributes<HTMLDivElement> & {
+export interface CardBoxProps extends HTMLAttributes<HTMLDivElement> {
   padding?: 'none' | 'sm' | 'md' | 'lg';
   interactive?: boolean;
-};
+}
 
 const paddingClasses = {
   none: 'p-0',

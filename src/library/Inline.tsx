@@ -1,11 +1,11 @@
 import { HTMLAttributes } from 'react';
 import { cn } from './utils/cn';
 
-export type InlineProps = HTMLAttributes<HTMLDivElement> & {
+export interface InlineProps extends HTMLAttributes<HTMLDivElement> {
   gap?: '0' | '1' | '2' | '3' | '4' | '5' | '6' | '8';
   align?: 'start' | 'center' | 'end' | 'baseline' | 'stretch';
   wrap?: boolean;
-};
+}
 
 const gapClasses = {
   '0': 'gap-0',

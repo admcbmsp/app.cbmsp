@@ -1,6 +1,7 @@
-import { createCsvContent, createPdfContent, ExportColumn } from './exports';
+import { createCsvContent, createPdfContent } from './exports';
+import type { ExportColumn } from './exports';
 
-type Row = { name: string; status: string };
+interface Row { name: string; status: string }
 
 const columns: ExportColumn<Row>[] = [
   { key: 'name', label: 'Nome', getValue: (row) => row.name },

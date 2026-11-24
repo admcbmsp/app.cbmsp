@@ -1,10 +1,10 @@
-import { ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
-export type FieldMetaProps = {
+export interface FieldMetaProps {
   label?: ReactNode;
   description?: ReactNode;
   error?: ReactNode;
   required?: boolean;
   id?: string;
   fieldClassName?: string;
-};
+}

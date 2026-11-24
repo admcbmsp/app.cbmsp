@@ -3,12 +3,12 @@ import { COLOR_TRANSITION_CLASS, TRANSFORM_TRANSITION_CLASS } from '../theme/mot
 import { cn } from './utils/cn';
 import { fieldHelperClasses } from './utils/fieldStyles';
 
-export type SwitchProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'onChange' | 'children'> & {
+export interface SwitchProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'onChange' | 'children'> {
   checked: boolean;
   onCheckedChange: (checked: boolean) => void;
   label?: ReactNode;
   description?: ReactNode;
-};
+}
 
 export function Switch({ checked, onCheckedChange, label, description, disabled, className, ...props }: SwitchProps) {
   return (

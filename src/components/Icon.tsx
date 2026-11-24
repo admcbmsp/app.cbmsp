@@ -42,9 +42,9 @@ export type IconName =
   | 'user'
   | 'users';
 
-export type IconProps = SVGProps<SVGSVGElement> & {
+export interface IconProps extends SVGProps<SVGSVGElement> {
   name: IconName;
-};
+}
 
 const iconPaths: Record<IconName, ReactNode> = {
   'alert-circle': <><circle cx="12" cy="12" r="8.5" /><path d="M12 8v4.5M12 16h.01" /></>,

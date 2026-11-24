@@ -1,13 +1,13 @@
 import { AnchorHTMLAttributes, ReactNode } from 'react';
 import { ButtonSize, ButtonVariant, getButtonClasses } from './utils/buttonStyles';
 
-export type LinkButtonProps = AnchorHTMLAttributes<HTMLAnchorElement> & {
+export interface LinkButtonProps extends AnchorHTMLAttributes<HTMLAnchorElement> {
   variant?: ButtonVariant;
   size?: ButtonSize;
   active?: boolean;
   leftIcon?: ReactNode;
   rightIcon?: ReactNode;
-};
+}
 
 export function LinkButton({
   variant = 'link',

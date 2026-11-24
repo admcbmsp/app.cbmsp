@@ -1,17 +1,10 @@
-import { City, InventoryHistoryEntry, InventoryItem, ItemState, ItemStatus, OperationalStatus, cityOptions } from '../types/inventory';
+import { City, cityOptions } from './types/inventory';
+import type { PrototypeInventoryHistoryEntry, PrototypeInventoryItem } from './types/inventory';
+import type { ItemState, ItemStatus, OperationalStatus } from '../types/domain';
+import type { InventoryCategorySeed } from './types/inventory-seed';
 import { patrimonioSalvamentoNumbers } from './patrimonySalvamento';
 
-type CategorySeed = {
-  type: string;
-  prefix: string;
-  count: number;
-  baseValue: number;
-  valueStep: number;
-  baseQuantity: number;
-  descriptions: string[];
-};
-
-const categorySeeds: CategorySeed[] = [
+const categorySeeds: InventoryCategorySeed[] = [
   {
     type: 'viatura',
     prefix: 'VTR',
@@ -197,7 +190,7 @@ const makeOperationalStatus = (globalIndex: number): OperationalStatus => {
   return 'operacional';
 };
 
-const makeSeedHistory = (itemIndex: number, status: ItemStatus, cidade: City): InventoryHistoryEntry[] => [{
+const makeSeedHistory = (itemIndex: number, status: ItemStatus, cidade: City): PrototypeInventoryHistoryEntry[] => [{
   id: `history-seed-${itemIndex + 1}`,
   action: 'created',
   userId: 'seed-import',
@@ -210,7 +203,7 @@ const makeSeedHistory = (itemIndex: number, status: ItemStatus, cidade: City): I
 
 let globalIndex = 0;
 
-const generatedInventory: InventoryItem[] = categorySeeds.flatMap(
+const generatedInventory: PrototypeInventoryItem[] = categorySeeds.flatMap(
   (category, categoryIndex) =>
     Array.from({ length: category.count }, (_, index) => {
       const itemIndex = globalIndex;
@@ -246,7 +239,7 @@ const generatedInventory: InventoryItem[] = categorySeeds.flatMap(
 
 let rescueVehicleIndex = 0;
 
-export const inventorySeed: InventoryItem[] = generatedInventory
+export const inventorySeed: PrototypeInventoryItem[] = generatedInventory
   .slice(0, patrimonioSalvamentoNumbers.length)
   .map((item, index) => ({
     ...item,

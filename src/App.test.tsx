@@ -1,7 +1,12 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import App from './App';
 import * as api from './services/api';
-import type { AppUser, CatalogRecord, InventoryItem, PagedResult } from './types/api';
+import type {
+  ApiAppUserDto as AppUser,
+  CatalogRecordDto as CatalogRecord,
+  InventoryItemDto as InventoryItem,
+  PagedResultDto as PagedResult,
+} from './services/api/dto';
 
 const mockAuth = {
   getSession: jest.fn(),

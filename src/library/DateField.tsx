@@ -1,11 +1,11 @@
 import { forwardRef, InputHTMLAttributes, useId } from 'react';
 import { Icon } from './Icon';
 import { Field } from './Field';
-import { FieldMetaProps } from './types';
+import type { FieldMetaProps } from './types';
 import { cn } from './utils/cn';
 import { getFieldInputClasses } from './utils/fieldStyles';
 
-export type DateFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'id' | 'type'> & FieldMetaProps;
+export interface DateFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'id' | 'type'>, FieldMetaProps {}
 
 export const DateField = forwardRef<HTMLInputElement, DateFieldProps>(function DateField(
   { label, description, error, required, id, fieldClassName, className, ...props },
