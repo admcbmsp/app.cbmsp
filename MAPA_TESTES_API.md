@@ -37,6 +37,7 @@ Os testes também verificam obtenção da sessão Supabase, cabeçalhos de auten
 
 | Serviço funcional | Componente / fluxo | Cobertura |
 | --- | --- | --- |
+| Autenticação | `useAuth` | Restauração e ausência de sessão, login, falhas, rejeição do perfil pelo backend, cadastro pendente, atualização do perfil e logout (`src/features/auth/useAuth.test.tsx`) |
 | Perfil | `ProfilePage` | Preenchimento inicial, seleção de unidade, validação de seleção e erro ao salvar (`src/features/profile/ProfilePage.test.tsx`) |
 | Perfil | `ProfileUnitSelect` | Limite de três caracteres, pesquisa, seleção do nome e cancelamento de busca obsoleta (`src/features/profile/ProfileUnitSelect.test.tsx`) |
 | Perfil | Navegação e integração da aplicação | Acesso pelo menu, payload de atualização e atualização do nome na navegação (`src/App.test.tsx`) |
