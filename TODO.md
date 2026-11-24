@@ -13,14 +13,14 @@ Este arquivo acompanha as melhorias técnicas identificadas na revisão de quali
 
 ## Prioridade 1 — Melhorias médias de maior impacto
 
-- [ ] Adicionar testes para `src/services/api`: autenticação e headers, tratamento de respostas de erro, cancelamento e paginação.
+- [x] Adicionar testes para `src/services/api`: autenticação e headers, tratamento de respostas de erro, cancelamento e paginação.
 - [x] Extrair uma função reutilizável para carregar todas as páginas. `listAllInventory` e `listAllHistory` usam agora o helper `fetchAllPages`.
 - [ ] Melhorar a acessibilidade do histórico, do formulário e da exportação: semântica de diálogo, foco inicial/restaurado, navegação por teclado e fechamento por `Escape`.
 
 ## Prioridade 2 — Grandes alterações
 
-- [ ] Dividir `src/App.tsx` por áreas funcionais, como autenticação, dashboard, inventário, histórico e exportação.
-- [ ] Extrair hooks para lógica de sessão, carregamento de dados, filtros/paginação e formulário, reduzindo o estado e os efeitos concentrados em `App`.
+- [x] Dividir `src/App.tsx` por áreas funcionais, como autenticação, dashboard, inventário, histórico e exportação.
+- [ ] Extrair hooks para filtros/paginação e formulário de inventário, reduzindo o estado mantido nos componentes de tela.
 - [ ] Validar os JSONs recebidos da API em runtime na fronteira do serviço. Interfaces TypeScript não validam dados recebidos durante a execução.
 
 ## Prioridade 3 — Refinos menores

@@ -1,9 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Icon, IconButton, cn } from '../library';
-import type { IconName } from '../library';
 import { COLOR_TRANSITION_CLASS } from '../theme/motion';
-import type { ApiAppUserDto as AppUser } from '../services/api/dto';
-import type { AppPage } from '../types/app';
 import { getInitials, getRoleLabel } from '../utils/inventory';
 import type { SideNavProps } from './SideNav.types';
 

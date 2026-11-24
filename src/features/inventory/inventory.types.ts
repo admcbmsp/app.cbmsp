@@ -1,25 +1,9 @@
 import type {
   ApiAppUserDto as AppUser,
-  InventoryHistoryEntryDto as InventoryHistoryEntry,
   InventoryItemDto as InventoryItem,
   InventoryWritePayloadDto as InventoryWritePayload,
-} from './services/api/dto';
-import type { AppPage } from './types/app';
-import type { ItemState, ItemStatus, OperationalStatus, UserRole } from './types/domain';
-
-export interface ToastMessage {
-  message: string;
-  tone: 'success' | 'info';
-}
-
-export type Toast = ToastMessage | null;
-
-export interface AuthMessageDetails {
-  text: string;
-  tone: 'error' | 'info';
-}
-
-export type AuthMessage = AuthMessageDetails | null;
+} from '../../services/api/dto';
+import type { ItemState, ItemStatus, OperationalStatus, UserRole } from '../../types/domain';
 
 export type ColumnKey =
   | 'item'
@@ -70,24 +54,6 @@ export interface EditInventoryModalState {
 
 export type InventoryModalState = CreateInventoryModalState | EditInventoryModalState | null;
 
-export interface LoginScreenProps {
-  onLogin: (email: string, password: string) => Promise<void>;
-  onSignUp: (name: string, email: string, password: string) => Promise<void>;
-  message: AuthMessage;
-  busy: boolean;
-}
-
-export interface DashboardProps {
-  user: AppUser;
-  items: InventoryItem[];
-  loading: boolean;
-  navigate: (page: AppPage) => void;
-  openHistory: (item: InventoryItem) => void;
-  approve: (item: InventoryItem) => void;
-  reject: (item: InventoryItem) => void;
-  create: () => void;
-}
-
 export interface InventoryPageProps {
   user: AppUser;
   refreshKey: number;
@@ -100,14 +66,6 @@ export interface InventoryPageProps {
   exportPage: (items: InventoryItem[], keys: ColumnKey[]) => void;
 }
 
-export interface HistoryDrawerProps {
-  item: InventoryItem | null;
-  entries: InventoryHistoryEntry[];
-  loading: boolean;
-  error: string;
-  close: () => void;
-}
-
 export interface ItemModalProps {
   item: InventoryItem | null;
   role: UserRole;
@@ -116,10 +74,9 @@ export interface ItemModalProps {
   onApiError: (error: unknown) => void;
 }
 
-export interface ExportModalProps {
+export interface InventoryPageSummary {
   count: number;
-  close: () => void;
-  exportAs: (format: 'csv' | 'pdf') => void;
+  states: Partial<Record<ItemState, number>>;
 }
 
 export interface StatusBadgeProps {
@@ -132,8 +89,4 @@ export interface NullableStateProps {
 
 export interface NullableOperationalProps {
   status: OperationalStatus | null;
-}
-
-export interface AuthErrorShape {
-  status?: number;
 }
