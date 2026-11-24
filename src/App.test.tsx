@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import App from './App';
 import * as api from './services/api';
 import { getSupabaseClient } from './services/supabase';
@@ -341,8 +341,14 @@ test('opens inventory history, toggles the UUID column, and switches the theme',
   fireEvent.click(screen.getByRole('checkbox', { name: 'UUID' }));
   expect(screen.getByRole('columnheader', { name: 'UUID' })).toBeInTheDocument();
 
-  fireEvent.click(screen.getByRole('button', { name: /ativar modo escuro/i }));
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: /ativar modo escuro/i }));
+    await Promise.resolve();
+  });
   expect(document.documentElement).toHaveClass('dark');
-  fireEvent.click(screen.getByRole('button', { name: /ativar modo claro/i }));
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: /ativar modo claro/i }));
+    await Promise.resolve();
+  });
   expect(document.documentElement).not.toHaveClass('dark');
 });
