@@ -44,5 +44,6 @@ Os testes também verificam obtenção da sessão Supabase, cabeçalhos de auten
 | Inventário | `InventoryPage` | Encaminhamento de busca, status, SGB, EB e localização interna (`src/features/inventory/InventoryPage.test.tsx`) |
 | Dashboard | `useDashboardInventory` | Carga ativa/inativa, dados, falhas e cancelamento da consulta (`src/features/dashboard/useDashboardInventory.test.tsx`) |
 | Histórico | `useHistoryEntries` | Carga por item, limpeza sem seleção, falhas e cancelamento de consulta obsoleta (`src/features/history/useHistoryEntries.test.tsx`) |
+| Exportação | `useInventoryExport` | Preparação dos dados, falhas, estados de carregamento, exportação CSV/PDF completa, exportação da página e descarte (`src/features/export/useInventoryExport.test.tsx`) |
 
 Os testes de endpoint usam `fetch` simulado e validam o cliente frontend; não substituem testes de integração contra o backend real.
