@@ -1,1449 +1,326 @@
-import {
-  ButtonHTMLAttributes,
-  FormEvent,
-  InputHTMLAttributes,
-  ReactNode,
-  SelectHTMLAttributes,
-  useEffect,
-  useMemo,
-  useState,
-} from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import type { ButtonHTMLAttributes, FormEvent, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react';
 import { Icon } from './components/Icon';
-import { inventorySeed } from './data/inventory';
-import { demoPassword, demoUsers } from './data/users';
 import { InventoryShell } from './layouts/InventoryShell';
+import { operationalStatusLabels, stateLabels, statusLabels } from './types/inventory';
+import type { AppPage } from './types/inventory';
+import type {
+  AppUser, CatalogRecord, InventoryHistoryEntry, InventoryItem, InventoryQuery,
+  InventoryWritePayload, ItemState, ItemStatus, OperationalStatus, PagedResult,
+} from './types/api';
 import {
-  AppPage,
-  AppUser,
-  City,
-  InventoryHistoryAction,
-  InventoryHistoryEntry,
-  InventoryFormValues,
-  InventoryItem,
-  ItemState,
-  ItemStatus,
-  OperationalStatus,
-  UserRole,
-  cityOptions,
-  itemStates,
-  itemStatuses,
-  operationalStatuses,
-  operationalStatusLabels,
-  stateLabels,
-  statusLabels,
-} from './types/inventory';
+  ACCESS_RESTRICTION_MESSAGE, ApiError, createInventoryItem, getAppProfile, listAllHistory, listAllInventory,
+  listCatalog, listInventory, reviewInventoryItem, updateInventoryItem,
+} from './services/api';
+import { getSupabaseClient, isSupabaseConfigured } from './services/supabase';
 import {
-  canCreateItems,
-  canEditAdministrativeFields,
-  canEditItem,
-  formatCurrency,
-  formatQuantity,
-  getOperationalStatusClasses,
-  getOperationalStatusLabel,
-  getRoleLabel,
-  getStateClasses,
-  getStateLabel,
-  getStatusClasses,
-  getStatusLabel,
+  canCreateItems, canEditAdministrativeFields, canEditItem, formatCurrency,
+  formatQuantity, getOperationalStatusClasses, getOperationalStatusLabel,
+  getRoleLabel, getStateClasses, getStateLabel, getStatusClasses, getStatusLabel,
   getTypeIcon,
-  getTypeLabel,
-  visibleItemsForRole,
 } from './utils/inventory';
-import { createCsvContent, createPdfContent, downloadTextFile, ExportColumn } from './utils/exports';
-import { applyTheme, getInitialTheme, ThemeMode } from './theme/theme';
-import { COLOR_TRANSITION_CLASS } from './theme/motion';
+import { createCsvContent, createPdfContent, downloadTextFile } from './utils/exports';
+import type { ExportColumn } from './utils/exports';
+import { applyTheme, getInitialTheme } from './theme/theme';
+import type { ThemeMode } from './theme/theme';
 
-type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
-
-type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
-  children: ReactNode;
-  variant?: ButtonVariant;
-};
-
-type Toast = {
-  message: string;
-  tone: 'success' | 'info';
-} | null;
-
-type ModalState =
-  | { mode: 'create' }
-  | { mode: 'edit'; item: InventoryItem }
-  | null;
-
-const itemTypeOptions = [
-  'viatura',
-  'mangueira',
-  'resgate',
-  'epi',
-  'ferramenta',
-  'comunicacao',
-  'infraestrutura',
+type Toast = { message: string; tone: 'success' | 'info' } | null;
+type AuthMessage = { text: string; tone: 'error' | 'info' } | null;
+type ColumnKey = 'item' | 'uuid' | 'type' | 'sgb' | 'eb' | 'internalLocation' | 'state' | 'operationalStatus' | 'quantidade' | 'valor' | 'status' | 'lastTimeTouched';
+const statuses: ItemStatus[] = ['active', 'pending', 'rejected', 'deactivated'];
+const states: ItemState[] = ['novo', 'bom', 'regular'];
+const operationalStatuses: OperationalStatus[] = ['operacional', 'em-manutencao', 'inservivel', 'em-transito'];
+const columns: Array<{ key: ColumnKey; label: string }> = [
+  { key: 'item', label: 'Item e patrimônio' }, { key: 'uuid', label: 'UUID' }, { key: 'type', label: 'Catálogo' },
+  { key: 'sgb', label: 'SGB' }, { key: 'eb', label: 'EB' }, { key: 'internalLocation', label: 'Localização interna' },
+  { key: 'state', label: 'Condição' }, { key: 'operationalStatus', label: 'Status operacional' },
+  { key: 'quantidade', label: 'Quantidade visível' }, { key: 'valor', label: 'Valor' },
+  { key: 'status', label: 'Status administrativo' }, { key: 'lastTimeTouched', label: 'Última movimentação' },
 ];
-
-const normalizeSearchText = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-
-type InventoryColumnKey = 'item' | 'uuid' | 'type' | 'cidade' | 'state' | 'operationalStatus' | 'quantidade' | 'valor' | 'status' | 'lastTimeTouched';
-
-const inventoryColumnOptions: Array<{ key: InventoryColumnKey; label: string }> = [
-  { key: 'item', label: 'Item e patrimônio' },
-  { key: 'uuid', label: 'UUID' },
-  { key: 'type', label: 'Tipo' },
-  { key: 'cidade', label: 'Cidade/unidade' },
-  { key: 'state', label: 'Condição' },
-  { key: 'operationalStatus', label: 'Status operacional' },
-  { key: 'quantidade', label: 'Quantidade' },
-  { key: 'valor', label: 'Valor estimado' },
-  { key: 'status', label: 'Status administrativo' },
-  { key: 'lastTimeTouched', label: 'Última movimentação' },
-];
-
-const defaultInventoryColumns: InventoryColumnKey[] = [
-  'item',
-  'type',
-  'cidade',
-  'operationalStatus',
-  'status',
-  'lastTimeTouched',
-];
-
-const formatDateTime = (value: string) => new Intl.DateTimeFormat('pt-BR', {
-  dateStyle: 'short',
-  timeStyle: 'short',
-}).format(new Date(value));
-
-const historyActionLabels: Record<InventoryHistoryAction, string> = {
-  created: 'Criado',
-  edited: 'Editado',
-  approved: 'Aprovado',
-  rejected: 'Rejeitado',
-  moved: 'Movimentado',
-  deactivated: 'Desativado',
+const defaultColumns: ColumnKey[] = ['item', 'type', 'sgb', 'eb', 'operationalStatus', 'status', 'lastTimeTouched'];
+const actionLabels: Record<string, string> = { created: 'Criado', updated: 'Atualizado', edited: 'Editado', approved: 'Aprovado', rejected: 'Rejeitado', moved: 'Movimentado', deactivated: 'Desativado' };
+const formatDate = (value?: string | null) => {
+  if (!value) return 'Não informado';
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? 'Não informado' : new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).format(date);
 };
+const dash = (value?: string | number | null) => value === null || value === undefined || value === '' ? '—' : String(value);
+const errorText = (error: unknown) => error instanceof Error ? error.message : 'Não foi possível concluir a solicitação.';
 
-const getInventoryColumnValue = (item: InventoryItem, columnKey: InventoryColumnKey) => {
-  switch (columnKey) {
-    case 'item':
-      return `${item.description} · ${item.nrPatrimonio}`;
-    case 'type':
-      return getTypeLabel(item.type);
-    case 'uuid':
-      return item.uuid;
-    case 'cidade':
-      return item.cidade;
-    case 'state':
-      return stateLabels[item.state];
-    case 'operationalStatus':
-      return operationalStatusLabels[item.operationalStatus];
-    case 'quantidade':
-      return formatQuantity(item.quantidade);
-    case 'valor':
-      return formatCurrency(item.valor);
-    case 'status':
-      return statusLabels[item.status];
-    case 'lastTimeTouched':
-      return formatDateTime(item.lastTimeTouched);
-    default:
-      return '';
-  }
-};
-
-const getExportColumns = (columnKeys: InventoryColumnKey[]): ExportColumn<InventoryItem>[] =>
-  columnKeys.map((columnKey) => ({
-    key: columnKey,
-    label: inventoryColumnOptions.find((column) => column.key === columnKey)?.label ?? columnKey,
-    getValue: (item: InventoryItem) => getInventoryColumnValue(item, columnKey),
-  }));
-
-const createUuid = () => {
-  const segment = () => Math.floor(Math.random() * 0xffffffff).toString(16).padStart(8, '0');
-  return `${segment()}-${segment().slice(0, 4)}-4${segment().slice(0, 3)}-8${segment().slice(0, 3)}-${segment()}${segment().slice(0, 4)}`;
-};
-
-const createPatrimonyNumber = () =>
-  `CBM-MOCK-${Date.now().toString(36).slice(-6).toUpperCase()}`;
-
-const createHistoryEntry = (
-  user: AppUser,
-  action: InventoryHistoryAction,
-  summary: string,
-  fields: Partial<Pick<InventoryHistoryEntry, 'previousStatus' | 'nextStatus' | 'previousCity' | 'nextCity'>> = {},
-): InventoryHistoryEntry => ({
-  id: `history-${Date.now()}-${Math.random().toString(16).slice(2)}`,
-  action,
-  userId: user.id,
-  userName: user.name,
-  timestamp: new Date().toISOString(),
-  summary,
-  ...fields,
-});
-
-function Button({ children, variant = 'primary', className = '', ...props }: ButtonProps) {
-  const variants: Record<ButtonVariant, string> = {
-    primary:
-      'bg-primary text-white shadow-sm shadow-[var(--color-shadow)] hover:bg-primary-strong focus-visible:outline-primary',
-    secondary:
-      'bg-slate-900 text-white shadow-sm shadow-slate-900/10 hover:bg-slate-800 focus-visible:outline-slate-900',
-    ghost:
-      'bg-transparent text-slate-600 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-slate-400',
-    danger:
-      'bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-200 hover:bg-rose-100 focus-visible:outline-rose-600',
+function Button({ children, variant = 'primary', className = '', ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { children: ReactNode; variant?: 'primary' | 'secondary' | 'ghost' | 'danger' }) {
+  const styles = {
+    primary: 'bg-primary text-white shadow-sm hover:bg-primary-strong',
+    secondary: 'bg-slate-900 text-white hover:bg-slate-800',
+    ghost: 'bg-transparent text-slate-600 hover:bg-slate-100 hover:text-slate-900',
+    danger: 'bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-200 hover:bg-rose-100',
   };
-
-  return (
-    <button
-      {...props}
-      className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold ${COLOR_TRANSITION_CLASS} focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${variants[variant]} ${className}`}
-    >
-      {children}
-    </button>
-  );
+  return <button {...props} className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50 ${styles[variant]} ${className}`}>{children}</button>;
 }
 
-function IconButton({
-  label,
-  children,
-  className = '',
-  ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { label: string; children: ReactNode }) {
-  return (
-    <button
-      {...props}
-      aria-label={label}
-      title={label}
-      className={`inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 ${COLOR_TRANSITION_CLASS} focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${className}`}
-    >
-      {children}
-    </button>
-  );
+function IconButton({ label, children, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { label: string; children: ReactNode }) {
+  return <button {...props} aria-label={label} title={label} className={`inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${props.className ?? ''}`}>{children}</button>;
 }
 
-function FieldLabel({ children, htmlFor }: { children: ReactNode; htmlFor?: string }) {
-  return (
-    <label htmlFor={htmlFor} className="mb-2 block text-xs font-bold uppercase tracking-[0.12em] text-slate-500">
-      {children}
-    </label>
-  );
+function Input({ label, id, ...props }: InputHTMLAttributes<HTMLInputElement> & { label: string; id: string }) {
+  return <div><label htmlFor={id} className="mb-2 block text-xs font-bold uppercase tracking-[0.12em] text-slate-500">{label}</label><input {...props} id={id} className={`h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-primary focus:ring-4 focus:ring-[var(--color-focus)] disabled:bg-slate-50 ${props.className ?? ''}`} /></div>;
 }
 
-function TextInput(props: InputHTMLAttributes<HTMLInputElement>) {
-  return (
-    <input
-      {...props}
-      className={`h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 outline-none ${COLOR_TRANSITION_CLASS} placeholder:text-slate-400 focus:border-primary focus:ring-4 focus:ring-[var(--color-focus)] disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400 ${props.className ?? ''}`}
-    />
-  );
-}
-
-function SelectInput(props: SelectHTMLAttributes<HTMLSelectElement>) {
-  return (
-    <select
-      {...props}
-      className={`h-11 w-full appearance-none rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 outline-none ${COLOR_TRANSITION_CLASS} focus:border-primary focus:ring-4 focus:ring-[var(--color-focus)] disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400 ${props.className ?? ''}`}
-    />
-  );
+function Select({ label, id, children, ...props }: SelectHTMLAttributes<HTMLSelectElement> & { label: string; id: string; children: ReactNode }) {
+  return <div><label htmlFor={id} className="mb-2 block text-xs font-bold uppercase tracking-[0.12em] text-slate-500">{label}</label><select {...props} id={id} className={`h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 outline-none focus:border-primary focus:ring-4 focus:ring-[var(--color-focus)] disabled:bg-slate-50 ${props.className ?? ''}`}>{children}</select></div>;
 }
 
 function StatusBadge({ status }: { status: ItemStatus }) {
-  return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${getStatusClasses(status)}`}>
-      <span className="h-1.5 w-1.5 rounded-full bg-current" />
-      {getStatusLabel(status)}
-    </span>
-  );
+  return <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${getStatusClasses(status)}`}><span className="h-1.5 w-1.5 rounded-full bg-current" />{getStatusLabel(status)}</span>;
 }
+function NullableState({ state }: { state: ItemState | null }) { return state ? <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${getStateClasses(state)}`}>{getStateLabel(state)}</span> : <span className="text-xs text-slate-400">Não informado</span>; }
+function NullableOperational({ status }: { status: OperationalStatus | null }) { return status ? <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${getOperationalStatusClasses(status)}`}>{getOperationalStatusLabel(status)}</span> : <span className="text-xs text-slate-400">Não informado</span>; }
 
-function StateBadge({ state }: { state: ItemState }) {
-  return (
-    <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${getStateClasses(state)}`}>
-      {getStateLabel(state)}
-    </span>
-  );
-}
-
-function OperationalStatusBadge({ status }: { status: OperationalStatus }) {
-  return (
-    <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${getOperationalStatusClasses(status)}`}>
-      {getOperationalStatusLabel(status)}
-    </span>
-  );
-}
-
-function LoginScreen({ onLogin }: { onLogin: (user: AppUser) => void }) {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
-
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+function LoginScreen({ onLogin, onSignUp, message, busy }: {
+  onLogin: (email: string, password: string) => Promise<void>;
+  onSignUp: (name: string, email: string, password: string) => Promise<void>;
+  message: AuthMessage; busy: boolean;
+}) {
+  const [mode, setMode] = useState<'login' | 'signup'>('login');
+  const [name, setName] = useState(''); const [email, setEmail] = useState(''); const [password, setPassword] = useState('');
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const user = demoUsers.find((candidate) => candidate.email.toLowerCase() === email.trim().toLowerCase());
-
-    if (!user || password !== demoPassword) {
-      setError('Use um dos usuários demonstrativos e a senha 123456.');
-      return;
-    }
-
-    setError('');
-    onLogin(user);
+    if (mode === 'login') await onLogin(email.trim(), password);
+    else await onSignUp(name.trim(), email.trim(), password);
   };
-
-  const chooseDemoUser = (user: AppUser) => {
-    setEmail(user.email);
-    setPassword(demoPassword);
-    setError('');
-  };
-
-  return (
-    <main className="min-h-screen overflow-hidden bg-[#0b1224] text-white">
-      <div className="mx-auto grid min-h-screen max-w-[1500px] lg:grid-cols-[1.08fr_0.92fr]">
-        <section className="relative hidden overflow-hidden px-12 py-12 lg:flex lg:flex-col lg:justify-between xl:px-20">
-          <div className="absolute -left-28 top-20 h-80 w-80 rounded-full bg-[var(--color-focus)] blur-3xl" />
-          <div className="absolute -bottom-20 right-10 h-96 w-96 rounded-full bg-blue-500/10 blur-3xl" />
-          <div className="relative flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary text-white shadow-lg shadow-[var(--color-shadow)]">
-              <Icon name="flame" className="h-6 w-6" />
-            </div>
-            <div>
-              <p className="text-sm font-bold tracking-[0.18em] text-white">CBM SP</p>
-              <p className="text-xs text-slate-400">Gestão patrimonial</p>
-            </div>
-          </div>
-
-          <div className="relative max-w-xl pb-10">
-            <p className="mb-5 text-xs font-bold uppercase tracking-[0.25em] text-primary">Protótipo operacional · v0.1</p>
-            <h1 className="max-w-2xl text-5xl font-semibold leading-[1.08] tracking-tight text-white xl:text-6xl">
-              Equipamento pronto é resposta mais rápida.
-            </h1>
-            <p className="mt-6 max-w-lg text-lg leading-8 text-slate-300">
-              Um primeiro olhar sobre o patrimônio que sustenta cada atendimento: viaturas, proteção, resgate e infraestrutura.
-            </p>
-            <div className="mt-10 grid max-w-lg grid-cols-3 gap-3">
-              {[
-                ['140', 'patrimônios importados'],
-                ['03', 'níveis de acesso'],
-                ['100%', 'dados locais'],
-              ].map(([value, label]) => (
-                <div key={label} className="rounded-2xl border border-white/10 bg-white/[0.04] p-4 backdrop-blur-sm">
-                  <p className="text-2xl font-semibold text-white">{value}</p>
-                  <p className="mt-1 text-xs leading-5 text-slate-400">{label}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <p className="relative text-xs text-slate-500">Ambiente demonstrativo · sem conexão com sistemas reais</p>
-        </section>
-
-        <section className="flex min-h-screen items-center justify-center bg-slate-50 px-5 py-8 text-slate-900 sm:px-8 lg:rounded-l-[2.5rem] lg:px-16">
-          <div className="w-full max-w-md">
-            <div className="mb-10 flex items-center gap-3 lg:hidden">
-              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary text-white">
-                <Icon name="flame" className="h-6 w-6" />
-              </div>
-              <div>
-                <p className="text-sm font-bold tracking-[0.18em] text-slate-900">CBM SP</p>
-                <p className="text-xs text-slate-500">Gestão patrimonial</p>
-              </div>
-            </div>
-
-            <div className="mb-8">
-              <p className="mb-3 text-xs font-bold uppercase tracking-[0.2em] text-primary">Bem-vindo de volta</p>
-              <h2 className="text-3xl font-semibold tracking-tight text-slate-950">Entrar no almoxarifado</h2>
-              <p className="mt-3 text-sm leading-6 text-slate-500">Use uma conta demonstrativa para explorar as permissões do protótipo.</p>
-            </div>
-
-            <form onSubmit={handleSubmit} className="space-y-5">
-              <div>
-                <FieldLabel htmlFor="login-email">E-mail</FieldLabel>
-                <TextInput id="login-email" type="email" autoComplete="username" placeholder="seu@email.com" value={email} onChange={(event) => setEmail(event.target.value)} />
-              </div>
-              <div>
-                <div className="flex items-center justify-between">
-                  <FieldLabel htmlFor="login-password">Senha</FieldLabel>
-                  <span className="mb-2 text-xs font-medium text-slate-400">demo: 123456</span>
-                </div>
-                <TextInput id="login-password" type="password" autoComplete="current-password" placeholder="Digite sua senha" value={password} onChange={(event) => setPassword(event.target.value)} />
-              </div>
-
-              {error && (
-                <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-3 text-sm text-red-700">
-                  {error}
-                </div>
-              )}
-
-              <Button type="submit" className="w-full">
-                Entrar no protótipo
-                <Icon name="arrow-up-right" className="h-4 w-4" />
-              </Button>
-            </form>
-
-            <div className="mt-10 border-t border-slate-200 pt-6">
-              <p className="text-xs font-bold uppercase tracking-[0.14em] text-slate-400">Acesso rápido por perfil</p>
-              <div className="mt-3 space-y-2">
-                {demoUsers.map((user) => (
-                  <button
-                    key={user.id}
-                    type="button"
-                    onClick={() => chooseDemoUser(user)}
-                    className={`flex w-full items-center justify-between rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-left ${COLOR_TRANSITION_CLASS} hover:border-primary hover:bg-[var(--color-hover)]`}
-                  >
-                    <span>
-                      <span className="block text-sm font-semibold text-slate-800">{user.name}</span>
-                      <span className="mt-0.5 block text-xs text-slate-500">{user.email}</span>
-                    </span>
-                    <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-600">{getRoleLabel(user.role)}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-        </section>
-      </div>
-    </main>
-  );
+  return <main className="min-h-screen overflow-hidden bg-[#0b1224] text-white"><div className="mx-auto grid min-h-screen max-w-[1500px] lg:grid-cols-[1.08fr_0.92fr]">
+    <section className="relative hidden flex-col justify-between overflow-hidden px-12 py-12 lg:flex xl:px-20"><div className="absolute -left-28 top-20 h-80 w-80 rounded-full bg-[var(--color-focus)] blur-3xl" /><div className="relative flex items-center gap-3"><div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary"><Icon name="flame" className="h-6 w-6" /></div><div><p className="text-sm font-bold tracking-[0.18em]">CBM SP</p><p className="text-xs text-slate-400">Gestão patrimonial</p></div></div><div className="relative max-w-xl pb-10"><p className="mb-5 text-xs font-bold uppercase tracking-[0.25em] text-primary">Acesso integrado</p><h1 className="text-5xl font-semibold leading-[1.08] tracking-tight xl:text-6xl">Patrimônio confiável, operação preparada.</h1><p className="mt-6 max-w-lg text-lg leading-8 text-slate-300">Consulte bens, acompanhe movimentações e registre atualizações com acesso controlado pelo servidor.</p><div className="mt-10 grid max-w-lg grid-cols-3 gap-3">{[['API', 'dados persistidos'], ['3', 'perfis autorizados'], ['JWT', 'sessão protegida']].map(([value, label]) => <div key={label} className="rounded-2xl border border-white/10 bg-white/[0.04] p-4"><p className="text-2xl font-semibold">{value}</p><p className="mt-1 text-xs leading-5 text-slate-400">{label}</p></div>)}</div></div><p className="relative text-xs text-slate-500">Perfil e permissões são verificados pelo backend.</p></section>
+    <section className="flex min-h-screen items-center justify-center bg-slate-50 px-5 py-8 text-slate-900 sm:px-8 lg:rounded-l-[2.5rem] lg:px-16"><div className="w-full max-w-md"><div className="mb-10 flex items-center gap-3 lg:hidden"><div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary text-white"><Icon name="flame" className="h-6 w-6" /></div><div><p className="text-sm font-bold tracking-[0.18em]">CBM SP</p><p className="text-xs text-slate-500">Gestão patrimonial</p></div></div><div className="mb-8"><p className="mb-3 text-xs font-bold uppercase tracking-[0.2em] text-primary">{mode === 'login' ? 'Bem-vindo de volta' : 'Acesso institucional'}</p><h2 className="text-3xl font-semibold tracking-tight">{mode === 'login' ? 'Entrar no almoxarifado' : 'Criar acesso'}</h2><p className="mt-3 text-sm leading-6 text-slate-500">{mode === 'login' ? 'Entre com a conta autorizada no sistema.' : ACCESS_RESTRICTION_MESSAGE}</p></div>
+      {!isSupabaseConfigured && <div role="alert" className="mb-5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-sm text-amber-800">Configure REACT_APP_SUPABASE_URL e REACT_APP_SUPABASE_ANON_KEY em <code>.env.local</code>.</div>}{message && <div role={message.tone === 'error' ? 'alert' : 'status'} className={`mb-5 rounded-xl border px-3.5 py-3 text-sm leading-5 ${message.tone === 'error' ? 'border-red-200 bg-red-50 text-red-700' : 'border-blue-200 bg-blue-50 text-blue-800'}`}>{message.text}</div>}
+      <form onSubmit={submit} className="space-y-5">{mode === 'signup' && <Input id="signup-name" label="Nome completo" required autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} placeholder="Seu nome" />}<Input id="login-email" label="E-mail" type="email" required autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="seu@email.com" /><Input id="login-password" label="Senha" type="password" minLength={6} required autoComplete={mode === 'login' ? 'current-password' : 'new-password'} value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Digite sua senha" /><Button type="submit" disabled={!isSupabaseConfigured || busy} className="w-full">{busy ? 'Aguarde…' : mode === 'login' ? 'Entrar' : 'Criar conta'}<Icon name="arrow-up-right" className="h-4 w-4" /></Button></form>
+      <p className="mt-6 text-center text-sm text-slate-500">{mode === 'login' ? 'Ainda não tem acesso?' : 'Já possui uma conta?'}{' '}<button type="button" onClick={() => setMode((value) => value === 'login' ? 'signup' : 'login')} className="font-semibold text-primary">{mode === 'login' ? 'Solicitar cadastro' : 'Entrar'}</button></p><p className="mt-7 border-t border-slate-200 pt-5 text-xs leading-5 text-slate-400">O papel do usuário é carregado de <code>/api/v1/me</code> após autenticação.</p></div></section>
+  </div></main>;
 }
 
-function StatCard({
-  label,
-  value,
-  helper,
-  icon,
-  tone,
-}: {
-  label: string;
-  value: string;
-  helper: string;
-  icon: 'archive' | 'clock' | 'currency' | 'shield';
-  tone: 'primary' | 'amber' | 'blue' | 'green';
+function Dashboard({ user, items, loading, navigate, openHistory, approve, reject, create }: {
+  user: AppUser; items: InventoryItem[]; loading: boolean; navigate: (page: AppPage) => void;
+  openHistory: (item: InventoryItem) => void; approve: (item: InventoryItem) => void;
+  reject: (item: InventoryItem) => void; create: () => void;
 }) {
-  const toneClasses = {
-    primary: 'bg-[var(--color-hover)] text-primary',
-    amber: 'bg-amber-50 text-amber-600',
-    blue: 'bg-blue-50 text-blue-600',
-    green: 'bg-emerald-50 text-emerald-600',
-  };
-
-  return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm shadow-slate-200/40">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-[0.12em] text-slate-400">{label}</p>
-          <p className="mt-3 text-2xl font-semibold tracking-tight text-slate-950">{value}</p>
-        </div>
-        <div className={`flex h-10 w-10 items-center justify-center rounded-xl ${toneClasses[tone]}`}>
-          <Icon name={icon} className="h-5 w-5" />
-        </div>
-      </div>
-      <p className="mt-4 text-xs text-slate-500">{helper}</p>
-    </div>
-  );
+  const pending = items.filter((item) => item.status === 'pending');
+  const active = items.filter((item) => item.status === 'active');
+  const attention = items.filter((item) => item.operationalStatus && item.operationalStatus !== 'operacional');
+  const knownValue = items.filter((item) => item.valor !== null);
+  const totalValue = knownValue.reduce((sum, item) => sum + (item.valor ?? 0), 0);
+  const categories = Object.entries(items.reduce<Record<string, number>>((result, item) => { result[item.type] = (result[item.type] ?? 0) + 1; return result; }, {})).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const maxCategory = categories[0]?.[1] ?? 1;
+  const recent = [...items].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 5);
+  const stat = (label: string, value: string, helper: string, icon: 'archive' | 'clock' | 'currency' | 'shield') => <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><div className="flex items-start justify-between"><div><p className="text-xs font-bold uppercase tracking-wider text-slate-400">{label}</p><p className="mt-3 text-2xl font-semibold text-slate-950">{value}</p></div><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--color-hover)] text-primary"><Icon name={icon} className="h-5 w-5" /></div></div><p className="mt-4 text-xs text-slate-500">{helper}</p></div>;
+  return <><section className="mb-8 flex flex-col justify-between gap-5 md:flex-row md:items-end"><div><p className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-primary">Bom trabalho, {user.name.split(' ')[0]}</p><h1 className="text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl">Visão geral do patrimônio</h1><p className="mt-3 text-sm text-slate-500">Resumo calculado com todas as páginas acessíveis pela API para seu perfil.</p></div><div className="flex gap-2"><Button variant="secondary" onClick={() => navigate('inventory')}><Icon name="archive" className="h-4 w-4" />Consultar estoque</Button>{canCreateItems(user.role) && <Button onClick={create}><Icon name="plus" className="h-4 w-4" />Novo item</Button>}</div></section>
+    {loading ? <div className="rounded-2xl border bg-white p-8 text-sm text-slate-500">Carregando resumo do servidor…</div> : <><section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{stat('Itens visíveis', formatQuantity(items.length), 'Todas as páginas retornadas pela API', 'archive')}{stat('Pendências', formatQuantity(pending.length), 'Aguardando decisão administrativa', 'clock')}{stat('Valor informado', formatCurrency(totalValue), `${formatQuantity(knownValue.length)} item(ns) com valor conhecido`, 'currency')}{stat('Atenção operacional', formatQuantity(attention.length), `${formatQuantity(items.filter((item) => item.status === 'deactivated').length)} item(ns) desativado(s)`, 'shield')}</section>
+    <section className="mt-6 grid gap-6 xl:grid-cols-[1.2fr_0.8fr]"><div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6"><div className="flex items-start justify-between"><div><h2 className="text-lg font-semibold text-slate-950">Pendências recentes</h2><p className="mt-1 text-sm text-slate-500">Registros pendentes consultados no servidor.</p></div><button type="button" onClick={() => navigate('inventory')} className="text-xs font-bold text-primary">Ver estoque →</button></div><div className="mt-5 divide-y divide-slate-100">{pending.slice(0, 5).map((item) => <div key={item.uuid} className="flex items-center gap-3 py-3"><button type="button" onClick={() => openHistory(item)} className="min-w-0 flex-1 text-left"><p className="truncate text-sm font-semibold text-slate-800">{item.description || item.type}</p><p className="mt-1 text-xs text-slate-500">{dash(item.nrPatrimonio)} · {item.type}</p></button><StatusBadge status={item.status} />{user.role === 'adm' && <><IconButton label="Aprovar item" onClick={() => approve(item)} className="text-emerald-600"><Icon name="check" className="h-4 w-4" /></IconButton><IconButton label="Rejeitar item" onClick={() => reject(item)} className="text-rose-600"><Icon name="close" className="h-4 w-4" /></IconButton></>}</div>)}{pending.length === 0 && <p className="py-5 text-sm text-slate-500">Nenhuma pendência visível.</p>}</div><div className="mt-5 grid grid-cols-2 gap-3"><div className="rounded-xl bg-slate-50 p-4"><p className="text-xs text-slate-500">Ativos</p><p className="mt-2 text-2xl font-semibold">{formatQuantity(active.length)}</p></div><div className="rounded-xl bg-slate-50 p-4"><p className="text-xs text-slate-500">Atenção operacional</p><p className="mt-2 text-2xl font-semibold">{formatQuantity(attention.length)}</p></div></div></div>
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6"><h2 className="text-lg font-semibold text-slate-950">Distribuição por catálogo</h2><p className="mt-1 text-sm text-slate-500">Contagem dos itens físicos por tipo.</p><div className="mt-6 space-y-5">{categories.map(([name, count]) => <div key={name}><div className="mb-2 flex justify-between gap-3 text-sm"><span className="truncate text-slate-700">{name}</span><b>{count}</b></div><div className="h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-primary" style={{ width: `${Math.max(8, count / maxCategory * 100)}%` }} /></div></div>)}</div></div></section>
+    <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6"><h2 className="text-lg font-semibold text-slate-950">Atualizados recentemente</h2><p className="mt-1 text-sm text-slate-500">Amostra ordenada pela atualização do servidor.</p><div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">{recent.map((item) => <button key={item.uuid} type="button" onClick={() => openHistory(item)} className="rounded-xl border border-slate-100 bg-slate-50 p-4 text-left hover:border-primary"><div className="flex justify-between"><span className="font-bold text-slate-500">{getTypeIcon(item.type)}</span><StatusBadge status={item.status} /></div><p className="mt-3 line-clamp-2 text-sm font-semibold">{item.description || item.type}</p><p className="mt-2 truncate text-xs text-slate-500">{dash(item.nrPatrimonio)}</p></button>)}</div>{!items.length && <p className="mt-4 text-sm text-slate-500">Nenhum item disponível para este perfil.</p>}</section></>}
+  </>;
 }
 
-function DashboardPage({
-  user,
-  items,
-  onNavigate,
-  onOpenHistory,
-  onApproveItem,
-  onRejectItem,
-  onCreate,
-}: {
-  user: AppUser;
-  items: InventoryItem[];
-  onNavigate: (page: AppPage) => void;
-  onOpenHistory: (item: InventoryItem) => void;
-  onApproveItem: (item: InventoryItem) => void;
-  onRejectItem: (item: InventoryItem) => void;
-  onCreate: () => void;
+function InventoryPage({ user, refreshKey, onError, openHistory, edit, approve, reject, create, exportPage }: {
+  user: AppUser; refreshKey: number; onError: (error: unknown) => void; openHistory: (item: InventoryItem) => void;
+  edit: (item: InventoryItem) => void; approve: (item: InventoryItem) => void; reject: (item: InventoryItem) => void;
+  create: () => void; exportPage: (items: InventoryItem[], keys: ColumnKey[]) => void;
 }) {
-  const visibleItems = useMemo(() => visibleItemsForRole(items, user.role), [items, user.role]);
-  const pendingItems = visibleItems.filter((item) => item.status === 'pending');
-  const activeItems = visibleItems.filter((item) => item.status === 'active');
-  const deactivatedItems = visibleItems.filter((item) => item.status === 'deactivated');
-  const totalValue = visibleItems.reduce((total, item) => total + item.valor * item.quantidade, 0);
-  const wornItems = visibleItems.filter((item) => item.operationalStatus !== 'operacional');
-  const recentItems = [...visibleItems].reverse().slice(0, 5);
-  const categoryTotals = Object.entries(
-    visibleItems.reduce<Record<string, number>>((totals, item) => {
-      totals[item.type] = (totals[item.type] ?? 0) + 1;
-      return totals;
-    }, {}),
-  )
-    .sort(([, first], [, second]) => second - first)
-    .slice(0, 5);
-  const maxCategoryTotal = categoryTotals[0]?.[1] ?? 1;
+  const [filters, setFilters] = useState({ q: '', status: '' as ItemStatus | '', operationalStatus: '' as OperationalStatus | '', sgb: '', eb: '', internalLocation: '' });
+  const [page, setPage] = useState(0); const [result, setResult] = useState<PagedResult<InventoryItem> | null>(null); const [loadedRole, setLoadedRole] = useState<AppUser['role'] | null>(null);
+  const [loading, setLoading] = useState(true); const [error, setError] = useState('');
+  const [columnsVisible, setColumnsVisible] = useState(defaultColumns); const [columnsOpen, setColumnsOpen] = useState(false);
+  const [summaryOpen, setSummaryOpen] = useState(false);
+  const currentResult = loadedRole === user.role ? result : null;
+  const items = useMemo(() => currentResult?.items ?? [], [currentResult]);
+  const hasFilters = Object.values(filters).some(Boolean);
+  const pageSummaries = useMemo(() => {
+    const groups = new Map<string, { count: number; states: Partial<Record<ItemState, number>> }>();
+    items.forEach((item) => { const name = item.description || item.type; const current = groups.get(name) ?? { count: 0, states: {} }; current.count += 1; if (item.state) current.states[item.state] = (current.states[item.state] ?? 0) + 1; groups.set(name, current); });
+    return Array.from(groups.entries()).sort((a, b) => b[1].count - a[1].count);
+  }, [items]);
 
-  return (
-    <>
-      <section className="mb-8 flex flex-col justify-between gap-5 md:flex-row md:items-end">
-        <div>
-          <p className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-primary">Bom trabalho, {user.name.split(' ')[0]}</p>
-          <h1 className="text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl">Visão geral do patrimônio</h1>
-          <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-500">Um resumo rápido do que está pronto para operação e do que precisa de atenção administrativa.</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" onClick={() => onNavigate('inventory')}>
-            <Icon name="archive" className="h-4 w-4" />
-            Consultar estoque
-          </Button>
-          {canCreateItems(user.role) && (
-            <Button onClick={onCreate}>
-              <Icon name="plus" className="h-4 w-4" />
-              Novo item
-            </Button>
-          )}
-        </div>
-      </section>
+  useEffect(() => {
+    let active = true;
+    const timer = window.setTimeout(() => {
+      setLoading(true); setError(''); setResult(null); setLoadedRole(null);
+      listInventory({ ...filters, page, size: 25 } as InventoryQuery)
+        .then((response) => { if (active) { setResult(response); setLoadedRole(user.role); } })
+        .catch((failure: unknown) => { if (active) { setResult(null); setLoadedRole(null); setError(errorText(failure)); onError(failure); } })
+        .finally(() => { if (active) setLoading(false); });
+    }, 180);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [filters, page, refreshKey, user.id, user.role, onError]);
 
-      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Itens visíveis" value={formatQuantity(visibleItems.length)} helper="Registros disponíveis para este perfil" icon="archive" tone="primary" />
-        <StatCard label="Pendências" value={formatQuantity(pendingItems.length)} helper={user.role === 'adm' ? 'Aguardando decisão administrativa' : 'Registros em revisão'} icon="clock" tone="amber" />
-        <StatCard label="Valor estimado" value={formatCurrency(totalValue)} helper="Valor unitário × quantidade" icon="currency" tone="blue" />
-        <StatCard label="Atenção operacional" value={formatQuantity(wornItems.length)} helper={`${formatQuantity(deactivatedItems.length)} item(ns) desativado(s) no recorte`} icon="shield" tone="green" />
-      </section>
-
-      <section className="mt-6 grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm shadow-slate-200/40 sm:p-6">
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <p className="text-lg font-semibold text-slate-950">Acompanhamento rápido</p>
-              <p className="mt-1 text-sm text-slate-500">Itens que podem exigir uma ação na próxima conferência.</p>
-            </div>
-            <button type="button" onClick={() => onNavigate('inventory')} className={`text-xs font-bold text-primary ${COLOR_TRANSITION_CLASS} hover:text-primary-strong`}>Ver estoque <span aria-hidden="true">→</span></button>
-          </div>
-
-          <div className="mt-6 divide-y divide-slate-100">
-            {pendingItems.slice(0, 4).map((item) => (
-              <div key={item.uuid} className="flex flex-wrap items-center gap-3 py-3 first:pt-0 last:pb-0">
-                <button type="button" onClick={() => onOpenHistory(item)} className={`flex min-w-0 flex-1 items-center gap-3 text-left ${COLOR_TRANSITION_CLASS} hover:bg-slate-50`}>
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-xs font-bold text-amber-700">{getTypeIcon(item.type)}</div>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold text-slate-800">{item.description}</p>
-                    <p className="mt-1 text-xs text-slate-500">{item.nrPatrimonio} · {getTypeLabel(item.type)}</p>
-                  </div>
-                  <StatusBadge status={item.status} />
-                </button>
-                {user.role === 'adm' && (
-                  <div className="flex shrink-0 gap-1">
-                    <IconButton label="Aprovar item" onClick={() => onApproveItem(item)} className="text-emerald-600 hover:bg-emerald-50 hover:text-emerald-700">
-                      <Icon name="check" className="h-4 w-4" />
-                    </IconButton>
-                    <IconButton label="Rejeitar item" onClick={() => onRejectItem(item)} className="text-rose-600 hover:bg-rose-50 hover:text-rose-700">
-                      <Icon name="close" className="h-4 w-4" />
-                    </IconButton>
-                  </div>
-                )}
-              </div>
-            ))}
-            {pendingItems.length === 0 && (
-              <div className="flex items-center gap-3 py-5 text-sm text-slate-500">
-                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-50 text-emerald-600"><Icon name="check" className="h-4 w-4" /></div>
-                Nenhuma pendência neste recorte.
-              </div>
-            )}
-          </div>
-
-          <div className="mt-6 grid gap-3 sm:grid-cols-2">
-            <div className="rounded-xl bg-slate-50 p-4">
-              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.1em] text-slate-400"><span className="h-2 w-2 rounded-full bg-emerald-500" /> Ativos</div>
-              <p className="mt-2 text-2xl font-semibold text-slate-950">{formatQuantity(activeItems.length)}</p>
-            </div>
-            <div className="rounded-xl bg-slate-50 p-4">
-              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.1em] text-slate-400"><span className="h-2 w-2 rounded-full bg-orange-500" /> Desgaste</div>
-              <p className="mt-2 text-2xl font-semibold text-slate-950">{formatQuantity(wornItems.length)}</p>
-            </div>
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm shadow-slate-200/40 sm:p-6">
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <p className="text-lg font-semibold text-slate-950">Distribuição por tipo</p>
-              <p className="mt-1 text-sm text-slate-500">Onde estão concentrados os registros visíveis.</p>
-            </div>
-            <Icon name="filter" className="h-5 w-5 text-slate-300" />
-          </div>
-          <div className="mt-7 space-y-5">
-            {categoryTotals.map(([type, total]) => (
-              <div key={type}>
-                <div className="mb-2 flex items-center justify-between text-sm">
-                  <span className="font-medium text-slate-700">{getTypeLabel(type)}</span>
-                  <span className="font-semibold text-slate-950">{total}</span>
-                </div>
-                <div className="h-2 overflow-hidden rounded-full bg-slate-100">
-                  <div className="h-full rounded-full bg-primary" style={{ width: `${Math.max(10, (total / maxCategoryTotal) * 100)}%` }} />
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm shadow-slate-200/40 sm:p-6">
-        <div className="flex items-center justify-between gap-4">
-          <div>
-            <p className="text-lg font-semibold text-slate-950">Registros recentes</p>
-            <p className="mt-1 text-sm text-slate-500">Amostra dos últimos itens da base demonstrativa.</p>
-          </div>
-          <button type="button" onClick={() => onNavigate('inventory')} className="hidden text-xs font-bold text-primary sm:block">Abrir lista completa →</button>
-        </div>
-        <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-5">
-          {recentItems.map((item) => (
-            <button key={item.uuid} type="button" onClick={() => onOpenHistory(item)} className={`rounded-xl border border-slate-100 bg-slate-50 p-4 text-left ${COLOR_TRANSITION_CLASS} hover:border-primary hover:bg-[var(--color-hover)]`}>
-              <div className="flex items-center justify-between gap-3">
-                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-[10px] font-bold text-slate-500 shadow-sm">{getTypeIcon(item.type)}</span>
-                <StatusBadge status={item.status} />
-              </div>
-              <p className="mt-3 line-clamp-2 text-sm font-semibold leading-5 text-slate-800">{item.description}</p>
-              <p className="mt-2 truncate text-xs text-slate-500">{item.nrPatrimonio}</p>
-            </button>
-          ))}
-        </div>
-      </section>
-    </>
-  );
-}
-
-type InventorySummary = {
-  description: string;
-  type: string;
-  total: number;
-  stateCounts: Partial<Record<ItemState, number>>;
-};
-
-function InventorySummaryCard({ summary }: { summary: InventorySummary }) {
-  const statesWithItems = (Object.entries(summary.stateCounts) as [ItemState, number][]).filter(([, count]) => count > 0);
-
-  return (
-    <article className="rounded-2xl border border-primary bg-gradient-to-br from-white to-[var(--color-hover)] p-5 shadow-sm shadow-[var(--color-shadow)]">
-      <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0">
-          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-primary">Tipo patrimonial</p>
-          <h3 className="mt-2 text-lg font-semibold leading-6 text-slate-950">{summary.description}</h3>
-          <p className="mt-1 text-xs font-medium text-slate-500">{getTypeLabel(summary.type)}</p>
-        </div>
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--color-hover)] text-xs font-bold text-primary">{getTypeIcon(summary.type)}</div>
-      </div>
-
-      <div className="mt-5 flex items-baseline gap-2 border-t border-primary pt-4">
-        <span className="text-3xl font-semibold tracking-tight text-slate-950">{formatQuantity(summary.total)}</span>
-        <span className="text-sm text-slate-500">itens no total</span>
-      </div>
-
-      <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {statesWithItems.map(([state, count]) => (
-          <div key={state} className="rounded-xl bg-white/80 px-3 py-2.5 ring-1 ring-inset ring-slate-100">
-            <p className="text-lg font-semibold text-slate-950">{formatQuantity(count)}</p>
-            <p className="mt-0.5 text-[11px] font-medium leading-4 text-slate-500">{stateLabels[state]}</p>
-          </div>
-        ))}
-      </div>
-    </article>
-  );
-}
-
-function InventoryPage({
-  user,
-  items,
-  onOpenHistory,
-  onEdit,
-  onCreate,
-  onApproveItem,
-  onRejectItem,
-  onExportCurrent,
-}: {
-  user: AppUser;
-  items: InventoryItem[];
-  onOpenHistory: (item: InventoryItem) => void;
-  onEdit: (item: InventoryItem) => void;
-  onCreate: () => void;
-  onApproveItem: (item: InventoryItem) => void;
-  onRejectItem: (item: InventoryItem) => void;
-  onExportCurrent: (rows: InventoryItem[], columns: InventoryColumnKey[]) => void;
-}) {
-  const [query, setQuery] = useState('');
-  const [typeFilter, setTypeFilter] = useState('');
-  const [statusFilter, setStatusFilter] = useState<ItemStatus | ''>('');
-  const [stateFilter, setStateFilter] = useState<ItemState | ''>('');
-  const [operationalStatusFilter, setOperationalStatusFilter] = useState<OperationalStatus | ''>('');
-  const [suggestionsOpen, setSuggestionsOpen] = useState(false);
-  const [summaryVisible, setSummaryVisible] = useState(false);
-  const [columnsOpen, setColumnsOpen] = useState(false);
-  const [visibleColumns, setVisibleColumns] = useState<InventoryColumnKey[]>(defaultInventoryColumns);
-
-  const visibleItems = useMemo(() => visibleItemsForRole(items, user.role), [items, user.role]);
-  const availableTypes = useMemo(() => Array.from(new Set(visibleItems.map((item) => item.type))).sort(), [visibleItems]);
-
-  const suggestions = useMemo(() => {
-    const normalizedQuery = query.trim().toLowerCase();
-    if (normalizedQuery.length < 3) {
-      return [];
-    }
-
-    const matches = new Map<string, number>();
-    visibleItems.forEach((item) => {
-      if (item.description.toLowerCase().includes(normalizedQuery)) {
-        matches.set(item.description, (matches.get(item.description) ?? 0) + 1);
+  const change = (key: keyof typeof filters, value: string) => {
+    setFilters((current) => {
+      switch (key) {
+        case 'q': return { ...current, q: value };
+        case 'status': return { ...current, status: value as ItemStatus | '' };
+        case 'operationalStatus': return { ...current, operationalStatus: value as OperationalStatus | '' };
+        case 'sgb': return { ...current, sgb: value };
+        case 'eb': return { ...current, eb: value };
+        case 'internalLocation': return { ...current, internalLocation: value };
+        default: return current;
       }
     });
-
-    return Array.from(matches.entries())
-      .map(([description, count]) => ({ description, count }))
-      .sort((first, second) => second.count - first.count || first.description.localeCompare(second.description))
-      .slice(0, 6);
-  }, [query, visibleItems]);
-
-  const filteredItems = useMemo(() => {
-    const normalizedQuery = query.trim().toLowerCase();
-    return visibleItems.filter((item) => {
-      const matchesQuery = !normalizedQuery || item.description.toLowerCase().includes(normalizedQuery) || item.nrPatrimonio.toLowerCase().includes(normalizedQuery);
-      const matchesType = !typeFilter || item.type === typeFilter;
-      const matchesStatus = !statusFilter || item.status === statusFilter;
-      const matchesState = !stateFilter || item.state === stateFilter;
-      const matchesOperationalStatus = !operationalStatusFilter || item.operationalStatus === operationalStatusFilter;
-      return matchesQuery && matchesType && matchesStatus && matchesState && matchesOperationalStatus;
-    });
-  }, [operationalStatusFilter, query, stateFilter, statusFilter, typeFilter, visibleItems]);
-
-  const summaries = useMemo(() => {
-    const grouped = new Map<string, InventorySummary>();
-
-    filteredItems.forEach((item) => {
-      const current = grouped.get(item.description) ?? {
-        description: item.description,
-        type: item.type,
-        total: 0,
-        stateCounts: {},
-      };
-
-      current.total += 1;
-      current.stateCounts[item.state] = (current.stateCounts[item.state] ?? 0) + 1;
-      grouped.set(item.description, current);
-    });
-
-    return Array.from(grouped.values()).sort((first, second) => second.total - first.total);
-  }, [filteredItems]);
-
-  const handleQueryChange = (value: string) => {
-    setQuery(value);
-    setSuggestionsOpen(value.trim().length >= 3);
-    setSummaryVisible(false);
+    setPage(0); setSummaryOpen(false);
   };
+  const clear = () => { setFilters({ q: '', status: '', operationalStatus: '', sgb: '', eb: '', internalLocation: '' }); setPage(0); };
+  const toggleColumn = (key: ColumnKey) => setColumnsVisible((current) => current.includes(key) ? current.filter((value) => value !== key) : [...current, key]);
 
-  const selectSuggestion = (description: string) => {
-    setQuery(description);
-    setSuggestionsOpen(false);
-    setSummaryVisible(false);
-  };
-
-  const clearFilters = () => {
-    setQuery('');
-    setTypeFilter('');
-    setStatusFilter('');
-    setStateFilter('');
-    setOperationalStatusFilter('');
-    setSuggestionsOpen(false);
-    setSummaryVisible(false);
-  };
-
-  const hasFilters = Boolean(query || typeFilter || statusFilter || stateFilter || operationalStatusFilter);
-
-  const toggleColumn = (columnKey: InventoryColumnKey) => {
-    setVisibleColumns((current) => current.includes(columnKey)
-      ? current.filter((key) => key !== columnKey)
-      : [...current, columnKey]);
-  };
-
-  return (
-    <>
-      <section className="mb-7 flex flex-col justify-between gap-5 md:flex-row md:items-end">
-        <div>
-          <p className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-primary">Consulta de ativos</p>
-          <h1 className="text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl">Estoque patrimonial</h1>
-          <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-500">Busque por descrição, tipo ou situação para encontrar um bem em poucos segundos.</p>
-        </div>
-        {canCreateItems(user.role) && (
-          <Button onClick={onCreate}>
-            <Icon name="plus" className="h-4 w-4" />
-            Novo item
-          </Button>
-        )}
-      </section>
-
-      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm shadow-slate-200/40 sm:p-5">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-end">
-          <div className="min-w-0 flex-1">
-            <FieldLabel htmlFor="inventory-search">Descrição ou patrimônio</FieldLabel>
-            <div className="relative">
-              <Icon name="search" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <TextInput id="inventory-search" value={query} onChange={(event) => handleQueryChange(event.target.value)} onFocus={() => setSuggestionsOpen(query.trim().length >= 3)} placeholder="Ex.: mangueira, CBM-VTR-0001..." className="pl-10" />
-              {suggestionsOpen && suggestions.length > 0 && (
-                <div className="absolute left-0 right-0 top-[calc(100%+0.5rem)] z-30 overflow-hidden rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl shadow-slate-900/10">
-                  <p className="px-3 pb-1.5 pt-2 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Sugestões de descrição</p>
-                  <ul className="max-h-64 overflow-y-auto">
-                    {suggestions.map((suggestion) => (
-                      <li key={suggestion.description}>
-                        <button type="button" onClick={() => selectSuggestion(suggestion.description)} className={`flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left ${COLOR_TRANSITION_CLASS} hover:bg-[var(--color-hover)]`}>
-                          <span className="min-w-0 truncate text-sm font-medium text-slate-700">{suggestion.description}</span>
-                          <span className="shrink-0 rounded-full bg-slate-100 px-2 py-1 text-[10px] font-bold text-slate-500">{suggestion.count} item(ns)</span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </div>
-          </div>
-          <div className="w-full lg:w-44">
-            <FieldLabel htmlFor="inventory-type">Tipo</FieldLabel>
-            <SelectInput id="inventory-type" value={typeFilter} onChange={(event) => { setTypeFilter(event.target.value); setSummaryVisible(false); }}>
-              <option value="">Todos os tipos</option>
-              {availableTypes.map((type) => <option key={type} value={type}>{getTypeLabel(type)}</option>)}
-            </SelectInput>
-          </div>
-          <div className="w-full lg:w-40">
-            <FieldLabel htmlFor="inventory-status">Status</FieldLabel>
-            <SelectInput id="inventory-status" value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value as ItemStatus | ''); setSummaryVisible(false); }}>
-              <option value="">Todos</option>
-              {itemStatuses.filter((status) => user.role !== 'reader' || status === 'active').map((status) => <option key={status} value={status}>{statusLabels[status]}</option>)}
-            </SelectInput>
-          </div>
-          <div className="w-full lg:w-40">
-            <FieldLabel htmlFor="inventory-state">Estado</FieldLabel>
-            <SelectInput id="inventory-state" value={stateFilter} onChange={(event) => { setStateFilter(event.target.value as ItemState | ''); setSummaryVisible(false); }}>
-              <option value="">Todos</option>
-              {itemStates.map((state) => <option key={state} value={state}>{stateLabels[state]}</option>)}
-            </SelectInput>
-          </div>
-          <div className="w-full lg:w-48">
-            <FieldLabel htmlFor="inventory-operational-status">Status operacional</FieldLabel>
-            <SelectInput id="inventory-operational-status" value={operationalStatusFilter} onChange={(event) => { setOperationalStatusFilter(event.target.value as OperationalStatus | ''); setSummaryVisible(false); }}>
-              <option value="">Todos</option>
-              {operationalStatuses.map((status) => <option key={status} value={status}>{operationalStatusLabels[status]}</option>)}
-            </SelectInput>
-          </div>
-          <Button type="button" variant="ghost" onClick={clearFilters} disabled={!hasFilters} className="shrink-0">
-            Limpar filtros
-          </Button>
-        </div>
-        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4 text-xs text-slate-500">
-          <Icon name="filter" className="h-4 w-4 text-slate-400" />
-          <span><strong className="font-bold text-slate-800">{formatQuantity(filteredItems.length)}</strong> resultado(s) de {formatQuantity(visibleItems.length)} visível(is)</span>
-          <span className="hidden h-1 w-1 rounded-full bg-slate-300 sm:block" />
-          <span className="text-slate-400">Perfil: {getRoleLabel(user.role)}</span>
-          <Button type="button" variant="secondary" onClick={() => onExportCurrent(filteredItems, visibleColumns)} disabled={filteredItems.length === 0} className="ml-auto min-h-9 px-3 py-1.5 text-xs">
-            <Icon name="download" className="h-3.5 w-3.5" />
-            Exportar PDF
-          </Button>
-          <div className="relative">
-            <Button type="button" variant="ghost" aria-expanded={columnsOpen} onClick={() => setColumnsOpen((current) => !current)} className="min-h-9 px-3 py-1.5 text-xs">
-              <Icon name="filter" className="h-3.5 w-3.5" />
-              Colunas
-            </Button>
-            {columnsOpen && (
-              <div className="absolute right-0 top-[calc(100%+0.5rem)] z-30 w-72 rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-xl shadow-slate-900/10">
-                <div className="flex items-center justify-between gap-3">
-                  <p className="text-xs font-bold uppercase tracking-[0.14em] text-slate-500">Configurar visualização</p>
-                  <button type="button" onClick={() => setVisibleColumns(defaultInventoryColumns)} className="text-[11px] font-bold text-primary hover:text-primary-strong">Restaurar</button>
-                </div>
-                <div className="mt-3 grid gap-2">
-                  {inventoryColumnOptions.map((column) => (
-                    <label key={column.key} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-xs text-slate-600 hover:bg-slate-50">
-                      <input type="checkbox" checked={visibleColumns.includes(column.key)} onChange={() => toggleColumn(column.key)} className="h-4 w-4 rounded border-slate-300 text-primary focus:ring-[var(--color-focus)]" />
-                      {column.label}
-                    </label>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-          {query.trim().length >= 3 && (
-            <Button
-              type="button"
-              variant="secondary"
-              aria-pressed={summaryVisible}
-              onClick={() => { setSummaryVisible((current) => !current); setSuggestionsOpen(false); }}
-              disabled={filteredItems.length === 0}
-              className="ml-auto min-h-9 px-3 py-1.5 text-xs"
-            >
-              <Icon name="archive" className="h-3.5 w-3.5" />
-              {summaryVisible ? 'Ocultar resumo' : 'Fazer resumo'}
-            </Button>
-          )}
-        </div>
-      </section>
-
-      {summaryVisible && summaries.length > 0 && (
-        <section aria-label="Resumo da busca" aria-live="polite" className="mt-5">
-          <div className="flex items-end justify-between gap-4">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-[0.16em] text-primary">Resumo da busca</p>
-              <p className="mt-1 text-sm text-slate-500">Distribuição dos resultados por descrição e condição operacional.</p>
-            </div>
-            <span className="hidden text-xs font-medium text-slate-400 sm:block">{formatQuantity(filteredItems.length)} item(ns) considerado(s)</span>
-          </div>
-          <div className="mt-3 grid gap-4 xl:grid-cols-2">
-            {summaries.map((summary) => <InventorySummaryCard key={`${summary.type}-${summary.description}`} summary={summary} />)}
-          </div>
-        </section>
-      )}
-
-      <section className="mt-5 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm shadow-slate-200/40">
-        <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 sm:px-6">
-          <div>
-            <p className="text-sm font-semibold text-slate-950">Bens cadastrados</p>
-            <p className="mt-1 text-xs text-slate-500">Última atualização simulada agora</p>
-          </div>
-          <div className="hidden items-center gap-2 text-xs text-slate-400 sm:flex"><span className="h-2 w-2 rounded-full bg-emerald-500" /> Dados locais</div>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="min-w-[1050px] w-full text-left">
-            <thead className="bg-slate-50/80 text-[10px] uppercase tracking-[0.13em] text-slate-400">
-              <tr>
-                {visibleColumns.map((columnKey) => (
-                  <th key={columnKey} className="px-4 py-3 font-bold first:pl-5 sm:first:pl-6">{inventoryColumnOptions.find((column) => column.key === columnKey)?.label}</th>
-                ))}
-                <th className="px-4 py-3 text-right font-bold sm:px-6">Ações</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {filteredItems.map((item) => (
-                <tr key={item.uuid} className={`group ${COLOR_TRANSITION_CLASS} hover:bg-slate-50/70`}>
-                  {visibleColumns.map((columnKey) => (
-                    <td key={columnKey} className="px-4 py-4 first:pl-5 sm:first:pl-6">
-                      {columnKey === 'item' && (
-                        <div className="flex min-w-[230px] items-center gap-3">
-                          <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-[10px] font-bold text-slate-500 ${COLOR_TRANSITION_CLASS} group-hover:bg-[var(--color-hover)] group-hover:text-primary`}>{getTypeIcon(item.type)}</span>
-                          <span className="min-w-0">
-                            <span className="block truncate text-sm font-semibold text-slate-800">{item.description}</span>
-                            <span className="mt-1 block text-xs text-slate-400">{item.nrPatrimonio}</span>
-                          </span>
-                        </div>
-                      )}
-                      {columnKey === 'uuid' && <span className="block max-w-[220px] truncate font-mono text-[11px] text-slate-500">{item.uuid}</span>}
-                      {columnKey === 'type' && <span className="text-sm text-slate-600">{getTypeLabel(item.type)}</span>}
-                      {columnKey === 'cidade' && <span className="text-sm text-slate-600">{item.cidade || '—'}</span>}
-                      {columnKey === 'state' && <StateBadge state={item.state} />}
-                      {columnKey === 'operationalStatus' && <OperationalStatusBadge status={item.operationalStatus} />}
-                      {columnKey === 'quantidade' && <span className="text-sm font-semibold text-slate-800">{formatQuantity(item.quantidade)}</span>}
-                      {columnKey === 'valor' && <span className="text-sm text-slate-700">{formatCurrency(item.valor)}</span>}
-                      {columnKey === 'status' && <StatusBadge status={item.status} />}
-                      {columnKey === 'lastTimeTouched' && <span className="whitespace-nowrap text-xs text-slate-500">{formatDateTime(item.lastTimeTouched)}</span>}
-                    </td>
-                  ))}
-                  <td className="px-4 py-4 sm:px-6">
-                    <div className="flex justify-end gap-1">
-                      <IconButton label="Ver histórico" onClick={() => onOpenHistory(item)}><Icon name="history" className="h-4 w-4" /></IconButton>
-                      {canEditItem(user.role) && <IconButton label="Editar item" onClick={() => onEdit(item)}><Icon name="edit" className="h-4 w-4" /></IconButton>}
-                      {user.role === 'adm' && item.status === 'pending' && <IconButton label="Aprovar item" onClick={() => onApproveItem(item)} className="text-emerald-600 hover:bg-emerald-50 hover:text-emerald-700"><Icon name="check" className="h-4 w-4" /></IconButton>}
-                      {user.role === 'adm' && item.status === 'pending' && <IconButton label="Rejeitar item" onClick={() => onRejectItem(item)} className="text-rose-600 hover:bg-rose-50 hover:text-rose-700"><Icon name="close" className="h-4 w-4" /></IconButton>}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {filteredItems.length === 0 && (
-          <div className="border-t border-slate-100 px-6 py-14 text-center">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-400"><Icon name="search" className="h-5 w-5" /></div>
-            <p className="mt-4 text-sm font-semibold text-slate-800">Nenhum bem encontrado</p>
-            <p className="mt-1 text-sm text-slate-500">Tente ajustar a busca ou limpar os filtros.</p>
-            {hasFilters && <Button variant="ghost" onClick={clearFilters} className="mt-3">Limpar filtros</Button>}
-          </div>
-        )}
-      </section>
-    </>
-  );
+  return <><section className="mb-7 flex flex-col justify-between gap-5 md:flex-row md:items-end"><div><p className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-primary">Consulta de inventário</p><h1 className="text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl">Estoque patrimonial</h1><p className="mt-3 max-w-2xl text-sm text-slate-500">Busca, filtros e paginação processados pelo backend.</p></div>{canCreateItems(user.role) && <Button onClick={create}><Icon name="plus" className="h-4 w-4" />Novo item</Button>}</section>
+    <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5"><div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+      <Input id="inventory-q" label="Busca" maxLength={200} value={filters.q} onChange={(event) => change('q', event.target.value)} placeholder="Descrição, patrimônio ou catálogo" />
+      <Select id="inventory-status" label="Status administrativo" value={filters.status} onChange={(event) => change('status', event.target.value)}><option value="">Todos os status visíveis</option>{statuses.filter((value) => user.role !== 'reader' || value === 'active').map((value) => <option key={value} value={value}>{statusLabels[value]}</option>)}</Select>
+      <Select id="inventory-operational" label="Status operacional" value={filters.operationalStatus} onChange={(event) => change('operationalStatus', event.target.value)}><option value="">Todos</option>{operationalStatuses.map((value) => <option key={value} value={value}>{operationalStatusLabels[value]}</option>)}</Select>
+      <Input id="inventory-sgb" label="SGB" maxLength={120} value={filters.sgb} onChange={(event) => change('sgb', event.target.value)} placeholder="Filtrar SGB" />
+      <Input id="inventory-eb" label="EB" maxLength={120} value={filters.eb} onChange={(event) => change('eb', event.target.value)} placeholder="Filtrar EB" />
+      <Input id="inventory-location" label="Localização interna" maxLength={250} value={filters.internalLocation} onChange={(event) => change('internalLocation', event.target.value)} placeholder="Sala, depósito, viatura…" />
+    </div><div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4 text-xs text-slate-500"><Icon name="filter" className="h-4 w-4" /><span><b className="text-slate-800">{formatQuantity(currentResult?.totalItems ?? 0)}</b> resultado(s)</span><span>· {getRoleLabel(user.role)}</span>{hasFilters && <Button variant="ghost" onClick={clear} className="min-h-8 px-2 text-xs">Limpar filtros</Button>}<Button variant="secondary" onClick={() => exportPage(items, columnsVisible)} disabled={!items.length || loading} className="ml-auto min-h-9 px-3 text-xs"><Icon name="download" className="h-3.5 w-3.5" />Exportar página</Button><div className="relative"><Button variant="ghost" aria-expanded={columnsOpen} onClick={() => setColumnsOpen((value) => !value)} className="min-h-9 px-3 text-xs">Colunas</Button>{columnsOpen && <div className="absolute right-0 top-full z-30 mt-2 w-72 rounded-2xl border border-slate-200 bg-white p-4 shadow-xl"><div className="flex justify-between"><b className="text-xs uppercase text-slate-500">Colunas</b><button type="button" onClick={() => setColumnsVisible(defaultColumns)} className="text-xs font-bold text-primary">Restaurar</button></div><div className="mt-3 grid gap-2">{columns.map((column) => <label key={column.key} className="flex items-center gap-2 text-xs text-slate-600"><input type="checkbox" checked={columnsVisible.includes(column.key)} onChange={() => toggleColumn(column.key)} />{column.label}</label>)}</div></div>}</div>{filters.q.trim().length >= 3 && <Button variant="secondary" onClick={() => setSummaryOpen((value) => !value)} disabled={!items.length} className="min-h-9 px-3 text-xs">{summaryOpen ? 'Ocultar resumo' : 'Resumir página'}</Button>}</div></section>
+    {summaryOpen && <section aria-label="Resumo da página" className="mt-4 rounded-2xl border border-primary bg-white p-5"><p className="text-xs font-bold uppercase text-primary">Resumo desta página</p><p className="mt-1 text-sm text-slate-500">{formatQuantity(items.length)} de {formatQuantity(currentResult?.totalItems ?? 0)} resultados.</p><div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{pageSummaries.map(([name, summary]) => <div key={name} className="rounded-xl bg-slate-50 p-4"><p className="truncate text-sm font-semibold">{name}</p><p className="mt-1 text-xs text-slate-500">{summary.count} item(ns) · {states.filter((state) => summary.states[state]).map((state) => `${summary.states[state]} ${stateLabels[state]}`).join(', ') || 'condição não informada'}</p></div>)}</div></section>}
+    <section className="mt-5 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"><div className="flex items-center justify-between border-b border-slate-100 px-5 py-4"><div><p className="text-sm font-semibold">Bens cadastrados</p><p className="mt-1 text-xs text-slate-500">{loading ? 'Consultando API…' : `Página ${currentResult?.totalPages ? (currentResult.page + 1) : 0} de ${currentResult?.totalPages ?? 0} · ${currentResult?.totalItems ?? 0} resultado(s)`}</p></div><span className="text-xs text-slate-400">API</span></div>{error && <div role="alert" className="bg-red-50 px-5 py-3 text-sm text-red-700">{error}</div>}
+      <div className="overflow-x-auto"><table className="min-w-[1100px] w-full text-left"><thead className="bg-slate-50 text-[10px] uppercase tracking-wider text-slate-400"><tr>{columns.filter((column) => columnsVisible.includes(column.key)).map((column) => <th key={column.key} className="px-4 py-3">{column.label}</th>)}<th className="px-4 py-3 text-right">Ações</th></tr></thead><tbody className="divide-y divide-slate-100">{items.map((item) => <tr key={item.uuid} className="hover:bg-slate-50">{columns.filter((column) => columnsVisible.includes(column.key)).map(({ key }) => <td key={key} className="px-4 py-4">{key === 'item' && <div className="flex min-w-[220px] items-center gap-3"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-[10px] font-bold text-slate-500">{getTypeIcon(item.type)}</span><div><p className="max-w-[250px] truncate text-sm font-semibold">{item.description || item.type}</p><p className="mt-1 text-xs text-slate-400">{dash(item.nrPatrimonio)}</p></div></div>}{key === 'uuid' && <span className="font-mono text-[11px] text-slate-500">{item.uuid}</span>}{key === 'type' && item.type}{key === 'sgb' && dash(item.sgb)}{key === 'eb' && dash(item.eb)}{key === 'internalLocation' && dash(item.internalLocation)}{key === 'state' && <NullableState state={item.state} />}{key === 'operationalStatus' && <NullableOperational status={item.operationalStatus} />}{key === 'quantidade' && formatQuantity(item.quantidade)}{key === 'valor' && (item.valor === null ? '—' : formatCurrency(item.valor))}{key === 'status' && <StatusBadge status={item.status} />}{key === 'lastTimeTouched' && formatDate(item.lastTimeTouched)}</td>)}<td className="px-4 py-4"><div className="flex justify-end gap-1"><IconButton label="Ver histórico" onClick={() => openHistory(item)}><Icon name="history" className="h-4 w-4" /></IconButton>{canEditItem(user.role) && <IconButton label="Editar item" onClick={() => edit(item)}><Icon name="edit" className="h-4 w-4" /></IconButton>}{user.role === 'adm' && item.status === 'pending' && <><IconButton label="Aprovar item" onClick={() => approve(item)} className="text-emerald-600"><Icon name="check" className="h-4 w-4" /></IconButton><IconButton label="Rejeitar item" onClick={() => reject(item)} className="text-rose-600"><Icon name="close" className="h-4 w-4" /></IconButton></>}</div></td></tr>)}</tbody></table></div>
+      {!loading && !items.length && <div className="px-6 py-14 text-center"><p className="text-sm font-semibold">{error ? 'Não foi possível carregar os bens' : 'Nenhum bem encontrado'}</p><p className="mt-1 text-sm text-slate-500">{error ? 'Confira a API e tente novamente.' : 'Ajuste a pesquisa ou os filtros.'}</p></div>}<div className="flex items-center justify-between border-t border-slate-100 px-5 py-4"><p className="text-xs text-slate-500">Exibindo {items.length} de {currentResult?.totalItems ?? 0} registros.</p><div className="flex gap-2"><Button variant="ghost" onClick={() => setPage((value) => Math.max(0, value - 1))} disabled={page === 0 || loading} className="min-h-9 px-3 text-xs">Anterior</Button><Button variant="secondary" onClick={() => setPage((value) => value + 1)} disabled={loading || page + 1 >= (currentResult?.totalPages ?? 0)} className="min-h-9 px-3 text-xs">Próxima</Button></div></div>
+    </section></>;
 }
 
-function HistoryDrawer({
-  item,
-  onClose,
-}: {
-  item: InventoryItem | null;
-  onClose: () => void;
-}) {
-  if (!item) {
-    return null;
-  }
-
-  const history = [...item.history].sort((first, second) => second.timestamp.localeCompare(first.timestamp));
-
-  return (
-    <div className="fixed inset-0 z-40 flex justify-end">
-      <button type="button" aria-label="Fechar detalhes" onClick={onClose} className="absolute inset-0 bg-slate-950/40 backdrop-blur-sm" />
-      <aside className="relative flex h-full w-full max-w-xl flex-col bg-white shadow-2xl">
-        <div className="flex items-start justify-between border-b border-slate-100 px-6 py-5">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-[0.16em] text-primary">Histórico</p>
-            <h2 className="mt-2 max-w-sm text-xl font-semibold leading-7 text-slate-950">Histórico de alterações</h2>
-            <p className="mt-1 text-sm font-medium text-slate-600">{item.description}</p>
-            <p className="mt-1 text-xs text-slate-500">Patrimônio {item.nrPatrimonio} · {item.cidade}</p>
-          </div>
-          <IconButton label="Fechar histórico" onClick={onClose}><Icon name="close" className="h-5 w-5" /></IconButton>
-        </div>
-        <div className="flex-1 overflow-y-auto px-6 py-6">
-          <div className="flex flex-wrap items-center gap-2">
-            <StatusBadge status={item.status} />
-            <StateBadge state={item.state} />
-            <OperationalStatusBadge status={item.operationalStatus} />
-            <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">{getTypeLabel(item.type)}</span>
-          </div>
-
-          <div className="mt-7 rounded-2xl border border-slate-200 bg-slate-50 p-4">
-            <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">Última movimentação</p>
-            <p className="mt-2 text-sm font-semibold text-slate-800">{formatDateTime(item.lastTimeTouched)}</p>
-            <p className="mt-1 text-xs text-slate-500">O histórico é mantido localmente nesta demonstração.</p>
-          </div>
-
-          <div className="mt-6 space-y-3">
-            {history.map((entry) => (
-              <article key={entry.id} className="relative rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                <div className="flex items-start gap-3">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--color-hover)] text-primary"><Icon name="history" className="h-4 w-4" /></div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="text-sm font-semibold text-slate-900">{historyActionLabels[entry.action]}</p>
-                      <time className="text-[11px] text-slate-400">{formatDateTime(entry.timestamp)}</time>
-                    </div>
-                    <p className="mt-1 text-xs leading-5 text-slate-600">{entry.summary}</p>
-                    <p className="mt-2 text-[11px] font-medium text-slate-400">Por {entry.userName}</p>
-                  </div>
-                </div>
-              </article>
-            ))}
-          </div>
-        </div>
-        <div className="border-t border-slate-100 px-6 py-5">
-          <Button variant="ghost" onClick={onClose} className="w-full">Fechar histórico</Button>
-        </div>
-      </aside>
-    </div>
-  );
+function HistoryDrawer({ item, entries, loading, error, close }: { item: InventoryItem | null; entries: InventoryHistoryEntry[]; loading: boolean; error: string; close: () => void }) {
+  if (!item) return null;
+  return <div className="fixed inset-0 z-40 flex justify-end"><button type="button" aria-label="Fechar detalhes" onClick={close} className="absolute inset-0 bg-slate-950/40" /><aside className="relative flex h-full w-full max-w-xl flex-col bg-white shadow-2xl"><header className="flex justify-between border-b border-slate-100 px-6 py-5"><div><p className="text-xs font-bold uppercase text-primary">Histórico do servidor</p><h2 className="mt-2 text-xl font-semibold">Histórico de alterações</h2><p className="mt-1 text-sm text-slate-600">{item.description || item.type}</p><p className="mt-1 text-xs text-slate-500">Patrimônio {dash(item.nrPatrimonio)} · {dash(item.eb)}</p></div><IconButton label="Fechar histórico" onClick={close}><Icon name="close" className="h-5 w-5" /></IconButton></header><div className="flex-1 overflow-y-auto px-6 py-6"><div className="flex flex-wrap gap-2"><StatusBadge status={item.status} /><NullableState state={item.state} /><NullableOperational status={item.operationalStatus} /></div><div className="mt-6 rounded-2xl bg-slate-50 p-4"><p className="text-[10px] font-bold uppercase text-slate-400">Última movimentação</p><p className="mt-2 text-sm font-semibold">{formatDate(item.lastTimeTouched)}</p><p className="mt-1 text-xs text-slate-500">Eventos registrados pela API.</p></div>{loading && <p className="mt-5 text-sm text-slate-500">Carregando histórico…</p>}{error && <p role="alert" className="mt-5 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}<div className="mt-5 space-y-3">{entries.map((entry) => <article key={entry.id} className="rounded-2xl border border-slate-200 p-4"><div className="flex justify-between gap-3"><p className="text-sm font-semibold">{actionLabels[entry.action] ?? entry.action}</p><time className="text-[11px] text-slate-400">{formatDate(entry.timestamp)}</time></div><p className="mt-2 text-xs leading-5 text-slate-600">{entry.summary}</p><p className="mt-2 text-[11px] text-slate-400">Por {entry.userName || 'Usuário não identificado'}</p>{entry.documentReference && <p className="mt-1 text-[11px] text-slate-400">Documento: {entry.documentReference}</p>}</article>)}</div>{!loading && !error && entries.length === 0 && <p className="mt-5 text-sm text-slate-500">Nenhum evento de histórico disponível.</p>}</div><footer className="border-t border-slate-100 p-5"><Button variant="ghost" onClick={close} className="w-full">Fechar histórico</Button></footer></aside></div>;
 }
 
-function ItemFormModal({
-  item,
-  role,
-  onClose,
-  onSubmit,
-}: {
-  item: InventoryItem | null;
-  role: UserRole;
-  onClose: () => void;
-  onSubmit: (values: InventoryFormValues) => void;
-}) {
-  const isEditing = Boolean(item);
-  const isAdmin = canEditAdministrativeFields(role);
-  const [form, setForm] = useState<InventoryFormValues>(() =>
-    item
-      ? (({ uuid: _uuid, history: _history, lastTimeTouched: _lastTimeTouched, ...editableValues }) => editableValues)(item)
-      : {
-          description: '',
-          type: 'viatura',
-          state: 'novo',
-          operationalStatus: 'operacional',
-          valor: 0,
-          quantidade: 1,
-          nrPatrimonio: createPatrimonyNumber(),
-          cidade: City.EB_PAULINIA,
-          status: role === 'adm' ? 'active' : 'pending',
-        },
-  );
-  const [error, setError] = useState('');
-  const [cityQuery, setCityQuery] = useState<string>(item?.cidade ?? City.EB_PAULINIA);
-  const [citySuggestionsOpen, setCitySuggestionsOpen] = useState(false);
+type FormState = {
+  catalogRecordId: string; description: string; brand: string; model: string; specification: string; origin: string;
+  acquisitionDate: string; manufactureDate: string; state: ItemState | ''; operationalStatus: OperationalStatus | '';
+  valor: string; nrPatrimonio: string; sgb: string; eb: string; internalLocation: string; status: ItemStatus;
+};
 
-  const citySuggestions = useMemo(() => {
-    const normalizedQuery = normalizeSearchText(cityQuery.trim());
-
-    return cityOptions
-      .filter((city) => !normalizedQuery || normalizeSearchText(city).includes(normalizedQuery))
-      .slice(0, 4);
-  }, [cityQuery]);
-
-  const updateField = (field: keyof InventoryFormValues, value: string | number) => {
-    setForm((current) => ({ ...current, [field]: value } as InventoryFormValues));
-  };
-
-  const handleCityInputChange = (value: string) => {
-    setCityQuery(value);
-    setCitySuggestionsOpen(true);
-    setError('');
-    updateField('cidade', '');
-  };
-
-  const selectCity = (city: City) => {
-    setCityQuery(city);
-    setCitySuggestionsOpen(false);
-    setError('');
-    updateField('cidade', city);
-  };
-
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!form.description.trim() || !form.nrPatrimonio.trim() || !cityQuery.trim()) {
-      setError('Preencha a descrição, o número de patrimônio e a cidade/unidade.');
-      return;
+function ItemModal({ item, role, close, save, onApiError }: { item: InventoryItem | null; role: AppUser['role']; close: () => void; save: (payload: InventoryWritePayload, item: InventoryItem | null) => Promise<void>; onApiError: (error: unknown) => void }) {
+  const admin = canEditAdministrativeFields(role); const editing = Boolean(item);
+  const [busy, setBusy] = useState(false); const [error, setError] = useState(''); const [catalogQuery, setCatalogQuery] = useState(item?.type ?? '');
+  const [catalog, setCatalog] = useState<CatalogRecord[]>([]); const [catalogLoading, setCatalogLoading] = useState(false); const [catalogPage, setCatalogPage] = useState(0); const [catalogTotalPages, setCatalogTotalPages] = useState(0);
+  const [selectedCatalog, setSelectedCatalog] = useState<CatalogRecord | null>(() => item ? { id: item.catalogRecordId, name: item.type, standardizedCode: null, category: null, subcategory: null, description: null } : null);
+  const [form, setForm] = useState<FormState>({ catalogRecordId: item?.catalogRecordId ?? '', description: item?.description ?? '', brand: item?.brand ?? '', model: item?.model ?? '', specification: item?.specification ?? '', origin: item?.origin ?? '', acquisitionDate: item?.acquisitionDate ?? '', manufactureDate: item?.manufactureDate ?? '', state: item?.state ?? '', operationalStatus: item?.operationalStatus ?? '', valor: item?.valor == null ? '' : String(item.valor), nrPatrimonio: item?.nrPatrimonio ?? '', sgb: item?.sgb ?? '', eb: item?.eb ?? '', internalLocation: item?.internalLocation ?? '', status: item?.status ?? 'active' });
+  useEffect(() => { let active = true; const timer = window.setTimeout(() => { setCatalogLoading(true); listCatalog(catalogQuery, catalogPage, 100).then((result) => { if (active) { setCatalog((current) => catalogPage === 0 ? result.items : [...current, ...result.items]); setCatalogTotalPages(result.totalPages); } }).catch((failure: unknown) => { if (active) { setError(errorText(failure)); onApiError(failure); } }).finally(() => { if (active) setCatalogLoading(false); }); }, 180); return () => { active = false; window.clearTimeout(timer); }; }, [catalogQuery, catalogPage, onApiError]);
+  const set = <K extends keyof FormState>(key: K, value: FormState[K]) => setForm((current) => ({ ...current, [key]: value }));
+  const selectedOption = selectedCatalog?.id === form.catalogRecordId ? selectedCatalog : null;
+  const choices = selectedOption ? [selectedOption, ...catalog.filter((record) => record.id !== selectedOption.id)] : catalog;
+  const toPayload = (): InventoryWritePayload => {
+    const operation = form.operationalStatus || null;
+    const condition = operation === 'operacional' ? form.state || null : null;
+    if (role === 'almoxarife') {
+      const payload: InventoryWritePayload = { operationalStatus: operation, state: condition, eb: form.eb.trim() || null, internalLocation: form.internalLocation.trim() || null };
+      if (!editing) payload.catalogRecordId = form.catalogRecordId;
+      return payload;
     }
-    if (!cityOptions.includes(form.cidade) || form.cidade !== cityQuery) {
-      setError('Selecione uma cidade/unidade disponível na lista.');
-      return;
+    const payload: InventoryWritePayload = { catalogRecordId: form.catalogRecordId, description: form.description.trim() || null, brand: form.brand.trim() || null, model: form.model.trim() || null, specification: form.specification.trim() || null, origin: form.origin.trim() || null, acquisitionDate: form.acquisitionDate || null, manufactureDate: form.manufactureDate || null, operationalStatus: operation, state: condition, valor: form.valor === '' ? null : Number(form.valor), nrPatrimonio: form.nrPatrimonio.trim() || null, sgb: form.sgb.trim() || null, eb: form.eb.trim() || null, internalLocation: form.internalLocation.trim() || null };
+    if (editing) payload.status = form.status;
+    return payload;
+  };
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault(); setError('');
+    if (!form.catalogRecordId) { setError('Selecione um registro aprovado do catálogo.'); return; }
+    if (form.valor && (!Number.isFinite(Number(form.valor)) || Number(form.valor) < 0)) { setError('O valor deve ser igual ou maior que zero.'); return; }
+    let payload = toPayload();
+    if (item) {
+      payload = Object.fromEntries(Object.entries(payload).filter(([key, value]) => value !== (item as unknown as Record<string, unknown>)[key])) as InventoryWritePayload;
+      if (!Object.keys(payload).length) { close(); return; }
     }
-    if (form.valor <= 0 || form.quantidade <= 0) {
-      setError('Valor e quantidade devem ser maiores que zero.');
-      return;
-    }
-
-    setError('');
-    onSubmit({ ...form, description: form.description.trim(), nrPatrimonio: form.nrPatrimonio.trim() });
+    setBusy(true); try { await save(payload, item); } catch (failure) { setError(errorText(failure)); } finally { setBusy(false); }
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6">
-      <button type="button" aria-label="Fechar formulário" onClick={onClose} className="absolute inset-0 bg-slate-950/50 backdrop-blur-sm" />
-      <section className="relative flex max-h-[min(850px,calc(100vh-2rem))] w-full max-w-2xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
-        <div className="flex items-start justify-between border-b border-slate-100 px-6 py-5 sm:px-7">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-[0.16em] text-primary">{isEditing ? 'Atualização patrimonial' : 'Novo patrimônio'}</p>
-            <h2 className="mt-2 text-xl font-semibold text-slate-950">{isEditing ? 'Editar registro' : 'Cadastrar novo item'}</h2>
-            <p className="mt-1 text-sm text-slate-500">{isEditing && !isAdmin ? 'Seu perfil pode alterar quantidade e estado físico.' : 'Preencha os dados para adicionar o bem ao estoque.'}</p>
-          </div>
-          <IconButton label="Fechar formulário" onClick={onClose}><Icon name="close" className="h-5 w-5" /></IconButton>
-        </div>
-
-        <form id="item-form" onSubmit={handleSubmit} className="flex-1 overflow-y-auto px-6 py-6 sm:px-7">
-          <div className="grid gap-5 sm:grid-cols-2">
-            <div className="sm:col-span-2">
-              <FieldLabel htmlFor="item-description">Descrição do item</FieldLabel>
-              <TextInput id="item-description" value={form.description} onChange={(event) => updateField('description', event.target.value)} placeholder="Ex.: Caminhão Auto Bomba Tanque" disabled={isEditing && !isAdmin} />
-            </div>
-            <div>
-              <FieldLabel htmlFor="item-type">Tipo</FieldLabel>
-              <SelectInput id="item-type" value={form.type} onChange={(event) => updateField('type', event.target.value)} disabled={isEditing && !isAdmin}>
-                {itemTypeOptions.map((type) => <option key={type} value={type}>{getTypeLabel(type)}</option>)}
-              </SelectInput>
-            </div>
-            <div>
-              <FieldLabel htmlFor="item-patrimony">Número de patrimônio</FieldLabel>
-              <TextInput id="item-patrimony" value={form.nrPatrimonio} onChange={(event) => updateField('nrPatrimonio', event.target.value)} disabled={isEditing && !isAdmin} />
-            </div>
-            <div className="relative">
-              <FieldLabel htmlFor="item-city">Cidade/unidade</FieldLabel>
-              <TextInput
-                id="item-city"
-                required
-                value={cityQuery}
-                onChange={(event) => handleCityInputChange(event.target.value)}
-                onFocus={() => setCitySuggestionsOpen(true)}
-                onBlur={() => window.setTimeout(() => setCitySuggestionsOpen(false), 150)}
-                role="combobox"
-                aria-autocomplete="list"
-                aria-controls="item-city-options"
-                aria-expanded={citySuggestionsOpen}
-                autoComplete="off"
-                placeholder="Digite para buscar uma unidade"
-              />
-              {citySuggestionsOpen && citySuggestions.length > 0 && (
-                <div className="absolute left-0 right-0 top-[calc(100%+0.5rem)] z-30 overflow-hidden rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl shadow-slate-900/10">
-                  <ul id="item-city-options" role="listbox" className="grid gap-1">
-                    {citySuggestions.map((city) => (
-                      <li key={city}>
-                        <button
-                          type="button"
-                          role="option"
-                          aria-selected={form.cidade === city}
-                          onMouseDown={(event) => event.preventDefault()}
-                          onClick={() => selectCity(city)}
-                          className={`flex w-full items-center rounded-xl px-3 py-2.5 text-left text-sm font-medium text-slate-700 ${COLOR_TRANSITION_CLASS} hover:bg-[var(--color-hover)] hover:text-primary`}
-                        >
-                          {city}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </div>
-            <div>
-              <FieldLabel htmlFor="item-operational-status">Status operacional</FieldLabel>
-              <SelectInput id="item-operational-status" value={form.operationalStatus} onChange={(event) => updateField('operationalStatus', event.target.value as OperationalStatus)}>
-                {operationalStatuses.map((status) => <option key={status} value={status}>{operationalStatusLabels[status]}</option>)}
-              </SelectInput>
-            </div>
-            <div>
-              <FieldLabel htmlFor="item-state">Condição operacional</FieldLabel>
-              <SelectInput id="item-state" value={form.state} onChange={(event) => updateField('state', event.target.value as ItemState)}>
-                {itemStates.map((state) => <option key={state} value={state}>{stateLabels[state]}</option>)}
-              </SelectInput>
-            </div>
-            <div>
-              <FieldLabel htmlFor="item-quantity">Quantidade</FieldLabel>
-              <TextInput id="item-quantity" type="number" min="1" step="1" value={form.quantidade} onChange={(event) => updateField('quantidade', Number(event.target.value))} />
-            </div>
-            <div>
-              <FieldLabel htmlFor="item-value">Valor unitário (R$)</FieldLabel>
-              <TextInput id="item-value" type="number" min="0.01" step="0.01" value={form.valor} onChange={(event) => updateField('valor', Number(event.target.value))} disabled={isEditing && !isAdmin} />
-            </div>
-            <div>
-              <FieldLabel htmlFor="item-status">Status administrativo</FieldLabel>
-              {isAdmin && isEditing ? (
-                <SelectInput id="item-status" value={form.status} onChange={(event) => updateField('status', event.target.value as ItemStatus)}>
-                  {itemStatuses.map((status) => <option key={status} value={status}>{statusLabels[status]}</option>)}
-                </SelectInput>
-              ) : (
-                <div className={`flex h-11 items-center rounded-xl border border-dashed px-3.5 text-sm font-semibold ${form.status === 'active' ? 'border-emerald-300 bg-emerald-50 text-emerald-700' : 'border-amber-300 bg-amber-50 text-amber-700'}`}>
-                  <span className={`mr-2 h-2 w-2 rounded-full ${form.status === 'active' ? 'bg-emerald-500' : 'bg-amber-500'}`} />
-                  {statusLabels[form.status]}
-                </div>
-              )}
-            </div>
-          </div>
-
-          {error && <div role="alert" className="mt-5 rounded-xl border border-red-200 bg-red-50 px-3.5 py-3 text-sm text-red-700">{error}</div>}
-
-          <div className="mt-6 rounded-2xl bg-slate-50 p-4 text-xs leading-5 text-slate-500">
-            <div className="flex gap-2"><Icon name="info" className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" /><span>{isEditing && !isAdmin ? 'O almoxarife pode atualizar quantidade, condição operacional e cidade/unidade.' : role === 'almoxarife' ? 'Novos itens criados por este perfil entram como pendentes e aguardam aprovação do gestor.' : 'Itens criados pelo gestor entram automaticamente como ativos.'}</span></div>
-          </div>
-        </form>
-
-        <div className="flex flex-col-reverse gap-2 border-t border-slate-100 px-6 py-5 sm:flex-row sm:justify-end sm:px-7">
-          <Button type="button" variant="ghost" onClick={onClose}>Cancelar</Button>
-          <Button type="submit" form="item-form">Salvar registro</Button>
-        </div>
-      </section>
-    </div>
-  );
+  const textField = (id: string, label: string, key: keyof FormState, type = 'text') => <Input id={id} label={label} type={type} value={String(form[key])} onChange={(event) => set(key, event.target.value as never)} />;
+  return <div className="fixed inset-0 z-50 flex items-center justify-center p-4"><button type="button" aria-label="Fechar formulário" onClick={close} className="absolute inset-0 bg-slate-950/50" /><section className="relative flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl"><header className="border-b border-slate-100 px-6 py-5"><p className="text-xs font-bold uppercase text-primary">{editing ? 'Atualização patrimonial' : 'Novo patrimônio'}</p><h2 className="mt-2 text-xl font-semibold">{editing ? 'Editar registro' : 'Cadastrar novo item'}</h2><p className="mt-1 text-sm text-slate-500">{role === 'almoxarife' ? 'A API cria novos itens como pendentes e valida os campos do seu perfil.' : 'O servidor define status, autoria e histórico.'}</p></header><form id="inventory-item-form" onSubmit={submit} className="flex-1 overflow-y-auto px-6 py-5"><div className="grid gap-4 sm:grid-cols-2">
+    {editing && !admin ? <div><label className="mb-2 block text-xs font-bold uppercase text-slate-500">Catálogo</label><div className="flex h-11 items-center rounded-xl border bg-slate-50 px-3 text-sm">{item?.type}</div></div> : <div className="sm:col-span-2"><Input id="catalog-query" label="Buscar catálogo aprovado" value={catalogQuery} onChange={(event) => { setCatalogQuery(event.target.value); setCatalogPage(0); setCatalog([]); }} placeholder="Nome ou código padronizado" /><Select label="Catálogo aprovado" id="item-catalog" required value={form.catalogRecordId} onChange={(event) => { set('catalogRecordId', event.target.value); setSelectedCatalog(catalog.find((record) => record.id === event.target.value) ?? null); }} className="mt-2"><option value="">{catalogLoading ? 'Carregando catálogo…' : 'Selecione um item'}</option>{choices.map((record) => <option key={record.id} value={record.id}>{record.name}{record.standardizedCode ? ` · ${record.standardizedCode}` : ''}</option>)}</Select>{catalogPage + 1 < catalogTotalPages && <button type="button" disabled={catalogLoading} onClick={() => setCatalogPage((current) => current + 1)} className="mt-2 text-xs font-semibold text-primary disabled:opacity-50">{catalogLoading ? 'Carregando…' : 'Carregar mais opções do catálogo'}</button>}</div>}
+    {admin && <>{textField('item-description', 'Descrição física', 'description')}{textField('item-patrimony', 'Número de patrimônio', 'nrPatrimonio')}{textField('item-brand', 'Marca', 'brand')}{textField('item-model', 'Modelo', 'model')}{textField('item-value', 'Valor (R$)', 'valor', 'number')}{textField('item-origin', 'Origem', 'origin')}{textField('item-specification', 'Especificação', 'specification')}{textField('item-acquisition', 'Data de aquisição', 'acquisitionDate', 'date')}{textField('item-manufacture', 'Data de fabricação', 'manufactureDate', 'date')}{textField('item-sgb', 'SGB', 'sgb')}</>}
+    {textField('item-eb', 'EB', 'eb')}{textField('item-location', 'Localização interna', 'internalLocation')}
+    <Select label="Status operacional" id="item-operational" value={form.operationalStatus} onChange={(event) => set('operationalStatus', event.target.value as FormState['operationalStatus'])}><option value="">Não informado</option>{operationalStatuses.map((status) => <option key={status} value={status}>{operationalStatusLabels[status]}</option>)}</Select>
+    <Select label="Condição" id="item-state" value={form.operationalStatus === 'operacional' ? form.state : ''} disabled={form.operationalStatus !== 'operacional'} onChange={(event) => set('state', event.target.value as FormState['state'])}><option value="">Não informado</option>{states.map((state) => <option key={state} value={state}>{stateLabels[state]}</option>)}</Select>
+    {admin && editing && <Select label="Status administrativo" id="item-status" value={form.status} onChange={(event) => set('status', event.target.value as ItemStatus)}>{statuses.map((status) => <option key={status} value={status}>{statusLabels[status]}</option>)}</Select>}
+    </div>{error && <p role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}<p className="mt-5 rounded-xl bg-slate-50 p-4 text-xs leading-5 text-slate-500">Cada cadastro corresponde a um item físico. Quantidade, tipo, autor, status inicial e datas de auditoria são calculados ou definidos pelo servidor.</p></form><footer className="flex justify-end gap-2 border-t border-slate-100 p-5"><Button variant="ghost" onClick={close} disabled={busy}>Cancelar</Button><Button type="submit" form="inventory-item-form" disabled={busy || catalogLoading}>{busy ? 'Salvando…' : 'Salvar no servidor'}</Button></footer></section></div>;
 }
 
-function ToastBanner({ toast, onClose }: { toast: Toast; onClose: () => void }) {
-  if (!toast) {
-    return null;
-  }
-
-  return (
-    <div className="fixed bottom-5 right-5 z-[60] flex max-w-sm items-start gap-3 rounded-2xl border border-emerald-200 bg-white px-4 py-3 shadow-xl shadow-slate-900/10">
-      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-600"><Icon name={toast.tone === 'success' ? 'check' : 'info'} className="h-4 w-4" /></div>
-      <div className="flex-1 pt-0.5"><p className="text-sm font-semibold text-slate-800">{toast.message}</p><p className="mt-0.5 text-xs text-slate-500">Alteração aplicada apenas nesta sessão.</p></div>
-      <IconButton label="Fechar mensagem" onClick={onClose} className="-mr-2 -mt-2"><Icon name="close" className="h-4 w-4" /></IconButton>
-    </div>
-  );
-}
-
-function ExportFormatModal({
-  itemCount,
-  onClose,
-  onExport,
-}: {
-  itemCount: number;
-  onClose: () => void;
-  onExport: (format: 'csv' | 'pdf') => void;
-}) {
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <button type="button" aria-label="Fechar exportação" onClick={onClose} className="absolute inset-0 bg-slate-950/50 backdrop-blur-sm" />
-      <section className="relative w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl">
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-[0.16em] text-primary">Exportar almoxarifado</p>
-            <h2 className="mt-2 text-xl font-semibold text-slate-950">Escolha o formato</h2>
-            <p className="mt-2 text-sm leading-6 text-slate-500">Serão exportados {formatQuantity(itemCount)} registros permitidos para o seu perfil.</p>
-          </div>
-          <IconButton label="Fechar exportação" onClick={onClose}><Icon name="close" className="h-5 w-5" /></IconButton>
-        </div>
-        <div className="mt-6 grid gap-3 sm:grid-cols-2">
-          <Button type="button" variant="secondary" onClick={() => onExport('csv')} className="min-h-12">
-            <Icon name="download" className="h-4 w-4" />
-            Exportar CSV
-          </Button>
-          <Button type="button" onClick={() => onExport('pdf')} className="min-h-12">
-            <Icon name="download" className="h-4 w-4" />
-            Exportar PDF
-          </Button>
-        </div>
-        <Button type="button" variant="ghost" onClick={onClose} className="mt-3 w-full">Cancelar</Button>
-      </section>
-    </div>
-  );
+function ExportModal({ count, close, exportAs }: { count: number; close: () => void; exportAs: (format: 'csv' | 'pdf') => void }) {
+  return <div className="fixed inset-0 z-50 flex items-center justify-center p-4"><button type="button" aria-label="Fechar exportação" onClick={close} className="absolute inset-0 bg-slate-950/50" /><section className="relative w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl"><p className="text-xs font-bold uppercase text-primary">Exportar almoxarifado</p><h2 className="mt-2 text-xl font-semibold">Escolha o formato</h2><p className="mt-2 text-sm text-slate-500">Todas as páginas acessíveis ao seu perfil foram carregadas: {formatQuantity(count)} registro(s).</p><div className="mt-6 grid gap-3 sm:grid-cols-2"><Button variant="secondary" onClick={() => exportAs('csv')}><Icon name="download" className="h-4 w-4" />Exportar CSV</Button><Button onClick={() => exportAs('pdf')}><Icon name="download" className="h-4 w-4" />Exportar PDF</Button></div><Button variant="ghost" onClick={close} className="mt-3 w-full">Cancelar</Button></section></div>;
 }
 
 function App() {
   const [theme, setTheme] = useState<ThemeMode>(() => getInitialTheme());
-  const [session, setSession] = useState<AppUser | null>(null);
-  const [page, setPage] = useState<AppPage>('dashboard');
-  const [items, setItems] = useState<InventoryItem[]>(inventorySeed);
-  const [selectedHistoryItem, setSelectedHistoryItem] = useState<InventoryItem | null>(null);
-  const [modal, setModal] = useState<ModalState>(null);
-  const [exportScope, setExportScope] = useState<'all' | null>(null);
-  const [toast, setToast] = useState<Toast>(null);
+  const [session, setSession] = useState<AppUser | null>(null); const [page, setPage] = useState<AppPage>('dashboard');
+  const [authReady, setAuthReady] = useState(false); const [authBusy, setAuthBusy] = useState(false); const [authMessage, setAuthMessage] = useState<AuthMessage>(null);
+  const [dashboardItems, setDashboardItems] = useState<InventoryItem[]>([]); const [dashboardRole, setDashboardRole] = useState<AppUser['role'] | null>(null); const [dashboardLoading, setDashboardLoading] = useState(false); const [dashboardError, setDashboardError] = useState('');
+  const [refreshKey, setRefreshKey] = useState(0); const [historyItem, setHistoryItem] = useState<InventoryItem | null>(null); const [history, setHistory] = useState<InventoryHistoryEntry[]>([]); const [historyLoading, setHistoryLoading] = useState(false); const [historyError, setHistoryError] = useState('');
+  const [modal, setModal] = useState<{ mode: 'create' } | { mode: 'edit'; item: InventoryItem } | null>(null); const [exportItems, setExportItems] = useState<InventoryItem[] | null>(null); const [exportLoading, setExportLoading] = useState(false); const [toast, setToast] = useState<Toast>(null);
+  useEffect(() => { applyTheme(theme); }, [theme]);
+  useLayoutEffect(() => { setHistoryItem(null); setHistory([]); setHistoryError(''); setModal(null); setExportItems(null); }, [session?.role]);
 
   useEffect(() => {
-    applyTheme(theme);
-  }, [theme]);
+    if (!isSupabaseConfigured) { setAuthReady(true); return; }
+    const client = getSupabaseClient(); let active = true; let requestId = 0;
+    const resolve = async (token?: string) => {
+      const current = ++requestId;
+      if (!token) { if (active) { setSession(null); setAuthReady(true); } return; }
+      if (active) setAuthReady(false);
+      try { const profile = await getAppProfile(token); if (active && current === requestId) { setSession(profile); setAuthMessage(null); setAuthReady(true); } }
+      catch (error) { if (!active || current !== requestId) return; setSession(null); setAuthMessage({ text: errorText(error), tone: 'error' }); setAuthReady(true); if (error instanceof ApiError && (error.status === 401 || error.status === 403)) await client.auth.signOut(); }
+    };
+    const { data: { subscription } } = client.auth.onAuthStateChange((_event, authSession) => { window.setTimeout(() => { if (active) void resolve(authSession?.access_token); }, 0); });
+    void client.auth.getSession().then(({ data, error }) => { if (error) { if (active) { setAuthMessage({ text: 'Não foi possível recuperar sua sessão. Entre novamente.', tone: 'error' }); setAuthReady(true); } } else if (active) void resolve(data.session?.access_token); });
+    return () => { active = false; subscription.unsubscribe(); };
+  }, []);
 
-  const toggleTheme = () => {
-    setTheme((currentTheme) => currentTheme === 'dark' ? 'light' : 'dark');
+  const handleApiError = useCallback((error: unknown) => {
+    if (error instanceof ApiError && (error.status === 401 || error.status === 403) && isSupabaseConfigured) { setSession(null); setAuthMessage({ text: error.message, tone: 'error' }); void getSupabaseClient().auth.signOut(); }
+    else setDashboardError(errorText(error));
+  }, []);
+
+  const sessionId = session?.id;
+  const sessionRole = session?.role;
+  useEffect(() => {
+    if (!sessionId || !sessionRole) { setDashboardItems([]); setDashboardRole(null); setDashboardLoading(false); return; }
+    let active = true; setDashboardLoading(true); setDashboardError(''); setDashboardItems([]); setDashboardRole(null);
+    listAllInventory().then((items) => { if (active) { setDashboardItems(items); setDashboardRole(sessionRole); } }).catch((error: unknown) => { if (active) { setDashboardItems([]); setDashboardError(errorText(error)); handleApiError(error); } }).finally(() => { if (active) setDashboardLoading(false); });
+    return () => { active = false; };
+  }, [sessionId, sessionRole, refreshKey, handleApiError]);
+
+  const historyItemId = historyItem?.uuid;
+  useEffect(() => {
+    if (!historyItemId) { setHistory([]); setHistoryError(''); return; }
+    let active = true; setHistoryLoading(true); setHistoryError('');
+    listAllHistory(historyItemId).then((entries) => { if (active) setHistory(entries); }).catch((error: unknown) => { if (active) { setHistory([]); setHistoryError(errorText(error)); handleApiError(error); } }).finally(() => { if (active) setHistoryLoading(false); });
+    return () => { active = false; };
+  }, [historyItemId, handleApiError]);
+
+  const login = async (email: string, password: string) => {
+    setAuthBusy(true); setAuthMessage(null);
+    try { const { data, error } = await getSupabaseClient().auth.signInWithPassword({ email, password }); if (error) throw error; if (!data.session) throw new Error('Não foi possível iniciar a sessão. Confira suas credenciais.'); const profile = await getAppProfile(data.session.access_token); setSession(profile); setPage('dashboard'); }
+    catch (error) { setAuthMessage({ text: error instanceof ApiError ? error.message : 'Não foi possível entrar. Confira suas credenciais e tente novamente.', tone: 'error' }); if (error instanceof ApiError && (error.status === 401 || error.status === 403)) await getSupabaseClient().auth.signOut(); }
+    finally { setAuthBusy(false); setAuthReady(true); }
   };
-
-  const handleLogin = (user: AppUser) => {
-    setSession(user);
-    setPage('dashboard');
-    setSelectedHistoryItem(null);
-    setModal(null);
-    setExportScope(null);
-  };
-
-  const handleLogout = () => {
-    setSession(null);
-    setSelectedHistoryItem(null);
-    setModal(null);
-    setExportScope(null);
-    setToast(null);
-  };
-
-  const handleSaveItem = (values: InventoryFormValues) => {
-    if (!session || !modal) {
-      return;
+  const signup = async (name: string, email: string, password: string) => {
+    setAuthBusy(true); setAuthMessage(null);
+    try { const { data, error } = await getSupabaseClient().auth.signUp({ email, password, options: { data: { full_name: name } } }); if (error) throw error; if (!data.session) { setAuthMessage({ text: 'Cadastro iniciado. Confirme seu e-mail para concluir. O acesso é liberado apenas para endereços autorizados pelo administrador.', tone: 'info' }); return; } const profile = await getAppProfile(data.session.access_token); setSession(profile); setPage('dashboard'); }
+    catch (error) {
+      const authStatus = error && typeof error === 'object' ? (error as { status?: number }).status : undefined;
+      const authMessageText = error instanceof Error ? error.message.toLowerCase() : '';
+      const restricted = (error instanceof ApiError && error.status === 403) || authStatus === 403 || /not authorized|not allowlisted|not allowed|restricted|authorized email/.test(authMessageText);
+      setAuthMessage({ text: restricted ? ACCESS_RESTRICTION_MESSAGE : error instanceof ApiError ? error.message : error instanceof Error ? error.message : 'Não foi possível criar a conta.', tone: 'error' });
+      if (restricted) await getSupabaseClient().auth.signOut();
     }
-
-    if (modal.mode === 'edit') {
-      setItems((currentItems) => currentItems.map((currentItem) => {
-          if (currentItem.uuid !== modal.item.uuid) {
-            return currentItem;
-          }
-
-          const nextStatus = session.role === 'adm' ? values.status : currentItem.status;
-          const cityChanged = currentItem.cidade !== values.cidade;
-          const statusChanged = currentItem.status !== nextStatus;
-          const summary = cityChanged
-            ? `Cidade/unidade alterada de ${currentItem.cidade} para ${values.cidade}.`
-            : statusChanged
-              ? `Status administrativo alterado de ${statusLabels[currentItem.status]} para ${statusLabels[nextStatus]}.`
-              : 'Dados do patrimônio atualizados.';
-          const historyAction: InventoryHistoryAction = statusChanged
-            ? nextStatus === 'rejected'
-              ? 'rejected'
-              : nextStatus === 'deactivated'
-                ? 'deactivated'
-                : 'edited'
-            : cityChanged ? 'moved' : 'edited';
-          const historyEntry = createHistoryEntry(session, historyAction, summary, {
-            previousStatus: currentItem.status,
-            nextStatus,
-            previousCity: currentItem.cidade,
-            nextCity: values.cidade,
-          });
-
-          const editableValues = session.role === 'adm'
-            ? { ...values, status: nextStatus }
-            : {
-              ...currentItem,
-              quantidade: values.quantidade,
-              state: values.state,
-              operationalStatus: values.operationalStatus,
-              cidade: values.cidade,
-              status: currentItem.status,
-            };
-
-          return {
-            ...currentItem,
-            ...editableValues,
-            lastTimeTouched: historyEntry.timestamp,
-            history: [...currentItem.history, historyEntry],
-          };
-        }));
-      setToast({ message: 'Registro atualizado com sucesso.', tone: 'success' });
-    } else {
-      const status: ItemStatus = session.role === 'adm' ? 'active' : 'pending';
-      const historyEntry = createHistoryEntry(session, 'created', status === 'active' ? 'Patrimônio criado e ativado pelo gestor.' : 'Patrimônio criado e enviado para aprovação do gestor.', {
-        nextStatus: status,
-        nextCity: values.cidade,
-      });
-      const newItem: InventoryItem = {
-        ...values,
-        uuid: createUuid(),
-        status,
-        lastTimeTouched: historyEntry.timestamp,
-        history: [historyEntry],
-      };
-      setItems((currentItems) => [newItem, ...currentItems]);
-      setToast({ message: session.role === 'adm' ? 'Novo patrimônio cadastrado.' : 'Novo item criado como pendente.', tone: 'success' });
-    }
-
-    setModal(null);
-    setSelectedHistoryItem(null);
+    finally { setAuthBusy(false); setAuthReady(true); }
   };
+  const logout = async () => { if (isSupabaseConfigured) await getSupabaseClient().auth.signOut(); setSession(null); setHistoryItem(null); setModal(null); setExportItems(null); setToast(null); setAuthMessage(null); };
+  const changed = () => setRefreshKey((value) => value + 1);
+  const save = async (payload: InventoryWritePayload, item: InventoryItem | null) => { try { if (item) await updateInventoryItem(item.uuid, payload); else await createInventoryItem(payload); } catch (error) { handleApiError(error); throw error; } setModal(null); setHistoryItem(null); changed(); setToast({ message: item ? 'Registro atualizado com sucesso.' : `Item cadastrado como ${session?.role === 'adm' ? 'ativo' : 'pendente'}.`, tone: 'success' }); };
+  const review = async (item: InventoryItem, action: 'approve' | 'reject') => { if (session?.role !== 'adm' || item.status !== 'pending') return; try { await reviewInventoryItem(item.uuid, action); setHistoryItem(null); changed(); setToast({ message: action === 'approve' ? 'Patrimônio aprovado.' : 'Patrimônio rejeitado.', tone: action === 'approve' ? 'success' : 'info' }); } catch (error) { handleApiError(error); setToast({ message: errorText(error), tone: 'info' }); } };
+  const allColumns = (keys: ColumnKey[]): ExportColumn<InventoryItem>[] => keys.map((key) => ({ key, label: columns.find((column) => column.key === key)?.label ?? key, getValue: (item) => { switch (key) { case 'item': return `${item.description || item.type} · ${dash(item.nrPatrimonio)}`; case 'uuid': return item.uuid; case 'type': return item.type; case 'sgb': return dash(item.sgb); case 'eb': return dash(item.eb); case 'internalLocation': return dash(item.internalLocation); case 'state': return item.state ? stateLabels[item.state] : 'Não informado'; case 'operationalStatus': return item.operationalStatus ? operationalStatusLabels[item.operationalStatus] : 'Não informado'; case 'quantidade': return formatQuantity(item.quantidade); case 'valor': return item.valor === null ? 'Não informado' : formatCurrency(item.valor); case 'status': return statusLabels[item.status]; case 'lastTimeTouched': return formatDate(item.lastTimeTouched); default: return ''; } } }));
+  const download = (items: InventoryItem[], keys: ColumnKey[], format: 'csv' | 'pdf', name: string) => { const exportColumns = allColumns(keys); if (format === 'csv') downloadTextFile(createCsvContent(items, exportColumns), `${name}.csv`, 'text/csv;charset=utf-8'); else downloadTextFile(createPdfContent('Relatório patrimonial CBM SP', items, exportColumns), `${name}.pdf`, 'application/pdf'); setToast({ message: `${format.toUpperCase()} gerado com ${formatQuantity(items.length)} registro(s).`, tone: 'success' }); };
+  const prepareExport = async () => { setExportLoading(true); try { setExportItems(await listAllInventory()); } catch (error) { handleApiError(error); setToast({ message: errorText(error), tone: 'info' }); } finally { setExportLoading(false); } };
 
-  const handleReviewStatus = (item: InventoryItem, nextStatus: 'active' | 'rejected') => {
-    if (!session || session.role !== 'adm' || item.status !== 'pending') {
-      return;
-    }
-
-    setItems((currentItems) => currentItems.map((currentItem) => {
-      if (currentItem.uuid !== item.uuid) {
-        return currentItem;
-      }
-
-      const historyEntry = createHistoryEntry(session, nextStatus === 'active' ? 'approved' : 'rejected', nextStatus === 'active' ? 'Patrimônio aprovado pelo gestor.' : 'Patrimônio rejeitado pelo gestor.', {
-        previousStatus: currentItem.status,
-        nextStatus,
-        nextCity: currentItem.cidade,
-      });
-
-      return {
-        ...currentItem,
-        status: nextStatus,
-        lastTimeTouched: historyEntry.timestamp,
-        history: [...currentItem.history, historyEntry],
-      };
-    }));
-    setSelectedHistoryItem(null);
-    setToast({ message: nextStatus === 'active' ? 'Patrimônio aprovado e liberado para consulta.' : 'Patrimônio rejeitado e mantido fora da lista operacional.', tone: nextStatus === 'active' ? 'success' : 'info' });
-  };
-
-  const handleExport = (rows: InventoryItem[], columnKeys: InventoryColumnKey[], format: 'csv' | 'pdf', filenamePrefix: string) => {
-    const columns = getExportColumns(columnKeys);
-    if (format === 'csv') {
-      downloadTextFile(createCsvContent(rows, columns), `${filenamePrefix}.csv`, 'text/csv;charset=utf-8');
-    } else {
-      downloadTextFile(createPdfContent('Relatório patrimonial CBM SP', rows, columns), `${filenamePrefix}.pdf`, 'application/pdf');
-    }
-    setToast({ message: `${format.toUpperCase()} gerado com ${formatQuantity(rows.length)} registro(s).`, tone: 'success' });
-  };
-
-  const handleExportCurrent = (rows: InventoryItem[], columnKeys: InventoryColumnKey[]) => {
-    handleExport(rows, columnKeys, 'pdf', 'consulta-patrimonial-cbm-sp');
-  };
-
-  const handleExportAll = (format: 'csv' | 'pdf') => {
-    if (!session) {
-      return;
-    }
-
-    handleExport(visibleItemsForRole(items, session.role), defaultInventoryColumns, format, 'almoxarifado-cbm-sp');
-    setExportScope(null);
-  };
-
-  if (!session) {
-    return <LoginScreen onLogin={handleLogin} />;
-  }
-
-  return (
-    <>
-      <InventoryShell user={session} page={page} onNavigate={setPage} onLogout={handleLogout} onExportAll={() => setExportScope('all')} theme={theme} onToggleTheme={toggleTheme}>
-        {page === 'dashboard' ? (
-          <DashboardPage user={session} items={items} onNavigate={setPage} onOpenHistory={setSelectedHistoryItem} onApproveItem={(item) => handleReviewStatus(item, 'active')} onRejectItem={(item) => handleReviewStatus(item, 'rejected')} onCreate={() => setModal({ mode: 'create' })} />
-        ) : (
-          <InventoryPage user={session} items={items} onOpenHistory={setSelectedHistoryItem} onApproveItem={(item) => handleReviewStatus(item, 'active')} onRejectItem={(item) => handleReviewStatus(item, 'rejected')} onEdit={(item) => setModal({ mode: 'edit', item })} onCreate={() => setModal({ mode: 'create' })} onExportCurrent={handleExportCurrent} />
-        )}
-      </InventoryShell>
-
-      <HistoryDrawer item={selectedHistoryItem} onClose={() => setSelectedHistoryItem(null)} />
-      {modal && <ItemFormModal item={modal.mode === 'edit' ? modal.item : null} role={session.role} onClose={() => setModal(null)} onSubmit={handleSaveItem} />}
-      {exportScope === 'all' && <ExportFormatModal itemCount={visibleItemsForRole(items, session.role).length} onClose={() => setExportScope(null)} onExport={handleExportAll} />}
-      <ToastBanner toast={toast} onClose={() => setToast(null)} />
-    </>
-  );
+  if (!authReady) return <main className="flex min-h-screen items-center justify-center bg-slate-100 text-sm text-slate-500">Verificando sessão…</main>;
+  if (!session) return <LoginScreen onLogin={login} onSignUp={signup} message={authMessage} busy={authBusy} />;
+  return <><InventoryShell user={session} page={page} onNavigate={setPage} onLogout={() => { void logout(); }} onExportAll={() => { void prepareExport(); }} theme={theme} onToggleTheme={() => setTheme((value) => value === 'dark' ? 'light' : 'dark')}>
+    {dashboardError && page === 'dashboard' && <div role="alert" className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{dashboardError}</div>}
+    {page === 'dashboard' ? <Dashboard user={session} items={dashboardRole === session.role ? dashboardItems : []} loading={dashboardLoading || dashboardRole !== session.role} navigate={setPage} openHistory={setHistoryItem} approve={(item) => { void review(item, 'approve'); }} reject={(item) => { void review(item, 'reject'); }} create={() => setModal({ mode: 'create' })} /> : <InventoryPage user={session} refreshKey={refreshKey} onError={handleApiError} openHistory={setHistoryItem} edit={(item) => setModal({ mode: 'edit', item })} approve={(item) => { void review(item, 'approve'); }} reject={(item) => { void review(item, 'reject'); }} create={() => setModal({ mode: 'create' })} exportPage={(items, keys) => download(items, keys, 'pdf', 'pagina-patrimonial-cbm-sp')} />}
+  </InventoryShell><HistoryDrawer item={historyItem} entries={history} loading={historyLoading} error={historyError} close={() => setHistoryItem(null)} />{modal && <ItemModal key={modal.mode === 'edit' ? modal.item.uuid : 'create'} item={modal.mode === 'edit' ? modal.item : null} role={session.role} close={() => setModal(null)} save={save} onApiError={handleApiError} />}{exportLoading && <div role="status" className="fixed bottom-5 right-5 z-50 rounded-xl bg-slate-950 px-4 py-3 text-sm text-white shadow-xl">Carregando todas as páginas…</div>}{exportItems && <ExportModal count={exportItems.length} close={() => setExportItems(null)} exportAs={(format) => { download(exportItems, defaultColumns, format, 'almoxarifado-cbm-sp'); setExportItems(null); }} />}{toast && <div role="status" className="fixed bottom-5 right-5 z-[60] flex max-w-sm items-start gap-3 rounded-2xl border border-emerald-200 bg-white px-4 py-3 shadow-xl"><div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-600"><Icon name={toast.tone === 'success' ? 'check' : 'info'} className="h-4 w-4" /></div><div className="flex-1 text-sm font-semibold text-slate-800">{toast.message}<p className="mt-1 text-xs font-normal text-slate-500">Confirmação recebida do servidor.</p></div><IconButton label="Fechar mensagem" onClick={() => setToast(null)}><Icon name="close" className="h-4 w-4" /></IconButton></div>}</>;
 }
 
 export default App;

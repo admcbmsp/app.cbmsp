@@ -1,70 +1,54 @@
 # CBM SP — Almoxarifado patrimonial
 
-Protótipo navegável de controle de bens permanentes do Corpo de Bombeiros, com dados locais, 140 patrimônios importados da planilha de salvamento e três perfis demonstrativos.
+Frontend React integrado ao backend Spring Boot e ao Supabase Auth. O perfil e a função do usuário vêm de `GET /api/v1/me`; o inventário e o histórico são carregados da API e as alterações são persistidas no servidor.
 
-O protótipo inclui aprovação de novos patrimônios, status `active`, `pending`, `rejected` e `deactivated`, status operacional conforme I-23-PM, cidade/unidade, histórico por item, `lastTimeTouched`, tabela configurável e exportação CSV/PDF. A interface usa uma paleta semântica com azul como `primary`, vermelho reservado para erro/rejeição, tema claro/escuro e um registro único de ícones no padrão Lucide.
+## Desenvolvimento local
 
-Os primitivos reutilizáveis ficam em `src/library`, os tokens de tema em `src/styles/theme-palette.css` e a tipografia em `src/styles/typography.css`. O tema pode ser alternado pelo ícone no topo após o login; a preferência é mantida em `localStorage`.
+Use Node.js 20+ e npm. O backend irmão documenta a configuração completa do Supabase local em `../cbpmsp.api/README.md`. Inicie a stack Supabase, importe os dados mock locais e execute a API conforme as instruções desse projeto. Depois, configure o frontend:
 
-## Acesso ao protótipo
+```powershell
+Copy-Item .env.example .env.local
+```
 
-Todos os usuários usam a senha `123456`:
+Edite `.env.local` e cole a chave pública `anon` fornecida pelo Supabase local em `REACT_APP_SUPABASE_ANON_KEY`. Use somente a chave pública no navegador. O arquivo `.env.local` é ignorado pelo Git.
 
-- `reader@cbmsp.test` — consulta somente itens ativos.
-- `almoxarife@cbmsp.test` — consulta, cria itens pendentes e edita quantidade, condição operacional e cidade/unidade.
-- `adm@cbmsp.test` — aprova/rejeita pendências, cria itens ativos e controla os status.
+Para consultar a chave pública da stack local, execute no repositório `cbpmsp.api`:
 
-As alterações ficam apenas na memória do navegador e são perdidas ao recarregar a página.
+```powershell
+npx --yes supabase@2.109.1 status -o env
+```
 
-## Scripts disponíveis
+Instale as dependências e inicie a aplicação:
 
-Use `npm start` para iniciar a aplicação localmente, `npm test -- --watchAll=false --runInBand` para executar os testes e `npm run build` para gerar a versão de produção.
+```powershell
+npm install
+npm start
+```
 
----
+A aplicação abre em `http://localhost:3000`. Por padrão, o frontend usa a API em `http://localhost:8081` e o Supabase Auth em `http://127.0.0.1:55321`. Ajuste os endereços pelas variáveis em `.env.local` quando necessário. O backend local já permite as origens `localhost:3000` e `127.0.0.1:3000`.
 
-# Getting Started with Create React App
+Contas locais documentadas pelo backend:
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+- `reader@cbmsp.test` — `local-reader-password`
+- `almoxarife@cbmsp.test` — `local-almoxarife-password`
+- `adm@cbmsp.test` — `local-admin-password`
 
-## Available Scripts
+Essas contas são fixtures de desenvolvimento do backend. A sessão do Supabase é restaurada e renovada pelo cliente oficial; cada sessão precisa passar por `/api/v1/me` para entrar na aplicação.
 
-In the project directory, you can run:
+## Comportamento integrado
 
-### `npm start`
+- A API controla as permissões. O frontend nunca atribui função a partir de metadados ou de uma escolha do usuário.
+- A lista usa filtros suportados pelo backend e páginas de 25 itens. O dashboard e a exportação completa percorrem todas as páginas visíveis para a conta.
+- O formulário seleciona um registro aprovado do catálogo. Quantidade, autor, status inicial e timestamps pertencem ao servidor.
+- Histórico, aprovação e rejeição usam rotas próprias. Erros de sessão, acesso, validação e conflito são apresentados na interface.
+- O export da tabela cobre a página atual; a opção “Exportar almoxarifado” percorre todas as páginas permitidas.
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in the browser.
+## Configuração
 
-The page will reload if you make edits.\
-You will also see any lint errors in the console.
+| Variável | Uso |
+| --- | --- |
+| `REACT_APP_API_BASE_URL` | URL base do backend. Padrão: `http://localhost:8081`. |
+| `REACT_APP_SUPABASE_URL` | URL do Supabase Auth local ou hospedado. |
+| `REACT_APP_SUPABASE_ANON_KEY` | Chave pública `anon`/publishable do Supabase. |
 
-### `npm test`
-
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
-
-### `npm run build`
-
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
-
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
-
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
-
-### `npm run eject`
-
-**Note: this is a one-way operation. Once you `eject`, you can’t go back!**
-
-If you aren’t satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
-
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you’re on your own.
-
-You don’t have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn’t feel obligated to use this feature. However we understand that this tool wouldn’t be useful if you couldn’t customize it when you are ready for it.
-
-## Learn More
-
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
-
-To learn React, check out the [React documentation](https://reactjs.org/).
+Nunca coloque uma service-role key no frontend. Variáveis CRA são compiladas para o bundle e ficam públicas no navegador.

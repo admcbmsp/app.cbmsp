@@ -168,8 +168,8 @@ export function SideNav({
         <div className="mt-5 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3">
           <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500">Ambiente atual</p>
           <div className="mt-2 flex items-center gap-2 text-sm font-medium text-slate-200">
-            <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_0_4px_rgba(52,211,153,0.1)]" />
-            Protótipo local
+            <span className="h-2 w-2 rounded-full bg-primary shadow-[0_0_0_4px_rgba(59,130,246,0.1)]" />
+            Conta autenticada
           </div>
         </div>
 

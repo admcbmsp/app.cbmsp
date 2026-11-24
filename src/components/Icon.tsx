@@ -1,8 +1,7 @@
 import { ReactNode, SVGProps } from 'react';
 
-// The prototype keeps a tiny local Lucide-compatible registry so every surface
-// uses the same stroke, sizing and icon names without coupling components to
-// two different icon implementations.
+// A shared Lucide-compatible registry keeps the same stroke, sizing and icon
+// names across the application without coupling components to another package.
 export type IconName =
   | 'alert-circle'
   | 'archive'

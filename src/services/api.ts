@@ -1,0 +1,158 @@
+import type {
+  AppUser,
+  CatalogRecord,
+  InventoryHistoryEntry,
+  InventoryItem,
+  InventoryQuery,
+  InventoryWritePayload,
+  PagedResult,
+} from '../types/api';
+import { getSupabaseClient } from './supabase';
+
+const API_BASE_URL = (process.env.REACT_APP_API_BASE_URL || 'http://localhost:8081').replace(/\/$/, '');
+export const ACCESS_RESTRICTION_MESSAGE = 'O cadastro é restrito a integrantes do Corpo de Bombeiros Militar do Estado de São Paulo. Se você é elegível, entre em contato com o administrador e informe o e-mail usado para entrar.';
+
+export class ApiError extends Error {
+  status: number;
+  code?: string;
+  fieldErrors: Array<{ field: string; message: string }>;
+
+  constructor(status: number, message: string, code?: string, fieldErrors: Array<{ field: string; message: string }> = []) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = code;
+    this.fieldErrors = fieldErrors;
+  }
+}
+
+type ProblemResponse = {
+  title?: string;
+  detail?: string;
+  code?: string;
+  errors?: Array<{ field: string; message: string }>;
+};
+
+async function request<T>(path: string, init: RequestInit = {}, accessToken?: string): Promise<T> {
+  let token = accessToken;
+  if (!token) {
+    const { data, error } = await getSupabaseClient().auth.getSession();
+    if (error) {
+      throw new ApiError(401, 'Não foi possível recuperar sua sessão. Entre novamente.');
+    }
+    token = data.session?.access_token;
+  }
+
+  if (!token) {
+    throw new ApiError(401, 'Sua sessão expirou. Entre novamente.');
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      ...init,
+      headers: {
+        Accept: 'application/json, application/problem+json',
+        Authorization: `Bearer ${token}`,
+        ...(init.body ? { 'Content-Type': 'application/json' } : {}),
+        ...init.headers,
+      },
+    });
+  } catch {
+    throw new ApiError(0, `Não foi possível conectar à API em ${API_BASE_URL}. Verifique se o backend está iniciado.`);
+  }
+
+  if (!response.ok) {
+    let problem: ProblemResponse = {};
+    try {
+      problem = await response.json() as ProblemResponse;
+    } catch {
+      // The API may return an empty or non-JSON response for infrastructure errors.
+    }
+
+    const validationDetails = (problem.errors ?? []).map(({ field, message: fieldMessage }) => `${field}: ${fieldMessage}`).join(' · ');
+    const message = response.status === 401
+      ? 'Sua sessão expirou ou não é válida. Entre novamente.'
+      : response.status === 403
+        ? ACCESS_RESTRICTION_MESSAGE
+        : response.status === 404
+          ? 'O registro não existe ou não está disponível para o seu perfil.'
+          : response.status === 409
+            ? problem.detail || 'Este registro mudou e a operação não pode ser concluída. Atualize a lista e tente novamente.'
+            : response.status === 400
+              ? [problem.detail || 'Revise os dados informados e tente novamente.', validationDetails].filter(Boolean).join(' ')
+              : problem.detail || problem.title || 'A API não conseguiu concluir a solicitação.';
+
+    throw new ApiError(response.status, message, problem.code, problem.errors ?? []);
+  }
+
+  if (response.status === 204) {
+    return undefined as T;
+  }
+  return response.json() as Promise<T>;
+}
+
+function queryString(values: Record<string, string | number | undefined>) {
+  const params = new URLSearchParams();
+  Object.entries(values).forEach(([key, value]) => {
+    if (value !== undefined && value !== '') params.set(key, String(value));
+  });
+  const query = params.toString();
+  return query ? `?${query}` : '';
+}
+
+export const getAppProfile = (accessToken: string) => request<AppUser>('/api/v1/me', {}, accessToken);
+
+export const listInventory = (query: InventoryQuery = {}) => request<PagedResult<InventoryItem>>(
+  `/api/v1/inventory${queryString({
+    q: query.q,
+    status: query.status,
+    operationalStatus: query.operationalStatus,
+    sgb: query.sgb,
+    eb: query.eb,
+    internalLocation: query.internalLocation,
+    page: query.page ?? 0,
+    size: query.size ?? 25,
+    sort: query.sort ?? 'updatedAt',
+    direction: query.direction ?? 'desc',
+  })}`,
+);
+
+export async function listAllInventory(query: Omit<InventoryQuery, 'page' | 'size'> = {}) {
+  const firstPage = await listInventory({ ...query, page: 0, size: 100 });
+  const allItems = [...firstPage.items];
+  for (let page = 1; page < firstPage.totalPages; page += 1) {
+    const result = await listInventory({ ...query, page, size: 100 });
+    allItems.push(...result.items);
+  }
+  return allItems;
+}
+
+export const listCatalog = (q = '', page = 0, size = 25) => request<PagedResult<CatalogRecord>>(
+  `/api/v1/catalog${queryString({ q, page, size })}`,
+);
+
+export async function listAllHistory(itemId: string) {
+  const firstPage = await request<PagedResult<InventoryHistoryEntry>>(`/api/v1/inventory/${itemId}/history?page=0&size=100`);
+  const allEntries = [...firstPage.items];
+  for (let page = 1; page < firstPage.totalPages; page += 1) {
+    const result = await request<PagedResult<InventoryHistoryEntry>>(`/api/v1/inventory/${itemId}/history?page=${page}&size=100`);
+    allEntries.push(...result.items);
+  }
+  return allEntries;
+}
+
+export const createInventoryItem = (payload: InventoryWritePayload) => request<InventoryItem>('/api/v1/inventory', {
+  method: 'POST',
+  body: JSON.stringify(payload),
+});
+
+export const updateInventoryItem = (id: string, payload: InventoryWritePayload) => request<InventoryItem>(`/api/v1/inventory/${id}`, {
+  method: 'PATCH',
+  body: JSON.stringify(payload),
+});
+
+export const reviewInventoryItem = (id: string, action: 'approve' | 'reject', note?: string) => request<InventoryItem>(
+  `/api/v1/inventory/${id}/${action}`,
+  { method: 'POST', body: JSON.stringify(note ? { note } : {}) },
+);

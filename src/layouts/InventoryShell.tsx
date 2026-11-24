@@ -93,7 +93,7 @@ export function InventoryShell({ user, page, onNavigate, onLogout, onExportAll, 
           <div className="absolute left-1/2 hidden -translate-x-1/2 items-center gap-2 sm:flex">
             <span className="font-semibold tracking-tight text-white">{pageDetails[page].label}</span>
             <span className="h-1 w-1 rounded-full bg-primary" />
-            <span className="text-xs text-slate-500">Protótipo local</span>
+            <span className="text-xs text-slate-500">Sistema integrado</span>
           </div>
 
           <div className="ml-auto flex items-center gap-3">
