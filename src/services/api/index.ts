@@ -11,6 +11,7 @@ import type { ApiFieldErrorDto, ApiProblemDto } from './dto';
 import { getSupabaseClient } from '../supabase';
 
 const API_BASE_URL = (process.env.REACT_APP_API_BASE_URL || 'http://localhost:8081').replace(/\/$/, '');
+const allPagesPageSize = 100;
 export const ACCESS_RESTRICTION_MESSAGE = 'O cadastro é restrito a integrantes do Corpo de Bombeiros Militar do Estado de São Paulo. Se você é elegível, entre em contato com o administrador e informe o e-mail usado para entrar.';
 
 export class ApiError extends Error {
@@ -112,6 +113,20 @@ function queryString(values: Record<string, string | number | undefined>) {
   return query ? `?${query}` : '';
 }
 
+async function fetchAllPages<TItem>(
+  fetchPage: (page: number) => Promise<PagedResultDto<TItem>>,
+): Promise<TItem[]> {
+  const firstPage = await fetchPage(0);
+  const items = [...firstPage.items];
+
+  for (let page = 1; page < firstPage.totalPages; page += 1) {
+    const result = await fetchPage(page);
+    items.push(...result.items);
+  }
+
+  return items;
+}
+
 export const getAppProfile = (accessToken: string) => request<ApiAppUserDto>('/api/v1/me', {}, accessToken);
 
 export const listInventory = (query: InventoryQueryDto = {}, options: ReadOptions = {}) => request<PagedResultDto<InventoryItemDto>>(
@@ -130,14 +145,8 @@ export const listInventory = (query: InventoryQueryDto = {}, options: ReadOption
   { signal: options.signal },
 );
 
-export async function listAllInventory(query: Omit<InventoryQueryDto, 'page' | 'size'> = {}, options: ReadOptions = {}) {
-  const firstPage = await listInventory({ ...query, page: 0, size: 100 }, options);
-  const allItems = [...firstPage.items];
-  for (let page = 1; page < firstPage.totalPages; page += 1) {
-    const result = await listInventory({ ...query, page, size: 100 }, options);
-    allItems.push(...result.items);
-  }
-  return allItems;
+export function listAllInventory(query: Omit<InventoryQueryDto, 'page' | 'size'> = {}, options: ReadOptions = {}) {
+  return fetchAllPages((page) => listInventory({ ...query, page, size: allPagesPageSize }, options));
 }
 
 export const listCatalog = (q = '', page = 0, size = 25, options: ReadOptions = {}) => request<PagedResultDto<CatalogRecordDto>>(
@@ -145,20 +154,11 @@ export const listCatalog = (q = '', page = 0, size = 25, options: ReadOptions = 
   { signal: options.signal },
 );
 
-export async function listAllHistory(itemId: string, options: ReadOptions = {}) {
-  const firstPage = await request<PagedResultDto<InventoryHistoryEntryDto>>(
-    `/api/v1/inventory/${itemId}/history?page=0&size=100`,
+export function listAllHistory(itemId: string, options: ReadOptions = {}) {
+  return fetchAllPages((page) => request<PagedResultDto<InventoryHistoryEntryDto>>(
+    `/api/v1/inventory/${itemId}/history?page=${page}&size=${allPagesPageSize}`,
     { signal: options.signal },
-  );
-  const allEntries = [...firstPage.items];
-  for (let page = 1; page < firstPage.totalPages; page += 1) {
-    const result = await request<PagedResultDto<InventoryHistoryEntryDto>>(
-      `/api/v1/inventory/${itemId}/history?page=${page}&size=100`,
-      { signal: options.signal },
-    );
-    allEntries.push(...result.items);
-  }
-  return allEntries;
+  ));
 }
 
 export const createInventoryItem = (payload: InventoryWritePayloadDto) => request<InventoryItemDto>('/api/v1/inventory', {
