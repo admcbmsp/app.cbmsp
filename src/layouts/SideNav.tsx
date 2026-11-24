@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Icon, IconButton, IconName, cn } from '../library';
 import { COLOR_TRANSITION_CLASS } from '../theme/motion';
-import { AppPage, AppUser } from '../types/inventory';
+import type { ApiAppUserDto as AppUser } from '../types/api';
+import type { AppPage } from '../types/app';
 import { getInitials, getRoleLabel } from '../utils/inventory';
 
 const sideNavId = 'inventory-side-navigation';

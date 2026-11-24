@@ -1,0 +1,47 @@
+/** Shared business vocabulary used by API DTOs and the prototype fixtures. */
+export type UserRole = 'reader' | 'almoxarife' | 'adm';
+
+export type ItemStatus = 'active' | 'deactivated' | 'pending' | 'rejected';
+
+export type ItemState = 'novo' | 'bom' | 'regular';
+
+export type OperationalStatus = 'operacional' | 'em-manutencao' | 'inservivel' | 'em-transito';
+
+export type InventoryHistoryAction = 'created' | 'edited' | 'approved' | 'rejected' | 'moved' | 'deactivated';
+
+export const roleLabels: Record<UserRole, string> = {
+  reader: 'Leitor',
+  almoxarife: 'Almoxarife',
+  adm: 'Administrador',
+};
+
+export const statusLabels: Record<ItemStatus, string> = {
+  active: 'Ativo',
+  deactivated: 'Desativado',
+  pending: 'Pendente',
+  rejected: 'Rejeitado',
+};
+
+export const stateLabels: Record<ItemState, string> = {
+  novo: 'Novo',
+  bom: 'Bom',
+  regular: 'Regular',
+};
+
+export const operationalStatusLabels: Record<OperationalStatus, string> = {
+  operacional: 'Operacional',
+  'em-manutencao': 'Em manutenção',
+  inservivel: 'Inservível',
+  'em-transito': 'Em trânsito (FMM)',
+};
+
+export const itemStates: ItemState[] = ['novo', 'bom', 'regular'];
+
+export const operationalStatuses: OperationalStatus[] = [
+  'operacional',
+  'em-manutencao',
+  'inservivel',
+  'em-transito',
+];
+
+export const itemStatuses: ItemStatus[] = ['active', 'pending', 'rejected', 'deactivated'];

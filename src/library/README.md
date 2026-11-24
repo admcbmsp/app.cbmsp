@@ -1,6 +1,6 @@
-# UI primitives
+# Componentes visuais reutilizáveis
 
-Componentes visuais independentes para o protótipo do almoxarifado. Todos os estilos ficam nos próprios componentes usando classes utilitárias do Tailwind CSS.
+Esta pasta reúne primitives React/TypeScript compartilhadas pelo frontend integrado. Os componentes usam classes utilitárias do Tailwind e ficam disponíveis pelo ponto de entrada `src/library/index.ts`.
 
 ## Importação
 

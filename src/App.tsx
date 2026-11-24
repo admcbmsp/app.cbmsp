@@ -1,13 +1,18 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
-import type { ButtonHTMLAttributes, FormEvent, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react';
+import type { FormEvent } from 'react';
+import { Badge, Button, IconButton as PrimitiveIconButton, InputField as Input, SelectField as Select } from './library';
+import type { IconButtonProps } from './library';
 import { Icon } from './components/Icon';
 import { InventoryShell } from './layouts/InventoryShell';
-import { operationalStatusLabels, stateLabels, statusLabels } from './types/inventory';
-import type { AppPage } from './types/inventory';
+import { operationalStatusLabels, stateLabels, statusLabels } from './types/domain';
+import type { AppPage } from './types/app';
 import type {
-  AppUser, CatalogRecord, InventoryHistoryEntry, InventoryItem, InventoryQuery,
-  InventoryWritePayload, ItemState, ItemStatus, OperationalStatus, PagedResult,
+  ApiAppUserDto as AppUser, CatalogRecordDto as CatalogRecord,
+  InventoryHistoryEntryDto as InventoryHistoryEntry, InventoryItemDto as InventoryItem,
+  InventoryQueryDto as InventoryQuery, InventoryWritePayloadDto as InventoryWritePayload,
+  PagedResultDto as PagedResult,
 } from './types/api';
+import type { ItemState, ItemStatus, OperationalStatus } from './types/domain';
 import {
   ACCESS_RESTRICTION_MESSAGE, ApiError, createInventoryItem, getAppProfile, listAllHistory, listAllInventory,
   listCatalog, listInventory, reviewInventoryItem, updateInventoryItem,
@@ -47,33 +52,15 @@ const formatDate = (value?: string | null) => {
 const dash = (value?: string | number | null) => value === null || value === undefined || value === '' ? '—' : String(value);
 const errorText = (error: unknown) => error instanceof Error ? error.message : 'Não foi possível concluir a solicitação.';
 
-function Button({ children, variant = 'primary', className = '', ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { children: ReactNode; variant?: 'primary' | 'secondary' | 'ghost' | 'danger' }) {
-  const styles = {
-    primary: 'bg-primary text-white shadow-sm hover:bg-primary-strong',
-    secondary: 'bg-slate-900 text-white hover:bg-slate-800',
-    ghost: 'bg-transparent text-slate-600 hover:bg-slate-100 hover:text-slate-900',
-    danger: 'bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-200 hover:bg-rose-100',
-  };
-  return <button {...props} className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50 ${styles[variant]} ${className}`}>{children}</button>;
-}
-
-function IconButton({ label, children, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { label: string; children: ReactNode }) {
-  return <button {...props} aria-label={label} title={label} className={`inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${props.className ?? ''}`}>{children}</button>;
-}
-
-function Input({ label, id, ...props }: InputHTMLAttributes<HTMLInputElement> & { label: string; id: string }) {
-  return <div><label htmlFor={id} className="mb-2 block text-xs font-bold uppercase tracking-[0.12em] text-slate-500">{label}</label><input {...props} id={id} className={`h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-primary focus:ring-4 focus:ring-[var(--color-focus)] disabled:bg-slate-50 ${props.className ?? ''}`} /></div>;
-}
-
-function Select({ label, id, children, ...props }: SelectHTMLAttributes<HTMLSelectElement> & { label: string; id: string; children: ReactNode }) {
-  return <div><label htmlFor={id} className="mb-2 block text-xs font-bold uppercase tracking-[0.12em] text-slate-500">{label}</label><select {...props} id={id} className={`h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 outline-none focus:border-primary focus:ring-4 focus:ring-[var(--color-focus)] disabled:bg-slate-50 ${props.className ?? ''}`}>{children}</select></div>;
+function IconButton({ size = 'sm', ...props }: IconButtonProps) {
+  return <PrimitiveIconButton size={size} {...props} />;
 }
 
 function StatusBadge({ status }: { status: ItemStatus }) {
-  return <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${getStatusClasses(status)}`}><span className="h-1.5 w-1.5 rounded-full bg-current" />{getStatusLabel(status)}</span>;
+  return <Badge dot className={getStatusClasses(status)}>{getStatusLabel(status)}</Badge>;
 }
-function NullableState({ state }: { state: ItemState | null }) { return state ? <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${getStateClasses(state)}`}>{getStateLabel(state)}</span> : <span className="text-xs text-slate-400">Não informado</span>; }
-function NullableOperational({ status }: { status: OperationalStatus | null }) { return status ? <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${getOperationalStatusClasses(status)}`}>{getOperationalStatusLabel(status)}</span> : <span className="text-xs text-slate-400">Não informado</span>; }
+function NullableState({ state }: { state: ItemState | null }) { return state ? <Badge className={getStateClasses(state)}>{getStateLabel(state)}</Badge> : <span className="text-xs text-slate-400">Não informado</span>; }
+function NullableOperational({ status }: { status: OperationalStatus | null }) { return status ? <Badge className={getOperationalStatusClasses(status)}>{getOperationalStatusLabel(status)}</Badge> : <span className="text-xs text-slate-400">Não informado</span>; }
 
 function LoginScreen({ onLogin, onSignUp, message, busy }: {
   onLogin: (email: string, password: string) => Promise<void>;
@@ -139,14 +126,15 @@ function InventoryPage({ user, refreshKey, onError, openHistory, edit, approve, 
 
   useEffect(() => {
     let active = true;
+    const controller = new AbortController();
     const timer = window.setTimeout(() => {
       setLoading(true); setError(''); setResult(null); setLoadedRole(null);
-      listInventory({ ...filters, page, size: 25 } as InventoryQuery)
+      listInventory({ ...filters, page, size: 25 } as InventoryQuery, { signal: controller.signal })
         .then((response) => { if (active) { setResult(response); setLoadedRole(user.role); } })
-        .catch((failure: unknown) => { if (active) { setResult(null); setLoadedRole(null); setError(errorText(failure)); onError(failure); } })
+        .catch((failure: unknown) => { if (active && !controller.signal.aborted) { setResult(null); setLoadedRole(null); setError(errorText(failure)); onError(failure); } })
         .finally(() => { if (active) setLoading(false); });
     }, 180);
-    return () => { active = false; window.clearTimeout(timer); };
+    return () => { active = false; window.clearTimeout(timer); controller.abort(); };
   }, [filters, page, refreshKey, user.id, user.role, onError]);
 
   const change = (key: keyof typeof filters, value: string) => {
@@ -199,7 +187,18 @@ function ItemModal({ item, role, close, save, onApiError }: { item: InventoryIte
   const [catalog, setCatalog] = useState<CatalogRecord[]>([]); const [catalogLoading, setCatalogLoading] = useState(false); const [catalogPage, setCatalogPage] = useState(0); const [catalogTotalPages, setCatalogTotalPages] = useState(0);
   const [selectedCatalog, setSelectedCatalog] = useState<CatalogRecord | null>(() => item ? { id: item.catalogRecordId, name: item.type, standardizedCode: null, category: null, subcategory: null, description: null } : null);
   const [form, setForm] = useState<FormState>({ catalogRecordId: item?.catalogRecordId ?? '', description: item?.description ?? '', brand: item?.brand ?? '', model: item?.model ?? '', specification: item?.specification ?? '', origin: item?.origin ?? '', acquisitionDate: item?.acquisitionDate ?? '', manufactureDate: item?.manufactureDate ?? '', state: item?.state ?? '', operationalStatus: item?.operationalStatus ?? '', valor: item?.valor == null ? '' : String(item.valor), nrPatrimonio: item?.nrPatrimonio ?? '', sgb: item?.sgb ?? '', eb: item?.eb ?? '', internalLocation: item?.internalLocation ?? '', status: item?.status ?? 'active' });
-  useEffect(() => { let active = true; const timer = window.setTimeout(() => { setCatalogLoading(true); listCatalog(catalogQuery, catalogPage, 100).then((result) => { if (active) { setCatalog((current) => catalogPage === 0 ? result.items : [...current, ...result.items]); setCatalogTotalPages(result.totalPages); } }).catch((failure: unknown) => { if (active) { setError(errorText(failure)); onApiError(failure); } }).finally(() => { if (active) setCatalogLoading(false); }); }, 180); return () => { active = false; window.clearTimeout(timer); }; }, [catalogQuery, catalogPage, onApiError]);
+  useEffect(() => {
+    let active = true;
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      setCatalogLoading(true);
+      listCatalog(catalogQuery, catalogPage, 100, { signal: controller.signal })
+        .then((result) => { if (active) { setCatalog((current) => catalogPage === 0 ? result.items : [...current, ...result.items]); setCatalogTotalPages(result.totalPages); } })
+        .catch((failure: unknown) => { if (active && !controller.signal.aborted) { setError(errorText(failure)); onApiError(failure); } })
+        .finally(() => { if (active) setCatalogLoading(false); });
+    }, 180);
+    return () => { active = false; window.clearTimeout(timer); controller.abort(); };
+  }, [catalogQuery, catalogPage, onApiError]);
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) => setForm((current) => ({ ...current, [key]: value }));
   const selectedOption = selectedCatalog?.id === form.catalogRecordId ? selectedCatalog : null;
   const choices = selectedOption ? [selectedOption, ...catalog.filter((record) => record.id !== selectedOption.id)] : catalog;
@@ -275,18 +274,31 @@ function App() {
   const sessionId = session?.id;
   const sessionRole = session?.role;
   useEffect(() => {
-    if (!sessionId || !sessionRole) { setDashboardItems([]); setDashboardRole(null); setDashboardLoading(false); return; }
-    let active = true; setDashboardLoading(true); setDashboardError(''); setDashboardItems([]); setDashboardRole(null);
-    listAllInventory().then((items) => { if (active) { setDashboardItems(items); setDashboardRole(sessionRole); } }).catch((error: unknown) => { if (active) { setDashboardItems([]); setDashboardError(errorText(error)); handleApiError(error); } }).finally(() => { if (active) setDashboardLoading(false); });
-    return () => { active = false; };
-  }, [sessionId, sessionRole, refreshKey, handleApiError]);
+    if (page !== 'dashboard' || !sessionId || !sessionRole) {
+      setDashboardItems([]); setDashboardRole(null); setDashboardLoading(false);
+      return;
+    }
+    let active = true;
+    const controller = new AbortController();
+    setDashboardLoading(true); setDashboardError(''); setDashboardItems([]); setDashboardRole(null);
+    listAllInventory({}, { signal: controller.signal })
+      .then((items) => { if (active) { setDashboardItems(items); setDashboardRole(sessionRole); } })
+      .catch((error: unknown) => { if (active && !controller.signal.aborted) { setDashboardItems([]); setDashboardError(errorText(error)); handleApiError(error); } })
+      .finally(() => { if (active) setDashboardLoading(false); });
+    return () => { active = false; controller.abort(); };
+  }, [page, sessionId, sessionRole, refreshKey, handleApiError]);
 
   const historyItemId = historyItem?.uuid;
   useEffect(() => {
     if (!historyItemId) { setHistory([]); setHistoryError(''); return; }
-    let active = true; setHistoryLoading(true); setHistoryError('');
-    listAllHistory(historyItemId).then((entries) => { if (active) setHistory(entries); }).catch((error: unknown) => { if (active) { setHistory([]); setHistoryError(errorText(error)); handleApiError(error); } }).finally(() => { if (active) setHistoryLoading(false); });
-    return () => { active = false; };
+    let active = true;
+    const controller = new AbortController();
+    setHistoryLoading(true); setHistoryError('');
+    listAllHistory(historyItemId, { signal: controller.signal })
+      .then((entries) => { if (active) setHistory(entries); })
+      .catch((error: unknown) => { if (active && !controller.signal.aborted) { setHistory([]); setHistoryError(errorText(error)); handleApiError(error); } })
+      .finally(() => { if (active) setHistoryLoading(false); });
+    return () => { active = false; controller.abort(); };
   }, [historyItemId, handleApiError]);
 
   const login = async (email: string, password: string) => {

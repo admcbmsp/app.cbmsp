@@ -1,17 +1,17 @@
-export type UserRole = 'reader' | 'almoxarife' | 'adm';
+import type { ItemState, ItemStatus, OperationalStatus, UserRole } from './domain';
 
-export type ItemStatus = 'active' | 'deactivated' | 'pending' | 'rejected';
-export type ItemState = 'novo' | 'bom' | 'regular';
-export type OperationalStatus = 'operacional' | 'em-manutencao' | 'inservivel' | 'em-transito';
+export type { ItemState, ItemStatus, OperationalStatus, UserRole } from './domain';
 
-export type AppUser = {
+/** Response DTO returned by GET /api/v1/me. */
+export type ApiAppUserDto = {
   id: string;
   name: string;
   email: string;
   role: UserRole;
 };
 
-export type CatalogRecord = {
+/** Response DTO returned by the catalog endpoints. */
+export type CatalogRecordDto = {
   id: string;
   name: string;
   standardizedCode: string | null;
@@ -20,7 +20,8 @@ export type CatalogRecord = {
   description: string | null;
 };
 
-export type InventoryItem = {
+/** Response DTO returned by the inventory endpoints. */
+export type InventoryItemDto = {
   uuid: string;
   catalogRecordId: string;
   type: string;
@@ -45,7 +46,8 @@ export type InventoryItem = {
   lastTimeTouched: string;
 };
 
-export type InventoryHistoryEntry = {
+/** Response DTO returned by an inventory history endpoint. */
+export type InventoryHistoryEntryDto = {
   id: string;
   action: string;
   userId: string | null;
@@ -63,7 +65,7 @@ export type InventoryHistoryEntry = {
   nextInternalLocation?: string | null;
 };
 
-export type PagedResult<T> = {
+export type PagedResultDto<T> = {
   items: T[];
   page: number;
   size: number;
@@ -71,7 +73,8 @@ export type PagedResult<T> = {
   totalPages: number;
 };
 
-export type InventoryQuery = {
+/** Query parameters supported by GET /api/v1/inventory. */
+export type InventoryQueryDto = {
   q?: string;
   status?: ItemStatus | '';
   operationalStatus?: OperationalStatus | '';
@@ -84,7 +87,8 @@ export type InventoryQuery = {
   direction?: 'asc' | 'desc';
 };
 
-export type InventoryWritePayload = {
+/** Request DTO used to create or update an inventory item. */
+export type InventoryWritePayloadDto = {
   catalogRecordId?: string;
   description?: string | null;
   brand?: string | null;
@@ -102,3 +106,13 @@ export type InventoryWritePayload = {
   eb?: string | null;
   internalLocation?: string | null;
 };
+
+// Compatibility aliases keep existing call sites stable while production code
+// moves to the explicit API DTO names above.
+export type AppUser = ApiAppUserDto;
+export type CatalogRecord = CatalogRecordDto;
+export type InventoryItem = InventoryItemDto;
+export type InventoryHistoryEntry = InventoryHistoryEntryDto;
+export type PagedResult<T> = PagedResultDto<T>;
+export type InventoryQuery = InventoryQueryDto;
+export type InventoryWritePayload = InventoryWritePayloadDto;

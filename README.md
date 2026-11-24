@@ -52,3 +52,9 @@ Essas contas são fixtures de desenvolvimento do backend. A sessão do Supabase 
 | `REACT_APP_SUPABASE_ANON_KEY` | Chave pública `anon`/publishable do Supabase. |
 
 Nunca coloque uma service-role key no frontend. Variáveis CRA são compiladas para o bundle e ficam públicas no navegador.
+
+## Documentação do projeto
+
+- [Pendências e decisões de produto](PENDENCIAS_PROJETO.md): estado atual da integração e decisões ainda abertas.
+- [Plano histórico do protótipo](PLANO_IMPLEMENTACAO_PROTOTIPO.md): requisitos e etapas da versão anterior, mantidos como registro histórico.
+- [Componentes visuais](src/library/README.md): primitives reutilizáveis do frontend.

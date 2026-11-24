@@ -1,205 +1,323 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import App from './App';
-import { inventorySeed } from './data/inventory';
-import { patrimonioSalvamentoNumbers } from './data/patrimonySalvamento';
+import * as api from './services/api';
+import type { AppUser, CatalogRecord, InventoryItem, PagedResult } from './types/api';
 
-beforeEach(() => {
-  window.localStorage.removeItem('cbmsp-theme');
-  document.documentElement.classList.remove('dark');
-  document.documentElement.style.colorScheme = 'light';
-});
-
-const loginAs = (userName: RegExp) => {
-  fireEvent.click(screen.getByRole('button', { name: userName }));
-  fireEvent.click(screen.getByRole('button', { name: /entrar no prot/i }));
+const mockAuth = {
+  getSession: jest.fn(),
+  onAuthStateChange: jest.fn(),
+  signInWithPassword: jest.fn(),
+  signUp: jest.fn(),
+  signOut: jest.fn(),
 };
 
-const logoutFromSideNav = () => {
-  fireEvent.click(screen.getByRole('button', { name: /abrir navega/i }));
-  fireEvent.click(screen.getByRole('button', { name: 'Sair' }));
+jest.mock('./services/supabase', () => ({
+  isSupabaseConfigured: true,
+  getSupabaseClient: jest.fn(() => ({ auth: mockAuth })),
+}));
+
+jest.mock('./services/api', () => ({
+  ACCESS_RESTRICTION_MESSAGE: 'O cadastro exige autorização de um administrador.',
+  ApiError: class ApiError extends Error {
+    status: number;
+
+    constructor(status: number, message: string) {
+      super(message);
+      this.status = status;
+    }
+  },
+  createInventoryItem: jest.fn(),
+  getAppProfile: jest.fn(),
+  listAllHistory: jest.fn(),
+  listAllInventory: jest.fn(),
+  listCatalog: jest.fn(),
+  listInventory: jest.fn(),
+  reviewInventoryItem: jest.fn(),
+  updateInventoryItem: jest.fn(),
+}));
+
+const apiMocks = api as jest.Mocked<typeof api>;
+const reader: AppUser = {
+  id: 'user-reader',
+  name: 'Mariana Costa',
+  email: 'reader@cbmsp.test',
+  role: 'reader',
+};
+const administrator: AppUser = {
+  id: 'user-admin',
+  name: 'Eduardo Santos',
+  email: 'admin@cbmsp.test',
+  role: 'adm',
+};
+const activeItem: InventoryItem = {
+  uuid: 'item-001',
+  catalogRecordId: 'catalog-001',
+  type: 'Ferramenta',
+  description: 'Chave de impacto',
+  brand: 'CBM',
+  model: null,
+  specification: null,
+  origin: null,
+  acquisitionDate: null,
+  manufactureDate: null,
+  state: 'bom',
+  operationalStatus: 'operacional',
+  valor: 250,
+  nrPatrimonio: 'CBM-001',
+  status: 'active',
+  sgb: '1º SGB',
+  eb: 'EB Central',
+  internalLocation: 'Sala 1',
+  quantidade: 1,
+  createdAt: '2026-01-01T10:00:00Z',
+  updatedAt: '2026-01-02T10:00:00Z',
+  lastTimeTouched: '2026-01-02T10:00:00Z',
+};
+
+const paged = <T,>(items: T[]): PagedResult<T> => ({
+  items,
+  page: 0,
+  size: 25,
+  totalItems: items.length,
+  totalPages: items.length ? 1 : 0,
+});
+
+const renderLogin = async () => {
+  render(<App />);
+  await screen.findByRole('heading', { name: /entrar no almoxarifado/i });
+};
+
+const loginAs = async (profile: AppUser) => {
+  apiMocks.getAppProfile.mockResolvedValue(profile);
+  await renderLogin();
+  fireEvent.change(screen.getByLabelText(/e-mail/i), { target: { value: profile.email } });
+  fireEvent.change(screen.getByLabelText(/senha/i), { target: { value: 'senha-segura' } });
+  fireEvent.click(screen.getByRole('button', { name: /^entrar$/i }));
+  await screen.findByRole('heading', { name: /visão geral do patrimônio/i });
+  await screen.findByText(/pendências recentes/i);
 };
 
 const openInventory = async () => {
-  fireEvent.click(screen.getByRole('button', { name: /abrir navega/i }));
+  fireEvent.click(screen.getByRole('button', { name: /abrir navegação/i }));
   fireEvent.click(screen.getByRole('link', { name: /estoque patrimonial/i }));
-  await waitFor(() => expect(screen.getByRole('main')).not.toHaveAttribute('aria-hidden'));
+  await screen.findByText('Bens cadastrados');
 };
 
-test('loads the planned mock inventory size', () => {
-  expect(inventorySeed).toHaveLength(patrimonioSalvamentoNumbers.length);
-  expect(inventorySeed.map((item) => item.nrPatrimonio)).toEqual([...patrimonioSalvamentoNumbers]);
-  expect(inventorySeed.every((item) => item.uuid && item.status)).toBe(true);
+beforeEach(() => {
+  jest.clearAllMocks();
+  window.localStorage.removeItem('cbmsp-theme');
+  document.documentElement.classList.remove('dark');
+  document.documentElement.style.colorScheme = 'light';
+
+  mockAuth.getSession.mockResolvedValue({ data: { session: null }, error: null });
+  mockAuth.onAuthStateChange.mockReturnValue({
+    data: { subscription: { unsubscribe: jest.fn() } },
+  });
+  mockAuth.signInWithPassword.mockResolvedValue({
+    data: { session: { access_token: 'access-token' } },
+    error: null,
+  });
+  mockAuth.signUp.mockResolvedValue({ data: { session: null }, error: null });
+  mockAuth.signOut.mockResolvedValue({ error: null });
+
+  apiMocks.getAppProfile.mockResolvedValue(reader);
+  apiMocks.listAllHistory.mockResolvedValue([]);
+  apiMocks.listAllInventory.mockResolvedValue([activeItem]);
+  apiMocks.listCatalog.mockResolvedValue(paged([]));
+  apiMocks.listInventory.mockResolvedValue(paged([activeItem]));
+  apiMocks.createInventoryItem.mockResolvedValue(activeItem);
+  apiMocks.reviewInventoryItem.mockResolvedValue(activeItem);
+  apiMocks.updateInventoryItem.mockResolvedValue(activeItem);
 });
 
-test('allows repeated descriptions with unique patrimony numbers', () => {
-  const rescueVehicles = inventorySeed.filter((item) => item.description === 'Viatura de Resgate e Salvamento');
-  const patrimonies = new Set(rescueVehicles.map((item) => item.nrPatrimonio));
-  const good = rescueVehicles.filter((item) => item.state === 'bom');
-  const regular = rescueVehicles.filter((item) => item.state === 'regular');
+test('shows the integrated email and password login after checking the Supabase session', async () => {
+  await renderLogin();
 
-  expect(rescueVehicles).toHaveLength(6);
-  expect(patrimonies.size).toBe(rescueVehicles.length);
-  expect(good).toHaveLength(3);
-  expect(regular).toHaveLength(3);
+  expect(screen.getByLabelText(/e-mail/i)).toHaveAttribute('type', 'email');
+  expect(screen.getByLabelText(/senha/i)).toHaveAttribute('type', 'password');
+  expect(screen.queryByRole('button', { name: /mariana costa/i })).not.toBeInTheDocument();
+  expect(mockAuth.getSession).toHaveBeenCalledTimes(1);
+  expect(mockAuth.onAuthStateChange).toHaveBeenCalledTimes(1);
 });
 
-test('renders the prototype login screen', () => {
-  render(<App />);
-  expect(screen.getByRole('heading', { name: /entrar no almoxarifado/i })).toBeInTheDocument();
-  expect(screen.getByText(/acesso rápido por perfil/i)).toBeInTheDocument();
-});
+test('loads the server profile and dashboard after successful authentication', async () => {
+  await loginAs(administrator);
 
-test('reader can access the stock but cannot create items', () => {
-  render(<App />);
-
-  fireEvent.click(screen.getByRole('button', { name: /mariana costa/i }));
-  fireEvent.click(screen.getByRole('button', { name: /entrar no protótipo/i }));
-  fireEvent.click(screen.getByRole('button', { name: /abrir navegação/i }));
-  fireEvent.click(screen.getByRole('link', { name: /estoque patrimonial/i }));
-
-  expect(screen.getByText('Bens cadastrados')).toBeInTheDocument();
-  expect(screen.getByText(/resultado\(s\)/i)).toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: /novo item/i })).not.toBeInTheDocument();
-});
-
-test('suggests descriptions after three letters and summarizes the selected description', async () => {
-  render(<App />);
-
-  fireEvent.click(screen.getByRole('button', { name: /mariana costa/i }));
-  fireEvent.click(screen.getByRole('button', { name: /entrar no protótipo/i }));
-  fireEvent.click(screen.getByRole('button', { name: /abrir navegação/i }));
-  fireEvent.click(screen.getByRole('link', { name: /estoque patrimonial/i }));
-  await waitFor(() => expect(screen.getByRole('main')).not.toHaveAttribute('aria-hidden'));
-
-  const search = screen.getByLabelText(/descrição ou patrimônio/i);
-  fireEvent.change(search, { target: { value: 'Salv' } });
-
-  const suggestion = screen.getByRole('button', { name: /Viatura de Resgate e Salvamento 6 item/i });
-  expect(suggestion).toBeInTheDocument();
-  fireEvent.click(suggestion);
-
-  fireEvent.click(screen.getByRole('button', { name: /fazer resumo/i }));
-  const summary = screen.getByRole('region', { name: /resumo da busca/i });
-
-  expect(within(summary).getByText('6')).toBeInTheDocument();
-  expect(within(summary).getByText('itens no total')).toBeInTheDocument();
-  expect(within(summary).getByText('Bom')).toBeInTheDocument();
-  expect(within(summary).getByText('Regular')).toBeInTheDocument();
-});
-
-test('admin sees the create action after login', () => {
-  render(<App />);
-
-  fireEvent.click(screen.getByRole('button', { name: /cap\. eduardo santos/i }));
-  fireEvent.click(screen.getByRole('button', { name: /entrar no protótipo/i }));
-
+  expect(mockAuth.signInWithPassword).toHaveBeenCalledWith({
+    email: administrator.email,
+    password: 'senha-segura',
+  });
+  expect(apiMocks.getAppProfile).toHaveBeenCalledWith('access-token');
+  expect(apiMocks.listAllInventory).toHaveBeenCalledTimes(1);
+  expect(screen.getByText('Eduardo Santos')).toBeInTheDocument();
   expect(screen.getAllByRole('button', { name: /novo item/i }).length).toBeGreaterThan(0);
 });
 
-test('almoxarife creates a pending item and sees the pending dashboard card', () => {
+test('restores an existing Supabase session through the API profile endpoint', async () => {
+  mockAuth.getSession.mockResolvedValue({
+    data: { session: { access_token: 'restored-token' } },
+    error: null,
+  });
+  apiMocks.getAppProfile.mockResolvedValue(reader);
+
   render(<App />);
-  loginAs(/rafael almeida/i);
 
-  fireEvent.click(screen.getByRole('button', { name: /novo item/i }));
-  fireEvent.change(screen.getByLabelText(/descrição do item/i), { target: { value: 'Motosserra para aprovação' } });
-  fireEvent.change(screen.getByLabelText(/cidade\/unidade/i), { target: { value: 'EB ITA' } });
-  fireEvent.click(screen.getByRole('option', { name: 'EB ITAPIRA' }));
-  fireEvent.change(screen.getByLabelText(/valor unitário/i), { target: { value: '1000' } });
-  fireEvent.click(screen.getByRole('button', { name: /salvar registro/i }));
-
-  expect(screen.getByText(/novo item criado como pendente/i)).toBeInTheDocument();
-  expect(screen.getByText('Motosserra para aprovação')).toBeInTheDocument();
-  expect(screen.getAllByText('Pendente').length).toBeGreaterThan(0);
+  await screen.findByRole('heading', { name: /visão geral do patrimônio/i });
+  await screen.findByText(/pendências recentes/i);
+  expect(apiMocks.getAppProfile).toHaveBeenCalledWith('restored-token');
+  expect(screen.getByText('Mariana Costa')).toBeInTheDocument();
 });
 
-test('city autocomplete limits suggestions and requires an offered city', () => {
-  render(<App />);
-  loginAs(/rafael almeida/i);
-  fireEvent.click(screen.getByRole('button', { name: /novo item/i }));
+test('shows authentication errors returned by Supabase', async () => {
+  mockAuth.signInWithPassword.mockResolvedValue({
+    data: { session: null },
+    error: new Error('Invalid login credentials'),
+  });
+  await renderLogin();
 
-  const cityInput = screen.getByLabelText(/cidade\/unidade/i);
-  fireEvent.focus(cityInput);
-  fireEvent.change(cityInput, { target: { value: '' } });
+  fireEvent.change(screen.getByLabelText(/e-mail/i), { target: { value: reader.email } });
+  fireEvent.change(screen.getByLabelText(/senha/i), { target: { value: 'senha-incorreta' } });
+  fireEvent.click(screen.getByRole('button', { name: /^entrar$/i }));
 
-  const cityList = screen.getByRole('listbox');
-  expect(within(cityList).getAllByRole('option')).toHaveLength(4);
-
-  fireEvent.change(cityInput, { target: { value: 'EB ITA' } });
-  expect(within(screen.getByRole('listbox')).getByRole('option', { name: 'EB ITAPIRA' })).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('option', { name: 'EB ITAPIRA' }));
-  expect(cityInput).toHaveValue('EB ITAPIRA');
+  expect(await screen.findByRole('alert')).toHaveTextContent(/não foi possível entrar/i);
+  expect(apiMocks.getAppProfile).not.toHaveBeenCalled();
 });
 
-test('gestor approves a pending item and it becomes visible to the reader', async () => {
-  render(<App />);
-  loginAs(/rafael almeida/i);
-  fireEvent.click(screen.getByRole('button', { name: /novo item/i }));
-  fireEvent.change(screen.getByLabelText(/descrição do item/i), { target: { value: 'Motosserra aprovada' } });
-  fireEvent.change(screen.getByLabelText(/valor unitário/i), { target: { value: '1000' } });
-  fireEvent.click(screen.getByRole('button', { name: /salvar registro/i }));
-
-  logoutFromSideNav();
-  loginAs(/eduardo santos/i);
-  fireEvent.click(screen.getAllByRole('button', { name: /aprovar item/i })[0]);
-  expect(screen.getByText(/patrimônio aprovado/i)).toBeInTheDocument();
-
-  logoutFromSideNav();
-  loginAs(/mariana costa/i);
-  await openInventory();
-  fireEvent.change(screen.getByLabelText(/descrição ou patrimônio/i), { target: { value: 'Motosserra aprovada' } });
-
-  expect(screen.getAllByText('Motosserra aprovada').length).toBeGreaterThan(0);
-});
-
-test('gestor can reject a pending item and reader cannot consult it', async () => {
-  render(<App />);
-  loginAs(/rafael almeida/i);
-  fireEvent.click(screen.getByRole('button', { name: /novo item/i }));
-  fireEvent.change(screen.getByLabelText(/descrição do item/i), { target: { value: 'Motosserra rejeitada' } });
-  fireEvent.change(screen.getByLabelText(/valor unitário/i), { target: { value: '1000' } });
-  fireEvent.click(screen.getByRole('button', { name: /salvar registro/i }));
-
-  logoutFromSideNav();
-  loginAs(/eduardo santos/i);
-  fireEvent.click(screen.getAllByRole('button', { name: /rejeitar item/i })[0]);
-  expect(screen.getByText(/patrimônio rejeitado/i)).toBeInTheDocument();
-
-  logoutFromSideNav();
-  loginAs(/mariana costa/i);
-  await openInventory();
-  fireEvent.change(screen.getByLabelText(/descrição ou patrimônio/i), { target: { value: 'Motosserra rejeitada' } });
-
-  expect(screen.queryByText('Motosserra rejeitada')).not.toBeInTheDocument();
-});
-
-test('inventory offers history, operational status filtering and configurable columns', async () => {
-  render(<App />);
-  loginAs(/mariana costa/i);
+test('reader sees API inventory results and cannot create inventory records', async () => {
+  await loginAs(reader);
   await openInventory();
 
-  expect(screen.getAllByRole('button', { name: /ver histórico/i }).length).toBeGreaterThan(0);
-  fireEvent.click(screen.getAllByRole('button', { name: /ver histórico/i })[0]);
-  expect(screen.getByRole('heading', { name: /histórico de alterações/i })).toBeInTheDocument();
+  expect(await screen.findByText('Chave de impacto')).toBeInTheDocument();
+  expect(apiMocks.listInventory).toHaveBeenCalledWith(
+    expect.objectContaining({ page: 0, size: 25 }),
+    expect.objectContaining({ signal: expect.anything() }),
+  );
+  expect(screen.queryByRole('button', { name: /novo item/i })).not.toBeInTheDocument();
+});
+
+test('passes inventory search changes to the paginated API query', async () => {
+  await loginAs(reader);
+  await openInventory();
+
+  fireEvent.change(screen.getByLabelText('Busca'), { target: { value: 'viatura' } });
+
+  await waitFor(() => {
+    expect(apiMocks.listInventory).toHaveBeenLastCalledWith(expect.objectContaining({
+      q: 'viatura',
+      page: 0,
+      size: 25,
+    }), expect.objectContaining({ signal: expect.anything() }));
+  });
+});
+
+test('rejects a profile not authorized by the backend and signs out', async () => {
+  apiMocks.getAppProfile.mockRejectedValue(new api.ApiError(403, 'Perfil sem autorização.'));
+  await renderLogin();
+
+  fireEvent.change(screen.getByLabelText(/e-mail/i), { target: { value: reader.email } });
+  fireEvent.change(screen.getByLabelText(/senha/i), { target: { value: 'senha-segura' } });
+  fireEvent.click(screen.getByRole('button', { name: /^entrar$/i }));
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Perfil sem autorização.');
+  await waitFor(() => expect(mockAuth.signOut).toHaveBeenCalledTimes(1));
+  expect(screen.queryByRole('heading', { name: /visão geral do patrimônio/i })).not.toBeInTheDocument();
+});
+
+test('submits access requests without entering the application before a session is issued', async () => {
+  await renderLogin();
+  fireEvent.click(screen.getByRole('button', { name: /solicitar cadastro/i }));
+
+  fireEvent.change(screen.getByLabelText(/nome completo/i), { target: { value: 'Pessoa Autorizada' } });
+  fireEvent.change(screen.getByLabelText(/e-mail/i), { target: { value: 'pessoa@cbmsp.test' } });
+  fireEvent.change(screen.getByLabelText(/senha/i), { target: { value: 'senha-segura' } });
+  fireEvent.click(screen.getByRole('button', { name: /criar conta/i }));
+
+  expect(mockAuth.signUp).toHaveBeenCalledWith({
+    email: 'pessoa@cbmsp.test',
+    password: 'senha-segura',
+    options: { data: { full_name: 'Pessoa Autorizada' } },
+  });
+  expect(await screen.findByRole('status')).toHaveTextContent(/confirme seu e-mail/i);
+  expect(screen.queryByRole('heading', { name: /visão geral do patrimônio/i })).not.toBeInTheDocument();
+});
+
+test('logs out from the side navigation and returns to the integrated login screen', async () => {
+  await loginAs(reader);
+  fireEvent.click(screen.getByRole('button', { name: /abrir navegação/i }));
+  fireEvent.click(screen.getByRole('button', { name: 'Sair' }));
+
+  expect(mockAuth.signOut).toHaveBeenCalledTimes(1);
+  expect(await screen.findByRole('heading', { name: /entrar no almoxarifado/i })).toBeInTheDocument();
+});
+
+test('creates an inventory record with the selected catalog record in the API payload', async () => {
+  const catalogRecord: CatalogRecord = {
+    id: 'catalog-chainsaw',
+    name: 'Motosserra',
+    standardizedCode: 'FERR-001',
+    category: 'Ferramenta',
+    subcategory: null,
+    description: null,
+  };
+  apiMocks.listCatalog.mockResolvedValue(paged([catalogRecord]));
+  await loginAs(administrator);
+
+  fireEvent.click(screen.getByRole('button', { name: /novo item/i }));
+  expect(await screen.findByRole('option', { name: /motosserra.*ferr-001/i })).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText(/catálogo aprovado/i), { target: { value: catalogRecord.id } });
+  fireEvent.change(screen.getByLabelText(/descrição física/i), { target: { value: 'Motosserra de resgate' } });
+  fireEvent.change(screen.getByLabelText(/número de patrimônio/i), { target: { value: 'CBM-002' } });
+  fireEvent.change(screen.getByLabelText('EB'), { target: { value: 'EB Central' } });
+  fireEvent.click(screen.getByRole('button', { name: /salvar no servidor/i }));
+
+  await waitFor(() => {
+    expect(apiMocks.createInventoryItem).toHaveBeenCalledWith(expect.objectContaining({
+      catalogRecordId: 'catalog-chainsaw',
+      description: 'Motosserra de resgate',
+      nrPatrimonio: 'CBM-002',
+      eb: 'EB Central',
+    }));
+  });
+  expect(await screen.findByText(/item cadastrado como ativo/i)).toBeInTheDocument();
+});
+
+test('allows an administrator to approve a pending inventory item through the API', async () => {
+  const pendingItem: InventoryItem = {
+    ...activeItem,
+    uuid: 'item-pending-001',
+    description: 'Bomba aguardando aprovação',
+    status: 'pending',
+  };
+  apiMocks.listAllInventory.mockResolvedValue([pendingItem]);
+  await loginAs(administrator);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Aprovar item' }));
+
+  await waitFor(() => {
+    expect(apiMocks.reviewInventoryItem).toHaveBeenCalledWith('item-pending-001', 'approve');
+  });
+  expect(await screen.findByText(/patrimônio aprovado/i)).toBeInTheDocument();
+});
+
+test('opens inventory history, toggles the UUID column, and switches the theme', async () => {
+  await loginAs(reader);
+  await openInventory();
+  expect(await screen.findByText('Chave de impacto')).toBeInTheDocument();
+
+  fireEvent.click((await screen.findAllByRole('button', { name: /ver histórico/i }))[0]);
+  expect(await screen.findByRole('heading', { name: /histórico de alterações/i })).toBeInTheDocument();
+  expect(apiMocks.listAllHistory).toHaveBeenCalledWith(
+    activeItem.uuid,
+    expect.objectContaining({ signal: expect.anything() }),
+  );
   fireEvent.click(screen.getAllByRole('button', { name: /fechar histórico/i })[1]);
 
   fireEvent.click(screen.getByRole('button', { name: /colunas/i }));
-  expect(screen.getByText('UUID')).toBeInTheDocument();
-  fireEvent.click(screen.getByLabelText('UUID'));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'UUID' }));
   expect(screen.getByRole('columnheader', { name: 'UUID' })).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: /exportar pdf/i })).toBeInTheDocument();
-});
-
-test('keeps logout in the side navigation and toggles the theme from the top bar', () => {
-  render(<App />);
-  loginAs(/mariana costa/i);
-
-  expect(screen.queryByRole('button', { name: 'Sair' })).not.toBeInTheDocument();
-  expect(screen.getByRole('button', { name: /ativar modo escuro/i })).toBeInTheDocument();
 
   fireEvent.click(screen.getByRole('button', { name: /ativar modo escuro/i }));
   expect(document.documentElement).toHaveClass('dark');
-  expect(screen.getByRole('button', { name: /ativar modo claro/i })).toBeInTheDocument();
-
   fireEvent.click(screen.getByRole('button', { name: /ativar modo claro/i }));
   expect(document.documentElement).not.toHaveClass('dark');
 });

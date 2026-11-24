@@ -1,4 +1,6 @@
-# Plano de implementação — Protótipo de almoxarifado
+# Plano histórico de implementação — Protótipo de almoxarifado
+
+> **Documento de arquivo.** Este plano registra o escopo, os requisitos e as decisões da etapa de protótipo. Suas premissas técnicas sobre mock local, login simulado, estado em memória e ausência de API são históricas e não descrevem a aplicação atual, que integra Supabase Auth e uma API Spring Boot. Consulte o [README atual](README.md) para configurar e executar o frontend e [Pendências e decisões de produto](PENDENCIAS_PROJETO.md) para acompanhar o backlog vigente. Os requisitos do cliente mantidos neste documento continuam como referência; decisões explicitamente abertas devem ser confirmadas antes de orientar novas regras de negócio.
 
 ## 1. Objetivo
 

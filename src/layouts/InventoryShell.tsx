@@ -1,7 +1,8 @@
 import { ReactNode, useCallback, useState } from 'react';
 import { Icon, IconButton } from '../library';
 import { ThemeMode } from '../theme/theme';
-import { AppPage, AppUser } from '../types/inventory';
+import type { ApiAppUserDto as AppUser } from '../types/api';
+import type { AppPage } from '../types/app';
 import { getInitials, getRoleLabel } from '../utils/inventory';
 import { SideNav } from './SideNav';
 

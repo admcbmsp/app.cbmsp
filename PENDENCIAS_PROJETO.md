@@ -1,28 +1,33 @@
-# Pendências do projeto — Protótipo de almoxarifado
+# Pendências e decisões de produto
 
-Atualizado em 01/11/2026.
+Atualizado em 24/11/2026.
 
-Este documento registra o que ainda precisa ser decidido, implementado ou validado após as novas orientações do cliente. O plano principal está em [PLANO_IMPLEMENTACAO_PROTOTIPO.md](<C:\Users\Admin\Desktop\Projects\OnGoing\app.cbmsp\PLANO_IMPLEMENTACAO_PROTOTIPO.md>).
+Este documento acompanha o frontend integrado com Supabase Auth e a API Spring Boot. O [README](README.md) contém os passos atuais de configuração e execução. Requisitos e decisões registrados durante a criação do protótipo continuam preservados no [plano histórico](PLANO_IMPLEMENTACAO_PROTOTIPO.md), mas as premissas de armazenamento local, login simulado e ausência de API não descrevem a aplicação atual.
 
-## Status da rodada de implementação
+## Estado atual observado no frontend
 
-Concluídos nesta rodada: fluxo `pending` → `active`/`rejected`, card de pendências para almoxarife e gestor, criação do gestor como `active`, status operacional I-23-PM, cidade/unidade editável pelo almoxarife, histórico nas ações, `lastTimeTouched`, colunas configuráveis, PDF da consulta e exportação geral CSV/PDF pelo navegador lateral.
+- A sessão é autenticada pelo Supabase e o perfil é carregado de `GET /api/v1/me`.
+- Inventário, catálogo, histórico e operações de criação, edição, aprovação e rejeição usam a API.
+- Os filtros e a paginação da consulta são enviados ao backend; a API é responsável por autorizar os dados retornados.
+- O formulário seleciona um registro do catálogo e envia os campos patrimoniais para o servidor.
+- A ficha inclui campos de localização `SGB`, `EB` e `internalLocation`, além de estado operacional e origem.
+- Histórico e exportações são alimentados por dados da API. A exportação geral solicita as páginas permitidas para a conta autenticada.
 
-As pendências abaixo permanecem abertas porque dependem de decisão do cliente ou foram explicitamente adiadas.
+Esta seção descreve o comportamento do frontend e as rotas documentadas; regras de acesso, persistência e integridade de dados devem continuar sendo verificadas no backend.
 
-## 1. Decisões pendentes do cliente
+## Decisões ainda abertas
 
 Estas definições não devem ser presumidas pela implementação:
 
-- **Catálogo Geral versus ficha patrimonial:** confirmar se haverá uma entidade separada para o Registro genérico ou se a separação será apenas visual nesta primeira versão.
-- **Localização futura:** confirmar se, depois do campo cidade/unidade, serão necessários SGB e alocação interna, além da ordem e dos valores permitidos.
-- **Origem da carga:** confirmar se o campo será incluído agora e quais opções oficiais devem ser aceitas: Estado (PMESP), Prefeitura/Convênio e Doação/Terceiros.
-- **Referência documental:** confirmar se será implementada junto do histórico ou deixada para uma etapa posterior.
-- **Exportação geral:** confirmar se o botão “todos os itens” do navegador lateral deve exportar somente o conjunto visível ao perfil ou se será exclusivo do gestor.
-- **Itens rejeitados:** confirmar se o gestor e o almoxarife devem consultar itens `rejected` em uma lista administrativa/histórico, embora eles não apareçam na lista operacional de patrimônios.
-- **I-23-PM:** confirmar os rótulos e a regra de uso da condição `Novo`, `Bom` e `Regular` somente dentro de `Operacional`.
+- **Catálogo Geral e ficha patrimonial:** o frontend já referencia um registro de catálogo separado da ficha. Confirmar a regra de nomes operacionais genéricos, prevenção de duplicidades e o fluxo de aprovação de novos registros.
+- **Localização:** os campos `SGB`, `EB` e localização interna existem na integração. Confirmar a hierarquia oficial, valores permitidos, escopo por perfil e regras de movimentação entre unidades.
+- **Origem da carga:** o campo `origin` faz parte da ficha. Confirmar os valores oficiais, incluindo Estado (PMESP), Prefeitura/Convênio e Doação/Terceiros.
+- **Referência documental:** o histórico pode apresentar uma referência documental. Confirmar em quais ações ela é obrigatória, quem pode informá-la e como será validada.
+- **Exportação geral:** atualmente o frontend solicita o conjunto visível à conta autenticada. Confirmar se o comando deve ser exclusivo do gestor ou permanecer disponível aos perfis autorizados pela API.
+- **Itens rejeitados:** confirmar se perfis administrativos precisam de uma consulta ou arquivo próprio para itens `rejected`, além das opções de filtro disponíveis.
+- **I-23-PM:** o frontend usa `Operacional`, `Em Manutenção`, `Inservível` e `Em Trânsito (FMM)`, com condição `Novo`, `Bom` ou `Regular` quando operacional. Manter a confirmação dos rótulos e da regra junto à referência oficial.
 
-## 2. Implementações entregues nesta rodada
+## Implementações integradas observadas
 
 ### Concluído — Fluxo de aprovação e status
 
@@ -78,14 +83,16 @@ Estas definições não devem ser presumidas pela implementação:
 - Confirmar a regra de acesso ao comando “todos os itens”.
 - Testar caracteres acentuados, valores monetários, datas, status e colunas ocultas.
 
-## 3. Funcionalidades adiadas explicitamente
+## Funcionalidades ainda adiadas ou incompletas
 
 - Ações rápidas `Mover Local` e `Alterar Status`.
 - Fluxo completo de validação dessas ações por documento.
-- SGB e alocação interna.
+- Regras completas de movimentação por SGB, unidade/cidade e alocação interna. Os campos já aparecem na integração; valores oficiais, escopos e fluxo de movimentação ainda dependem de definição.
 - Modelagem definitiva do Catálogo Geral, caso o cliente confirme que ela deve ser separada da ficha patrimonial.
 
-## 4. Limitações conhecidas do protótipo atual
+## 4. Referência histórica — limitações do protótipo inicial
+
+Os itens desta seção descrevem o protótipo local e não devem ser lidos como arquitetura atual. Os requisitos que continuam abertos foram mantidos acima.
 
 - Os dados, histórico, preferência de colunas e tema ficam somente na sessão/localStorage; ainda não há API ou banco de dados.
 - O modelo ainda possui `quantidade` editável por item; manter esse comportamento até a decisão sobre Catálogo Geral versus ficha patrimonial.
@@ -95,7 +102,7 @@ Estas definições não devem ser presumidas pela implementação:
 - A consulta de itens rejeitados para perfis administrativos e a regra definitiva de exportação geral ainda precisam ser confirmadas.
 - O histórico e os arquivos CSV/PDF são uma simulação local para validação do fluxo; não substituem o inventário oficial anual.
 
-## 5. Critérios de aceite da próxima rodada
+## 5. Critérios de negócio para a próxima validação integrada
 
 - Almoxarife cria item e ele aparece como `pending`, sem aparecer para o `reader`.
 - Gestor visualiza a lista de pendentes, aprova ou rejeita o item.
@@ -109,15 +116,16 @@ Estas definições não devem ser presumidas pela implementação:
 - Consulta pode ser exportada em PDF.
 - Menu lateral permite escolher CSV ou PDF para exportação geral, respeitando a permissão definida.
 
-## 6. Validação manual sugerida
+## 6. Validação manual da integração
 
-1. Entrar como almoxarife e criar um patrimônio.
-2. Confirmar status `pending`, ausência na consulta do `reader` e presença no card de pendências.
-3. Entrar como gestor e aprovar o item; confirmar que ele passa a aparecer para o `reader`.
-4. Criar outro item como almoxarife e rejeitá-lo; confirmar que ele não entra na lista operacional.
-5. Criar item como gestor; confirmar status inicial `active`.
-6. Editar cidade/unidade como almoxarife e verificar `lastTimeTouched` e histórico.
-7. Alterar os checkboxes de colunas e verificar a tabela.
-8. Exportar a consulta em PDF.
-9. Usar o menu lateral e exportar em CSV e PDF.
+1. Iniciar Supabase e API conforme o [README](README.md) e entrar com uma conta de desenvolvimento documentada pelo backend.
+2. Criar um patrimônio como almoxarife.
+3. Confirmar status `pending`, ausência na consulta do `reader` e presença no card de pendências.
+4. Entrar como gestor e aprovar o item; confirmar que ele passa a aparecer para o `reader`.
+5. Criar outro item como almoxarife e rejeitá-lo; confirmar que ele não entra na lista operacional.
+6. Criar item como gestor; confirmar status inicial `active`.
+7. Editar localização como almoxarife e verificar `lastTimeTouched` e histórico no servidor.
+8. Alterar os checkboxes de colunas e verificar a tabela.
+9. Exportar a consulta em PDF.
+10. Usar o menu lateral e exportar em CSV e PDF; conferir que o conjunto respeita o perfil.
 

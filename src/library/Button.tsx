@@ -35,7 +35,7 @@ export function Button({
       className={getButtonClasses({ variant, size, fullWidth, className })}
     >
       {loading ? <LoadingSpinner /> : leftIcon}
-      <span className={cn(loading && 'opacity-90')}>{children}</span>
+      <span className={cn('inline-flex items-center gap-2', loading && 'opacity-90')}>{children}</span>
       {!loading && rightIcon}
     </button>
   );

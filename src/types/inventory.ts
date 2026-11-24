@@ -1,4 +1,9 @@
-export type UserRole = 'reader' | 'almoxarife' | 'adm';
+import type { ApiAppUserDto } from './api';
+import type { ItemState, ItemStatus, OperationalStatus, InventoryHistoryAction } from './domain';
+
+export type { UserRole, ItemState, ItemStatus, OperationalStatus, InventoryHistoryAction } from './domain';
+export { itemStates, itemStatuses, operationalStatuses, operationalStatusLabels, roleLabels, stateLabels, statusLabels } from './domain';
+export type { AppPage } from './app';
 
 export enum City {
   EB_HOLAMBRA = 'EB HOLAMBRA',
@@ -11,15 +16,8 @@ export enum City {
 
 export const cityOptions: City[] = Object.values(City);
 
-export type ItemStatus = 'active' | 'deactivated' | 'pending' | 'rejected';
-
-export type ItemState = 'novo' | 'bom' | 'regular';
-
-export type OperationalStatus = 'operacional' | 'em-manutencao' | 'inservivel' | 'em-transito';
-
-export type InventoryHistoryAction = 'created' | 'edited' | 'approved' | 'rejected' | 'moved' | 'deactivated';
-
-export type InventoryHistoryEntry = {
+/** Prototype-only fixture history. Production history DTOs live in types/api. */
+export type PrototypeInventoryHistoryEntry = {
   id: string;
   action: InventoryHistoryAction;
   userId: string;
@@ -32,9 +30,8 @@ export type InventoryHistoryEntry = {
   nextCity?: City;
 };
 
-export type AppPage = 'dashboard' | 'inventory';
-
-export type InventoryItem = {
+/** Prototype-only fixture model. Production inventory DTOs live in types/api. */
+export type PrototypeInventoryItem = {
   uuid: string;
   description: string;
   type: string;
@@ -46,60 +43,13 @@ export type InventoryItem = {
   status: ItemStatus;
   cidade: City;
   lastTimeTouched: string;
-  history: InventoryHistoryEntry[];
+  history: PrototypeInventoryHistoryEntry[];
 };
 
-export type AppUser = {
-  id: string;
-  name: string;
-  email: string;
-  role: UserRole;
-};
+export type PrototypeInventoryFormValues = Omit<PrototypeInventoryItem, 'uuid' | 'lastTimeTouched' | 'history'>;
 
-export type InventoryFormValues = Omit<InventoryItem, 'uuid' | 'lastTimeTouched' | 'history'>;
-
-export const roleLabels: Record<UserRole, string> = {
-  reader: 'Leitor',
-  almoxarife: 'Almoxarife',
-  adm: 'Administrador',
-};
-
-export const statusLabels: Record<ItemStatus, string> = {
-  active: 'Ativo',
-  deactivated: 'Desativado',
-  pending: 'Pendente',
-  rejected: 'Rejeitado',
-};
-
-export const stateLabels: Record<ItemState, string> = {
-  novo: 'Novo',
-  bom: 'Bom',
-  regular: 'Regular',
-};
-
-export const operationalStatusLabels: Record<OperationalStatus, string> = {
-  operacional: 'Operacional',
-  'em-manutencao': 'Em manutenção',
-  inservivel: 'Inservível',
-  'em-transito': 'Em trânsito (FMM)',
-};
-
-export const itemStates: ItemState[] = [
-  'novo',
-  'bom',
-  'regular',
-];
-
-export const operationalStatuses: OperationalStatus[] = [
-  'operacional',
-  'em-manutencao',
-  'inservivel',
-  'em-transito',
-];
-
-export const itemStatuses: ItemStatus[] = [
-  'active',
-  'pending',
-  'rejected',
-  'deactivated',
-];
+// Backward-compatible names for the existing prototype seed and fixtures.
+export type InventoryHistoryEntry = PrototypeInventoryHistoryEntry;
+export type InventoryItem = PrototypeInventoryItem;
+export type InventoryFormValues = PrototypeInventoryFormValues;
+export type AppUser = ApiAppUserDto;

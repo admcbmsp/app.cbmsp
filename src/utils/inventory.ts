@@ -1,15 +1,11 @@
+import type { ApiAppUserDto as AppUser, InventoryItemDto as InventoryItem } from '../types/api';
+import type { ItemState, ItemStatus, OperationalStatus, UserRole } from '../types/domain';
 import {
-  AppUser,
-  InventoryItem,
-  ItemState,
-  ItemStatus,
-  OperationalStatus,
-  UserRole,
   operationalStatusLabels,
   roleLabels,
   stateLabels,
   statusLabels,
-} from '../types/inventory';
+} from '../types/domain';
 
 export const currencyFormatter = new Intl.NumberFormat('pt-BR', {
   style: 'currency',
