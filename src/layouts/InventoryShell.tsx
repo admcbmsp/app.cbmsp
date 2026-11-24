@@ -14,11 +14,16 @@ const pageDetails: Record<AppPage, PageDetails> = {
     label: 'Estoque patrimonial',
     description: 'Consulte bens, estados físicos e pendências administrativas.',
   },
+  profile: {
+    label: 'Meu perfil',
+    description: 'Atualize seus dados de identificação e contato.',
+  },
 };
 
 const navigation = [
   { id: 'dashboard', href: '#dashboard', icon: 'dashboard', label: 'Visão geral' },
   { id: 'inventory', href: '#inventory', icon: 'archive', label: 'Estoque patrimonial' },
+  { id: 'profile', href: '#profile', icon: 'user', label: 'Meu perfil' },
 ] as const;
 
 export function InventoryShell({ user, page, onNavigate, onLogout, onExportAll, theme, onToggleTheme, children }: InventoryShellProps) {

@@ -1,0 +1,34 @@
+# Mapa de testes da API
+
+Os endpoints do frontend estão centralizados em `src/services/api/index.ts`. Como ainda não há módulos separados por domínio, os testes são agrupados por serviço funcional em `src/services/api/index.test.ts`.
+
+## Cobertura por serviço
+
+| Serviço funcional | Endpoint / operação | Função do frontend | Cobertura |
+| --- | --- | --- | --- |
+| Autenticação e perfil | `GET /api/v1/me` | `getAppProfile` | Coberto: token explícito e DTO retornado |
+| Autenticação e perfil | `PATCH /api/v1/me` | `updateMyProfile` | Coberto: método, corpo e resposta |
+| Autenticação e perfil | `GET /api/v1/catalog/units` | `searchProfileUnits` | Coberto: consulta, paginação e autenticação |
+| Preferências | `PATCH /api/v1/me/preferences` | `patchUserPreferences` | Coberto: método, corpo e resposta |
+| Inventário | `GET /api/v1/inventory` | `listInventory` | Coberto: filtros e paginação solicitada |
+| Inventário | Todas as páginas de `GET /api/v1/inventory` | `listAllInventory` | Coberto: ordem, filtros e tamanho das páginas |
+| Inventário | `GET /api/v1/inventory/location-entities` | `listInventoryLocationEntities` | Coberto: filtros, paginação e resposta |
+| Inventário | Todas as páginas de `GET /api/v1/inventory/location-entities` | `listAllInventoryLocationEntities` | Coberto: ordem, filtros e tamanho das páginas |
+| Inventário | `POST /api/v1/inventory` | `createInventoryItem` | Coberto: autenticação, corpo e resposta |
+| Inventário | `PATCH /api/v1/inventory/{id}` | `updateInventoryItem` | Coberto: método, caminho, corpo e resposta |
+| Revisão administrativa | `POST /api/v1/inventory/{id}/approve` | `reviewInventoryItem(id, 'approve')` | Coberto: caminho, método, corpo e resposta |
+| Revisão administrativa | `POST /api/v1/inventory/{id}/reject` | `reviewInventoryItem(id, 'reject')` | Coberto: caminho, nota, método e resposta |
+| Catálogo | `GET /api/v1/catalog` | `listCatalog` | Coberto: consulta, paginação e resposta |
+| Histórico | Todas as páginas de `GET /api/v1/inventory/{id}/history` | `listAllHistory` | Coberto: caminho, ordem e paginação |
+
+## Ordem de implementação
+
+1. Perfil e preferências — implementado.
+2. Consultas de inventário e entidades de localização — implementado.
+3. Catálogo e histórico — implementado; histórico já tinha cobertura de paginação.
+4. Criação, atualização, aprovação e rejeição de itens — implementado.
+5. Revisar novas regras de erro quando o backend definir contratos específicos por endpoint.
+
+## Cobertura transversal já existente
+
+Os testes também verificam obtenção da sessão Supabase, cabeçalhos de autenticação, ausência de sessão (`401`), conversão de respostas problemáticas em `ApiError`, respostas de erro sem JSON, propagação de cancelamento e paginação do inventário e do histórico.

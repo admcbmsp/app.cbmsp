@@ -25,6 +25,7 @@ export interface AuthState {
   authMessage: AuthMessage;
   login: (email: string, password: string) => Promise<boolean>;
   signUp: (name: string, email: string, password: string) => Promise<boolean>;
+  updateSessionProfile: (profile: AppUser) => void;
   logout: () => Promise<void>;
   invalidateSession: (message: string) => boolean;
 }

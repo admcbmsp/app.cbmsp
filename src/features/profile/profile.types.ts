@@ -1,0 +1,25 @@
+import type { ApiAppUserDto } from '../../services/api/dto';
+
+export interface ProfileFormValues {
+  firstName: string;
+  lastName: string;
+  patente: string;
+  unidade: string;
+  telefoneContato: string;
+}
+
+export interface ProfilePageProps {
+  user: ApiAppUserDto;
+  saving: boolean;
+  onSave: (values: ProfileFormValues) => Promise<void>;
+  onApiError: (error: unknown) => void;
+}
+
+export interface ProfileUnitSelectProps {
+  value: string;
+  disabled: boolean;
+  error?: string;
+  onChange: (value: string) => void;
+  onSelectionPendingChange: (pending: boolean) => void;
+  onApiError: (error: unknown) => void;
+}

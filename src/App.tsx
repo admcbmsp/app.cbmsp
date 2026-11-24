@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Icon } from './components/Icon';
 import { InventoryShell } from './layouts/InventoryShell';
-import { ApiError, createInventoryItem, reviewInventoryItem, updateInventoryItem } from './services/api';
+import { ApiError, createInventoryItem, patchUserPreferences, reviewInventoryItem, updateInventoryItem, updateMyProfile } from './services/api';
 import type {
   InventoryItemDto as InventoryItem,
   InventoryWritePayloadDto as InventoryWritePayload,
@@ -9,7 +9,8 @@ import type {
 import type { AppPage } from './types/app';
 import type { InventoryModalState } from './features/inventory/inventory.types';
 import type { Toast } from './features/shared/shared.types';
-import { applyTheme, getInitialTheme } from './theme/theme';
+import type { UserPreferencesDto, UserPreferencesPatchDto } from './services/api/dto';
+import { applyTheme, clearLegacyThemePreference, getInitialTheme, getLegacyThemePreference, getSystemTheme } from './theme/theme';
 import type { ThemeMode } from './theme/theme';
 import { useAuth } from './features/auth/useAuth';
 import { LoginScreen } from './features/auth/LoginScreen';
@@ -23,6 +24,8 @@ import { InventoryPage } from './features/inventory/InventoryPage';
 import { ItemModal } from './features/inventory/ItemModal';
 import { AppIconButton } from './features/shared/AppIconButton';
 import { errorText } from './features/shared/display';
+import { ProfilePage } from './features/profile/ProfilePage';
+import type { ProfileFormValues } from './features/profile/profile.types';
 
 function App() {
   const [theme, setTheme] = useState<ThemeMode>(() => getInitialTheme());
@@ -31,7 +34,13 @@ function App() {
   const [historyItem, setHistoryItem] = useState<InventoryItem | null>(null);
   const [modal, setModal] = useState<InventoryModalState>(null);
   const [toast, setToast] = useState<Toast>(null);
-  const { session, authReady, authBusy, authMessage, login, signUp, logout: logoutAuth, invalidateSession } = useAuth();
+  const { session, authReady, authBusy, authMessage, login, signUp, logout: logoutAuth, invalidateSession, updateSessionProfile } = useAuth();
+  const [preferenceOverride, setPreferenceOverride] = useState<{ userId: string; preferences: UserPreferencesDto } | null>(null);
+  const [profileSaving, setProfileSaving] = useState(false);
+  const preferences: UserPreferencesDto = session
+    ? (preferenceOverride?.userId === session.id ? preferenceOverride.preferences : session.preferences ?? {})
+    : {};
+  const themeMigrationUserId = useRef<string | null>(null);
 
   useEffect(() => {
     applyTheme(theme);
@@ -42,6 +51,47 @@ function App() {
       invalidateSession(error.message);
     }
   }, [invalidateSession]);
+
+  const savePreferences = useCallback(async (patch: UserPreferencesPatchDto) => {
+    const userId = session?.id;
+    if (!userId) throw new Error('Entre novamente para salvar suas preferências.');
+    try {
+      const saved = await patchUserPreferences(patch);
+      setPreferenceOverride({ userId, preferences: saved });
+      return saved;
+    } catch (error) {
+      handleApiError(error);
+      setToast({ message: `Não foi possível salvar a preferência. ${errorText(error)}`, tone: 'info' });
+      throw error;
+    }
+  }, [handleApiError, session?.id]);
+
+  useEffect(() => {
+    if (!session) {
+      themeMigrationUserId.current = null;
+      setPreferenceOverride(null);
+      setTheme(getInitialTheme());
+      return;
+    }
+    if (themeMigrationUserId.current === session.id) return;
+    themeMigrationUserId.current = session.id;
+
+    if (preferences.theme === 'dark' || preferences.theme === 'light') {
+      setTheme(preferences.theme);
+      clearLegacyThemePreference();
+      return;
+    }
+
+    const legacyTheme = getLegacyThemePreference();
+    setTheme(legacyTheme ?? getSystemTheme());
+    if (legacyTheme) {
+      void savePreferences({ theme: legacyTheme })
+        .then(clearLegacyThemePreference)
+        .catch(() => undefined);
+    } else {
+      clearLegacyThemePreference();
+    }
+  }, [session?.id, preferences.theme, savePreferences]);
 
   const { items: dashboardItems, role: dashboardRole, loading: dashboardLoading, error: dashboardError } = useDashboardInventory({
     active: page === 'dashboard',
@@ -84,6 +134,11 @@ function App() {
     setToast(null);
   };
   const changed = () => setRefreshKey((value) => value + 1);
+  const toggleTheme = () => {
+    const nextTheme = theme === 'dark' ? 'light' : 'dark';
+    setTheme(nextTheme);
+    void savePreferences({ theme: nextTheme }).catch(() => undefined);
+  };
 
   const save = async (payload: InventoryWritePayload, item: InventoryItem | null) => {
     try {
@@ -100,6 +155,30 @@ function App() {
       message: item ? 'Registro atualizado com sucesso.' : `Item cadastrado como ${session?.role === 'adm' ? 'ativo' : 'pendente'}.`,
       tone: 'success',
     });
+  };
+
+  const saveProfile = async (values: ProfileFormValues) => {
+    if (!session) throw new Error('Entre novamente para atualizar seu perfil.');
+    setProfileSaving(true);
+    try {
+      const updatedProfile = await updateMyProfile({
+        name: `${values.firstName} ${values.lastName}`.trim(),
+        patente: values.patente || null,
+        unidade: values.unidade.trim() || null,
+        telefoneContato: values.telefoneContato || null,
+      });
+      updateSessionProfile({
+        ...session,
+        ...updatedProfile,
+        preferences: updatedProfile.preferences ?? session.preferences,
+      });
+      setToast({ message: 'Perfil atualizado com sucesso.', tone: 'success' });
+    } catch (error) {
+      handleApiError(error);
+      throw error;
+    } finally {
+      setProfileSaving(false);
+    }
   };
 
   const review = async (item: InventoryItem, action: 'approve' | 'reject') => {
@@ -134,7 +213,7 @@ function App() {
       onLogout={() => { void logout(); }}
       onExportAll={() => { void prepareExport(); }}
       theme={theme}
-      onToggleTheme={() => setTheme((value) => value === 'dark' ? 'light' : 'dark')}
+      onToggleTheme={toggleTheme}
     >
       {dashboardError && page === 'dashboard' && (
         <div role="alert" className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
@@ -152,8 +231,12 @@ function App() {
             reject={(item) => { void review(item, 'reject'); }}
             create={() => setModal({ mode: 'create' })}
           />
-        : <InventoryPage
+        : page === 'profile'
+          ? <ProfilePage user={session} saving={profileSaving} onSave={saveProfile} onApiError={handleApiError} />
+          : <InventoryPage
             user={session}
+            preferences={preferences}
+            savePreferences={savePreferences}
             refreshKey={refreshKey}
             onError={handleApiError}
             openHistory={setHistoryItem}

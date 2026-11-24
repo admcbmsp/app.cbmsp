@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import App from './App';
 import * as api from './services/api';
+import { getSupabaseClient } from './services/supabase';
 import type {
   ApiAppUserDto as AppUser,
   CatalogRecordDto as CatalogRecord,
@@ -15,10 +16,11 @@ const mockAuth = {
   signUp: jest.fn(),
   signOut: jest.fn(),
 };
+const mockGetSupabaseClient = getSupabaseClient as jest.MockedFunction<typeof getSupabaseClient>;
 
 jest.mock('./services/supabase', () => ({
   isSupabaseConfigured: true,
-  getSupabaseClient: jest.fn(() => ({ auth: mockAuth })),
+  getSupabaseClient: jest.fn(),
 }));
 
 jest.mock('./services/api', () => ({
@@ -35,10 +37,14 @@ jest.mock('./services/api', () => ({
   getAppProfile: jest.fn(),
   listAllHistory: jest.fn(),
   listAllInventory: jest.fn(),
+  listAllInventoryLocationEntities: jest.fn(),
+  patchUserPreferences: jest.fn(),
   listCatalog: jest.fn(),
   listInventory: jest.fn(),
   reviewInventoryItem: jest.fn(),
+  searchProfileUnits: jest.fn(),
   updateInventoryItem: jest.fn(),
+  updateMyProfile: jest.fn(),
 }));
 
 const apiMocks = api as jest.Mocked<typeof api>;
@@ -53,6 +59,15 @@ const administrator: AppUser = {
   name: 'Eduardo Santos',
   email: 'admin@cbmsp.test',
   role: 'adm',
+};
+const locationEntity = {
+  id: 'location-001',
+  sgb: '1º SGB',
+  eb: 'EB Central',
+  type: 'Sala',
+  identifier: 'Sala 1',
+  parentId: null,
+  path: '1º SGB / EB Central / Sala 1',
 };
 const activeItem: InventoryItem = {
   uuid: 'item-001',
@@ -124,10 +139,15 @@ beforeEach(() => {
   });
   mockAuth.signUp.mockResolvedValue({ data: { session: null }, error: null });
   mockAuth.signOut.mockResolvedValue({ error: null });
+  mockGetSupabaseClient.mockReturnValue({ auth: mockAuth } as unknown as ReturnType<typeof getSupabaseClient>);
 
   apiMocks.getAppProfile.mockResolvedValue(reader);
+  apiMocks.searchProfileUnits.mockResolvedValue(paged([]));
+  apiMocks.updateMyProfile.mockResolvedValue(reader);
+  apiMocks.patchUserPreferences.mockResolvedValue({});
   apiMocks.listAllHistory.mockResolvedValue([]);
   apiMocks.listAllInventory.mockResolvedValue([activeItem]);
+  apiMocks.listAllInventoryLocationEntities.mockResolvedValue([locationEntity]);
   apiMocks.listCatalog.mockResolvedValue(paged([]));
   apiMocks.listInventory.mockResolvedValue(paged([activeItem]));
   apiMocks.createInventoryItem.mockResolvedValue(activeItem);
@@ -154,7 +174,7 @@ test('loads the server profile and dashboard after successful authentication', a
   });
   expect(apiMocks.getAppProfile).toHaveBeenCalledWith('access-token');
   expect(apiMocks.listAllInventory).toHaveBeenCalledTimes(1);
-  expect(screen.getByText('Eduardo Santos')).toBeInTheDocument();
+  expect(screen.getAllByText('Eduardo Santos')).not.toHaveLength(0);
   expect(screen.getAllByRole('button', { name: /novo item/i }).length).toBeGreaterThan(0);
 });
 
@@ -170,7 +190,7 @@ test('restores an existing Supabase session through the API profile endpoint', a
   await screen.findByRole('heading', { name: /visão geral do patrimônio/i });
   await screen.findByText(/pendências recentes/i);
   expect(apiMocks.getAppProfile).toHaveBeenCalledWith('restored-token');
-  expect(screen.getByText('Mariana Costa')).toBeInTheDocument();
+  expect(screen.getAllByText('Mariana Costa')).not.toHaveLength(0);
 });
 
 test('shows authentication errors returned by Supabase', async () => {
@@ -269,10 +289,10 @@ test('creates an inventory record with the selected catalog record in the API pa
 
   fireEvent.click(screen.getByRole('button', { name: /novo item/i }));
   expect(await screen.findByRole('option', { name: /motosserra.*ferr-001/i })).toBeInTheDocument();
-  fireEvent.change(screen.getByLabelText(/catálogo aprovado/i), { target: { value: catalogRecord.id } });
+  fireEvent.change(screen.getByRole('combobox', { name: 'Catálogo aprovado' }), { target: { value: catalogRecord.id } });
   fireEvent.change(screen.getByLabelText(/descrição física/i), { target: { value: 'Motosserra de resgate' } });
   fireEvent.change(screen.getByLabelText(/número de patrimônio/i), { target: { value: 'CBM-002' } });
-  fireEvent.change(screen.getByLabelText('EB'), { target: { value: 'EB Central' } });
+  fireEvent.change(screen.getByLabelText(/localização cadastrada/i), { target: { value: locationEntity.id } });
   fireEvent.click(screen.getByRole('button', { name: /salvar no servidor/i }));
 
   await waitFor(() => {
@@ -280,7 +300,7 @@ test('creates an inventory record with the selected catalog record in the API pa
       catalogRecordId: 'catalog-chainsaw',
       description: 'Motosserra de resgate',
       nrPatrimonio: 'CBM-002',
-      eb: 'EB Central',
+      locationEntityId: locationEntity.id,
     }));
   });
   expect(await screen.findByText(/item cadastrado como ativo/i)).toBeInTheDocument();

@@ -155,5 +155,9 @@ export function useAuth(): AuthState {
     return true;
   }, []);
 
-  return { session, authReady, authBusy, authMessage, login, signUp, logout, invalidateSession };
+  const updateSessionProfile = useCallback((profile: AppUser) => {
+    setSession((current) => current?.id === profile.id ? profile : current);
+  }, []);
+
+  return { session, authReady, authBusy, authMessage, login, signUp, updateSessionProfile, logout, invalidateSession };
 }

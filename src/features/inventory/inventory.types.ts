@@ -2,6 +2,8 @@ import type {
   ApiAppUserDto as AppUser,
   InventoryItemDto as InventoryItem,
   InventoryWritePayloadDto as InventoryWritePayload,
+  UserPreferencesDto,
+  UserPreferencesPatchDto,
 } from '../../services/api/dto';
 import type { ItemState, ItemStatus, OperationalStatus, UserRole } from '../../types/domain';
 
@@ -37,9 +39,7 @@ export interface InventoryFormState {
   operationalStatus: OperationalStatus | '';
   valor: string;
   nrPatrimonio: string;
-  sgb: string;
-  eb: string;
-  internalLocation: string;
+  locationEntityId: string;
   status: ItemStatus;
 }
 
@@ -56,6 +56,8 @@ export type InventoryModalState = CreateInventoryModalState | EditInventoryModal
 
 export interface InventoryPageProps {
   user: AppUser;
+  preferences: UserPreferencesDto;
+  savePreferences: (patch: UserPreferencesPatchDto) => Promise<UserPreferencesDto>;
   refreshKey: number;
   onError: (error: unknown) => void;
   openHistory: (item: InventoryItem) => void;

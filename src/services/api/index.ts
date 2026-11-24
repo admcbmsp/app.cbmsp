@@ -3,9 +3,15 @@ import type {
   CatalogRecordDto,
   InventoryHistoryEntryDto,
   InventoryItemDto,
+  InventoryLocationEntityDto,
+  InventoryLocationEntityQueryDto,
   InventoryQueryDto,
   InventoryWritePayloadDto,
   PagedResultDto,
+  ProfileUnitOptionDto,
+  UserPreferencesDto,
+  UserPreferencesPatchDto,
+  UserProfilePatchDto,
 } from './dto';
 import type { ApiFieldErrorDto, ApiProblemDto } from './dto';
 import { getSupabaseClient } from '../supabase';
@@ -129,6 +135,23 @@ async function fetchAllPages<TItem>(
 
 export const getAppProfile = (accessToken: string) => request<ApiAppUserDto>('/api/v1/me', {}, accessToken);
 
+export const updateMyProfile = (profile: UserProfilePatchDto) => request<ApiAppUserDto>('/api/v1/me', {
+  method: 'PATCH',
+  body: JSON.stringify(profile),
+});
+
+export const searchProfileUnits = (q: string, options: ReadOptions = {}) =>
+  request<PagedResultDto<ProfileUnitOptionDto>>(
+    `/api/v1/catalog/units${queryString({ q, page: 0, size: 10 })}`,
+    { signal: options.signal },
+  );
+
+export const patchUserPreferences = (patch: UserPreferencesPatchDto) =>
+  request<UserPreferencesDto>('/api/v1/me/preferences', {
+    method: 'PATCH',
+    body: JSON.stringify(patch),
+  });
+
 export const listInventory = (query: InventoryQueryDto = {}, options: ReadOptions = {}) => request<PagedResultDto<InventoryItemDto>>(
   `/api/v1/inventory${queryString({
     q: query.q,
@@ -147,6 +170,27 @@ export const listInventory = (query: InventoryQueryDto = {}, options: ReadOption
 
 export function listAllInventory(query: Omit<InventoryQueryDto, 'page' | 'size'> = {}, options: ReadOptions = {}) {
   return fetchAllPages((page) => listInventory({ ...query, page, size: allPagesPageSize }, options));
+}
+
+export const listInventoryLocationEntities = (
+  query: InventoryLocationEntityQueryDto = {},
+  options: ReadOptions = {},
+) => request<PagedResultDto<InventoryLocationEntityDto>>(
+  `/api/v1/inventory/location-entities${queryString({
+    sgb: query.sgb,
+    eb: query.eb,
+    q: query.q,
+    page: query.page ?? 0,
+    size: query.size ?? 100,
+  })}`,
+  { signal: options.signal },
+);
+
+export function listAllInventoryLocationEntities(
+  query: Omit<InventoryLocationEntityQueryDto, 'page' | 'size'> = {},
+  options: ReadOptions = {},
+) {
+  return fetchAllPages((page) => listInventoryLocationEntities({ ...query, page, size: allPagesPageSize }, options));
 }
 
 export const listCatalog = (q = '', page = 0, size = 25, options: ReadOptions = {}) => request<PagedResultDto<CatalogRecordDto>>(

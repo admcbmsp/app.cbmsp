@@ -20,10 +20,32 @@ export interface InventoryItemDto {
   sgb: string | null;
   eb: string | null;
   internalLocation: string | null;
+  locationEntityId?: string | null;
+  locationEntity?: InventoryLocationEntityDto | null;
   quantidade: number;
   createdAt: string;
   updatedAt: string;
   lastTimeTouched: string;
+}
+
+/** Existing physical location option returned by the inventory API. */
+export interface InventoryLocationEntityDto {
+  id: string;
+  sgb: string;
+  eb: string;
+  type: string;
+  identifier: string;
+  parentId: string | null;
+  path: string;
+}
+
+/** Filters supported by the read-only location entity endpoint. */
+export interface InventoryLocationEntityQueryDto {
+  sgb?: string;
+  eb?: string;
+  q?: string;
+  page?: number;
+  size?: number;
 }
 
 /** History DTO returned by an inventory history endpoint. */
@@ -77,4 +99,5 @@ export interface InventoryWritePayloadDto {
   sgb?: string | null;
   eb?: string | null;
   internalLocation?: string | null;
+  locationEntityId?: string | null;
 }
