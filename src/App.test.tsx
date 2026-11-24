@@ -193,6 +193,47 @@ test('restores an existing Supabase session through the API profile endpoint', a
   expect(screen.getAllByText('Mariana Costa')).not.toHaveLength(0);
 });
 
+test('updates the profile through the API and refreshes the navbar name', async () => {
+  const profile: AppUser = {
+    ...reader,
+    name: 'Mariana Costa',
+    patente: 'Ten.',
+    unidade: 'Holambra',
+    telefoneContato: '(11) 90000-0000',
+  };
+  const updatedProfile: AppUser = {
+    ...profile,
+    name: 'Maria Silva',
+    patente: 'Cap.',
+    unidade: 'Itapira',
+    telefoneContato: '(19) 99999-0000',
+  };
+  apiMocks.getAppProfile.mockResolvedValue(profile);
+  apiMocks.searchProfileUnits.mockResolvedValue(paged([{ name: 'Itapira' }]));
+  apiMocks.updateMyProfile.mockResolvedValue(updatedProfile);
+  await loginAs(profile);
+
+  fireEvent.click(screen.getByRole('button', { name: /abrir navega/i }));
+  fireEvent.click(screen.getByRole('link', { name: 'Meu perfil' }));
+  fireEvent.change(screen.getByLabelText('Patente'), { target: { value: 'Cap.' } });
+  fireEvent.change(await screen.findByRole('combobox', { name: 'Unidade' }), { target: { value: 'Itapira' } });
+  fireEvent.click(await screen.findByRole('option', { name: 'Itapira' }));
+  fireEvent.change(screen.getByLabelText('Telefone de contato'), { target: { value: '(19) 99999-0000' } });
+  fireEvent.change(screen.getByLabelText(/^Nome/), { target: { value: 'Maria' } });
+  fireEvent.change(screen.getByLabelText(/^Sobrenome/), { target: { value: 'Silva' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar perfil' }));
+
+  await waitFor(() => {
+    expect(apiMocks.updateMyProfile).toHaveBeenCalledWith({
+      name: 'Maria Silva',
+      patente: 'Cap.',
+      unidade: 'Itapira',
+      telefoneContato: '(19) 99999-0000',
+    });
+  });
+  expect(await screen.findAllByText('Maria Silva')).not.toHaveLength(0);
+});
+
 test('shows authentication errors returned by Supabase', async () => {
   mockAuth.signInWithPassword.mockResolvedValue({
     data: { session: null },

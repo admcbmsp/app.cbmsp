@@ -32,3 +32,13 @@ Os endpoints do frontend estão centralizados em `src/services/api/index.ts`. Co
 ## Cobertura transversal já existente
 
 Os testes também verificam obtenção da sessão Supabase, cabeçalhos de autenticação, ausência de sessão (`401`), conversão de respostas problemáticas em `ApiError`, respostas de erro sem JSON, propagação de cancelamento e paginação do inventário e do histórico.
+
+## Testes de interface por serviço
+
+| Serviço funcional | Componente / fluxo | Cobertura |
+| --- | --- | --- |
+| Perfil | `ProfilePage` | Preenchimento inicial, seleção de unidade, validação de seleção e erro ao salvar (`src/features/profile/ProfilePage.test.tsx`) |
+| Perfil | `ProfileUnitSelect` | Limite de três caracteres, pesquisa, seleção do nome e cancelamento de busca obsoleta (`src/features/profile/ProfileUnitSelect.test.tsx`) |
+| Perfil | Navegação e integração da aplicação | Acesso pelo menu, payload de atualização e atualização do nome na navegação (`src/App.test.tsx`) |
+
+Os testes de endpoint usam `fetch` simulado e validam o cliente frontend; não substituem testes de integração contra o backend real.
