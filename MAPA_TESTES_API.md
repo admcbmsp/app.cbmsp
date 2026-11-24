@@ -40,5 +40,7 @@ Os testes também verificam obtenção da sessão Supabase, cabeçalhos de auten
 | Perfil | `ProfilePage` | Preenchimento inicial, seleção de unidade, validação de seleção e erro ao salvar (`src/features/profile/ProfilePage.test.tsx`) |
 | Perfil | `ProfileUnitSelect` | Limite de três caracteres, pesquisa, seleção do nome e cancelamento de busca obsoleta (`src/features/profile/ProfileUnitSelect.test.tsx`) |
 | Perfil | Navegação e integração da aplicação | Acesso pelo menu, payload de atualização e atualização do nome na navegação (`src/App.test.tsx`) |
+| Inventário | `ItemModal` | Carregamento de locais existentes, envio do ID selecionado e erro de carregamento (`src/features/inventory/ItemModal.test.tsx`) |
+| Inventário | `InventoryPage` | Encaminhamento de busca, status, SGB, EB e localização interna (`src/features/inventory/InventoryPage.test.tsx`) |
 
 Os testes de endpoint usam `fetch` simulado e validam o cliente frontend; não substituem testes de integração contra o backend real.
