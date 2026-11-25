@@ -20,7 +20,8 @@ Este arquivo acompanha as melhorias técnicas identificadas na revisão de quali
 ## Prioridade 2 — Grandes alterações
 
 - [x] Dividir `src/App.tsx` por áreas funcionais, como autenticação, dashboard, inventário, histórico e exportação.
-- [ ] Extrair hooks para filtros/paginação e formulário de inventário, reduzindo o estado mantido nos componentes de tela.
+- [x] Extrair hook para filtros/paginação do inventário, reduzindo o estado mantido em `InventoryPage`.
+- [ ] Extrair hook para o formulário de inventário, reduzindo o estado mantido em `ItemModal`.
 - [ ] Validar os JSONs recebidos da API em runtime na fronteira do serviço. Interfaces TypeScript não validam dados recebidos durante a execução.
 
 ## Prioridade 3 — Refinos menores
