@@ -5,7 +5,20 @@ import type { ProfileUnitOptionDto } from '../../services/api/dto';
 import { errorText } from '../shared/display';
 import type { ProfileUnitSelectProps } from './profile.types';
 
-export function ProfileUnitSelect({ value, disabled, error, onChange, onSelectionPendingChange, onApiError }: ProfileUnitSelectProps) {
+export function ProfileUnitSelect({
+  value,
+  disabled,
+  error,
+  onChange,
+  onSelectionPendingChange,
+  onApiError,
+  id = 'profile-unit',
+  label = 'Unidade',
+  className = 'relative sm:col-span-2',
+  required = true,
+  placeholder = 'Digite o nome da unidade',
+  description = 'Digite ao menos 3 caracteres do nome da unidade para buscar opções.',
+}: ProfileUnitSelectProps) {
   const listboxId = useId();
   const [inputValue, setInputValue] = useState(value);
   const [isEditing, setIsEditing] = useState(false);
@@ -96,12 +109,12 @@ export function ProfileUnitSelect({ value, disabled, error, onChange, onSelectio
   const showSuggestions = isOpen && isEditing;
 
   return (
-    <div className="relative sm:col-span-2">
+    <div className={className}>
       <InputField
-        id="profile-unit"
-        label="Unidade"
+        id={id}
+        label={label}
         value={inputValue}
-        required
+        required={required}
         disabled={disabled}
         error={error}
         onFocus={() => setIsOpen(true)}
@@ -116,8 +129,8 @@ export function ProfileUnitSelect({ value, disabled, error, onChange, onSelectio
           onChange('');
         }}
         autoComplete="off"
-        placeholder="Digite o nome da unidade"
-        description="Digite ao menos 3 caracteres do nome da unidade para buscar opções."
+        placeholder={placeholder}
+        description={description}
         role="combobox"
         aria-autocomplete="list"
         aria-expanded={showSuggestions}

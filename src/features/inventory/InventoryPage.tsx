@@ -10,7 +10,7 @@ import { AppIconButton } from '../shared/AppIconButton';
 import { dash, formatDate } from '../shared/display';
 import { columns, defaultColumns, operationalStatuses, states, statuses } from './inventory.constants';
 import { NullableOperational, NullableState, StatusBadge } from './InventoryStatusBadges';
-import { listAllProfileUnits } from '../../services/api';
+import { ProfileUnitSelect } from '../profile/ProfileUnitSelect';
 import { useInventoryQuery } from './useInventoryQuery';
 
 const resolveVisibleColumns = (saved: string[] | undefined): ColumnKey[] => {
@@ -40,30 +40,6 @@ export function InventoryPage({ user, preferences, savePreferences, refreshKey, 
     onError,
     savePreferences,
   });
-  const [ebOptions, setEbOptions] = useState<string[]>([]);
-
-  useEffect(() => {
-    let active = true;
-    const controller = new AbortController();
-    listAllProfileUnits({ signal: controller.signal })
-      .then((units) => {
-        if (!active) return;
-        const names = Array.from(new Set(
-          units
-            .map((unit) => unit.name.trim())
-            .filter((name) => name.length > 0),
-        )).sort((left, right) => left.localeCompare(right, 'pt-BR'));
-        setEbOptions(names);
-      })
-      .catch((failure: unknown) => {
-        if (active && !controller.signal.aborted) onError(failure);
-      });
-    return () => {
-      active = false;
-      controller.abort();
-    };
-  }, [onError]);
-
   const [columnsVisible, setColumnsVisible] = useState(() =>
     resolveVisibleColumns(preferences.tables?.inventory?.visibleColumns),
   );
@@ -178,20 +154,20 @@ export function InventoryPage({ user, preferences, savePreferences, refreshKey, 
             onChange={(event) => change('sgb', event.target.value)}
             placeholder="Filtrar SGB"
           />
-          <Select
+          <ProfileUnitSelect
             id="inventory-eb"
             label="EB"
+            className="relative"
             value={filters.eb}
-            onChange={(event) => change('eb', event.target.value)}
-          >
-            <option value="">Todas as unidades</option>
-            {filters.eb && !ebOptions.includes(filters.eb) && (
-              <option value={filters.eb}>{filters.eb}</option>
-            )}
-            {ebOptions.map((name) => (
-              <option key={name} value={name}>{name}</option>
-            ))}
-          </Select>
+            disabled={false}
+            error=""
+            onChange={(value) => change('eb', value)}
+            onSelectionPendingChange={() => undefined}
+            onApiError={onError}
+            required={false}
+            placeholder="Digite para buscar EB"
+            description="Digite ao menos 3 caracteres para buscar unidades."
+          />
           <Input
             id="inventory-location"
             label="Localização interna"

@@ -1,16 +1,16 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { listAllProfileUnits, listInventory } from '../../services/api';
-import type { ApiAppUserDto as AppUser, PagedResultDto } from '../../services/api/dto';
+import { listInventory, searchProfileUnits } from '../../services/api';
+import type { ApiAppUserDto as AppUser, PagedResultDto, ProfileUnitOptionDto } from '../../services/api/dto';
 import type { InventoryItemDto as InventoryItem } from '../../services/api/dto';
 import { InventoryPage } from './InventoryPage';
 
 jest.mock('../../services/api', () => ({
-  listAllProfileUnits: jest.fn(),
   listInventory: jest.fn(),
+  searchProfileUnits: jest.fn(),
 }));
 
 const mockListInventory = listInventory as jest.MockedFunction<typeof listInventory>;
-const mockListAllProfileUnits = listAllProfileUnits as jest.MockedFunction<typeof listAllProfileUnits>;
+const mockSearchProfileUnits = searchProfileUnits as jest.MockedFunction<typeof searchProfileUnits>;
 
 const user: AppUser = {
   id: 'reader-1',
@@ -27,11 +27,19 @@ const emptyPage: PagedResultDto<InventoryItem> = {
   totalPages: 0,
 };
 
+const unitPage: PagedResultDto<ProfileUnitOptionDto> = {
+  items: [{ name: 'Central' }],
+  page: 0,
+  size: 10,
+  totalItems: 1,
+  totalPages: 1,
+};
+
 beforeEach(() => {
   mockListInventory.mockReset();
-  mockListAllProfileUnits.mockReset();
+  mockSearchProfileUnits.mockReset();
   mockListInventory.mockResolvedValue(emptyPage);
-  mockListAllProfileUnits.mockResolvedValue([{ name: 'Central' }]);
+  mockSearchProfileUnits.mockResolvedValue(unitPage);
 });
 
 test('passes search and all location filters to the inventory endpoint', async () => {
@@ -52,12 +60,12 @@ test('passes search and all location filters to the inventory endpoint', async (
   );
 
   await waitFor(() => expect(mockListInventory).toHaveBeenCalled());
-  await screen.findByRole('option', { name: 'Central' });
   fireEvent.change(screen.getByLabelText('Busca'), { target: { value: 'capacete' } });
   fireEvent.change(screen.getByLabelText('Status administrativo'), { target: { value: 'active' } });
   fireEvent.change(screen.getByLabelText('Status operacional'), { target: { value: 'operacional' } });
   fireEvent.change(screen.getByLabelText('SGB'), { target: { value: '1º SGB' } });
-  fireEvent.change(screen.getByLabelText('EB'), { target: { value: 'Central' } });
+  fireEvent.change(screen.getByLabelText('EB'), { target: { value: 'Cen' } });
+  fireEvent.click(await screen.findByRole('option', { name: 'Central' }));
   fireEvent.change(screen.getByLabelText(/Localização interna/i), { target: { value: 'Sala 2' } });
 
   await waitFor(() => {

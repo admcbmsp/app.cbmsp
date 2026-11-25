@@ -22,4 +22,10 @@ export interface ProfileUnitSelectProps {
   onChange: (value: string) => void;
   onSelectionPendingChange: (pending: boolean) => void;
   onApiError: (error: unknown) => void;
+  id?: string;
+  label?: string;
+  className?: string;
+  required?: boolean;
+  placeholder?: string;
+  description?: string;
 }
