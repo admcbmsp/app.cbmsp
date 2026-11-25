@@ -3,6 +3,7 @@ import { Badge, Button, CardBox, Heading, InputField } from '../../library';
 import type { ApiAppUserDto as AppUser } from '../../services/api/dto';
 import { getRoleLabel } from '../../utils/inventory';
 import { ProfileUnitSelect } from './ProfileUnitSelect';
+import { isAppProfileReady } from './profile.utils';
 import type { ProfileFormValues, ProfilePageProps } from './profile.types';
 
 function getNameParts(name: string): Pick<ProfileFormValues, 'firstName' | 'lastName'> {
@@ -24,6 +25,7 @@ export function ProfilePage({ user, saving, onSave, onApiError }: ProfilePagePro
   const [nameError, setNameError] = useState('');
   const [unitError, setUnitError] = useState('');
   const [unitSelectionPending, setUnitSelectionPending] = useState(false);
+  const [requiredFieldsError, setRequiredFieldsError] = useState('');
 
   useEffect(() => {
     setProfile(getProfileValues(user));
@@ -31,21 +33,27 @@ export function ProfilePage({ user, saving, onSave, onApiError }: ProfilePagePro
 
   const updateField = <K extends keyof ProfileFormValues>(key: K, value: ProfileFormValues[K]) => {
     setProfile((current) => ({ ...current, [key]: value }));
+    setRequiredFieldsError('');
     if (key === 'firstName' || key === 'lastName') setNameError('');
   };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (unitSelectionPending) {
-      setUnitError('Selecione uma unidade sugerida ou apague o texto para limpar o campo.');
+      setUnitError('Selecione uma unidade sugerida antes de salvar.');
       return;
     }
     if (!profile.firstName.trim() || !profile.lastName.trim()) {
       setNameError('Informe nome e sobrenome.');
       return;
     }
+    if (!profile.patente.trim() || !profile.unidade.trim() || !profile.telefoneContato.trim()) {
+      setRequiredFieldsError('Preencha patente, unidade e telefone de contato.');
+      return;
+    }
 
     setNameError('');
+    setRequiredFieldsError('');
     try {
       await onSave({
         ...profile,
@@ -73,6 +81,12 @@ export function ProfilePage({ user, saving, onSave, onApiError }: ProfilePagePro
         <Badge variant="info" size="md">{getRoleLabel(user.role)}</Badge>
       </header>
 
+      {!isAppProfileReady(user) && (
+        <p role="status" className="mb-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          Complete nome e sobrenome, patente, unidade e telefone de contato para continuar. Depois de preenchidos, esses campos não podem ser removidos.
+        </p>
+      )}
+
       <form onSubmit={(event) => { void handleSubmit(event); }}>
         <CardBox>
           <div className="mb-6 border-b border-slate-100 pb-5">
@@ -87,6 +101,7 @@ export function ProfilePage({ user, saving, onSave, onApiError }: ProfilePagePro
               value={profile.patente}
               onChange={(event) => updateField('patente', event.target.value)}
               disabled={saving}
+              required
               autoComplete="honorific-prefix"
               placeholder="Ex.: Cap."
             />
@@ -127,11 +142,17 @@ export function ProfilePage({ user, saving, onSave, onApiError }: ProfilePagePro
               onChange={(event) => updateField('telefoneContato', event.target.value)}
               disabled={saving}
               autoComplete="tel"
+              required
               placeholder="(00) 00000-0000"
               fieldClassName="sm:col-span-2"
             />
           </div>
 
+          {requiredFieldsError && (
+            <p role="alert" className="mt-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+              {requiredFieldsError}
+            </p>
+          )}
         </CardBox>
 
         <div className="mt-5 flex justify-end">

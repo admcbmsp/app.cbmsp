@@ -53,12 +53,18 @@ const reader: AppUser = {
   name: 'Mariana Costa',
   email: 'reader@cbmsp.test',
   role: 'reader',
+  patente: 'Sd.',
+  unidade: 'EB Central',
+  telefoneContato: '(11) 99999-9999',
 };
 const administrator: AppUser = {
   id: 'user-admin',
   name: 'Eduardo Santos',
   email: 'admin@cbmsp.test',
   role: 'adm',
+  patente: 'Cap.',
+  unidade: 'EB Central',
+  telefoneContato: '(11) 98888-8888',
 };
 const locationEntity = {
   id: 'location-001',
@@ -125,6 +131,7 @@ const openInventory = async () => {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  window.history.replaceState(window.history.state, '', '/');
   window.localStorage.removeItem('cbmsp-theme');
   document.documentElement.classList.remove('dark');
   document.documentElement.style.colorScheme = 'light';

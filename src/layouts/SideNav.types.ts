@@ -4,7 +4,7 @@ import type { AppPage } from '../types/app';
 
 export interface NavigationItem {
   id: AppPage;
-  href: `#${AppPage}`;
+  href: `#/${AppPage}`;
   icon: IconName;
   label: string;
 }

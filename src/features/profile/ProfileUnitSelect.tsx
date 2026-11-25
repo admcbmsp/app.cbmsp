@@ -101,6 +101,7 @@ export function ProfileUnitSelect({ value, disabled, error, onChange, onSelectio
         id="profile-unit"
         label="Unidade"
         value={inputValue}
+        required
         disabled={disabled}
         error={error}
         onFocus={() => setIsOpen(true)}

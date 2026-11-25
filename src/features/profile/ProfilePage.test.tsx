@@ -67,7 +67,7 @@ test('requires selecting a suggested unit when a search has been typed', async (
   fireEvent.change(screen.getByRole('combobox', { name: 'Unidade' }), { target: { value: 'H' } });
   fireEvent.click(screen.getByRole('button', { name: 'Salvar perfil' }));
 
-  expect(await screen.findByText('Selecione uma unidade sugerida ou apague o texto para limpar o campo.')).toBeInTheDocument();
+  expect(await screen.findByText('Selecione uma unidade sugerida antes de salvar.')).toBeInTheDocument();
   expect(onSave).not.toHaveBeenCalled();
 });
 

@@ -24,17 +24,24 @@ import { InventoryPage } from './features/inventory/InventoryPage';
 import { ItemModal } from './features/inventory/ItemModal';
 import { errorText } from './features/shared/display';
 import { ToastViewport } from './features/shared/ToastViewport';
+import { isAppProfileReady } from './features/profile/profile.utils';
 import { ProfilePage } from './features/profile/ProfilePage';
 import type { ProfileFormValues } from './features/profile/profile.types';
+import { getAppRouteHash, isValidAppRouteHash, parseAppRoute, updateAppRouteUrl } from './utils/appRouting';
 
 function App() {
   const [theme, setTheme] = useState<ThemeMode>(() => getInitialTheme());
-  const [page, setPage] = useState<AppPage>('dashboard');
+  const [page, setPage] = useState<AppPage>(() => {
+    const initialRoute = parseAppRoute(window.location.hash);
+    return initialRoute === 'login' ? 'dashboard' : initialRoute;
+  });
+  const pendingRoutePage = useRef<AppPage | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
   const [historyItem, setHistoryItem] = useState<InventoryItem | null>(null);
   const [modal, setModal] = useState<InventoryModalState>(null);
   const [toast, setToast] = useState<Toast>(null);
   const { session, authReady, authBusy, authMessage, login, signUp, logout: logoutAuth, invalidateSession, updateSessionProfile } = useAuth();
+  const currentPage = session && !isAppProfileReady(session) ? 'profile' : page;
   const [preferenceOverride, setPreferenceOverride] = useState<{ userId: string; preferences: UserPreferencesDto } | null>(null);
   const [profileSaving, setProfileSaving] = useState(false);
   const preferences: UserPreferencesDto = session
@@ -45,6 +52,48 @@ function App() {
   useEffect(() => {
     applyTheme(theme);
   }, [theme]);
+
+  useEffect(() => {
+    const syncRouteFromLocation = () => {
+      if (!authReady) return;
+
+      const currentHash = window.location.hash;
+      const validHash = isValidAppRouteHash(currentHash);
+      const requestedRoute = parseAppRoute(currentHash);
+
+      if (!session) {
+        if (validHash && requestedRoute !== 'login') {
+          pendingRoutePage.current = requestedRoute;
+        }
+        updateAppRouteUrl('login', true);
+        return;
+      }
+
+      let nextPage: AppPage = !validHash || requestedRoute === 'login'
+        ? pendingRoutePage.current ?? 'dashboard'
+        : requestedRoute;
+      pendingRoutePage.current = null;
+
+      const profileReady = isAppProfileReady(session);
+      if (!profileReady) nextPage = 'profile';
+
+      setPage(nextPage);
+      if (!validHash
+        || requestedRoute === 'login'
+        || (!profileReady && requestedRoute !== 'profile')
+        || currentHash !== getAppRouteHash(nextPage)) {
+        updateAppRouteUrl(nextPage, true);
+      }
+    };
+
+    window.addEventListener('popstate', syncRouteFromLocation);
+    window.addEventListener('hashchange', syncRouteFromLocation);
+    syncRouteFromLocation();
+    return () => {
+      window.removeEventListener('popstate', syncRouteFromLocation);
+      window.removeEventListener('hashchange', syncRouteFromLocation);
+    };
+  }, [authReady, session]);
 
   useEffect(() => {
     if (authMessage) {
@@ -120,7 +169,7 @@ function App() {
   }, [session?.id, preferences.theme, savePreferences]);
 
   const { items: dashboardItems, role: dashboardRole, loading: dashboardLoading } = useDashboardInventory({
-    active: page === 'dashboard',
+    active: currentPage === 'dashboard',
     userId: session?.id,
     userRole: session?.role ?? null,
     refreshKey,
@@ -145,20 +194,26 @@ function App() {
 
   const handleLogin = async (email: string, password: string) => {
     setToast(null);
-    if (await login(email, password)) setPage('dashboard');
+    await login(email, password);
   };
   const handleSignUp = async (name: string, email: string, password: string) => {
     setToast(null);
-    if (await signUp(name, email, password)) setPage('dashboard');
+    await signUp(name, email, password);
   };
   const logout = async () => {
     await logoutAuth();
+    updateAppRouteUrl('login', true);
     setHistoryItem(null);
     setModal(null);
     closeExport();
     setToast(null);
   };
   const changed = () => setRefreshKey((value) => value + 1);
+  const navigate = useCallback((requestedPage: AppPage) => {
+    const nextPage = session && !isAppProfileReady(session) ? 'profile' : requestedPage;
+    setPage(nextPage);
+    updateAppRouteUrl(nextPage);
+  }, [session]);
   const toggleTheme = () => {
     const nextTheme = theme === 'dark' ? 'light' : 'dark';
     setTheme(nextTheme);
@@ -230,25 +285,25 @@ function App() {
   return <>
     <InventoryShell
       user={session}
-      page={page}
-      onNavigate={setPage}
+      page={currentPage}
+      onNavigate={navigate}
       onLogout={() => { void logout(); }}
       onExportAll={() => { void prepareExport(); }}
       theme={theme}
       onToggleTheme={toggleTheme}
     >
-      {page === 'dashboard'
+      {currentPage === 'dashboard'
         ? <Dashboard
             user={session}
             items={dashboardRole === session.role ? dashboardItems : []}
             loading={dashboardLoading || dashboardRole !== session.role}
-            navigate={setPage}
+            navigate={navigate}
             openHistory={setHistoryItem}
             approve={(item) => { void review(item, 'approve'); }}
             reject={(item) => { void review(item, 'reject'); }}
             create={() => setModal({ mode: 'create' })}
           />
-        : page === 'profile'
+        : currentPage === 'profile'
           ? <ProfilePage user={session} saving={profileSaving} onSave={saveProfile} onApiError={reportError} />
           : <InventoryPage
             user={session}

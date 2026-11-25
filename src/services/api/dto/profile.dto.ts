@@ -1,6 +1,7 @@
 /**
  * Editable self-profile fields accepted by PATCH /api/v1/me.
- * The endpoint should return the updated ApiAppUserDto; email and role remain server-managed.
+ * The endpoint returns the updated ApiAppUserDto; email and role remain server-managed.
+ * Rank, unit, and phone may start null but cannot be cleared after being populated.
  */
 export interface UserProfilePatchDto {
   name: string;
