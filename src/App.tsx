@@ -87,7 +87,7 @@ function App() {
       return saved;
     } catch (error) {
       handleApiError(error);
-      setToast({ message: `Não foi possível salvar a preferência. ${errorText(error)}`, tone: 'info' });
+      setToast({ message: `Não foi possível salvar a preferência. ${errorText(error)}`, tone: 'error' });
       throw error;
     }
   }, [handleApiError, session?.id]);
@@ -119,14 +119,14 @@ function App() {
     }
   }, [session?.id, preferences.theme, savePreferences]);
 
-  const { items: dashboardItems, role: dashboardRole, loading: dashboardLoading, error: dashboardError } = useDashboardInventory({
+  const { items: dashboardItems, role: dashboardRole, loading: dashboardLoading } = useDashboardInventory({
     active: page === 'dashboard',
     userId: session?.id,
     userRole: session?.role ?? null,
     refreshKey,
-    onApiError: handleApiError,
+    onApiError: reportError,
   });
-  const { entries: history, loading: historyLoading, error: historyError } = useHistoryEntries(historyItem?.uuid, handleApiError);
+  const { entries: history, loading: historyLoading, error: historyError } = useHistoryEntries(historyItem?.uuid, reportError);
 
   const exportError = reportError;
   const exportCompleted = useCallback((message: string) => {
@@ -144,9 +144,11 @@ function App() {
   }, [session?.role, closeExport]);
 
   const handleLogin = async (email: string, password: string) => {
+    setToast(null);
     if (await login(email, password)) setPage('dashboard');
   };
   const handleSignUp = async (name: string, email: string, password: string) => {
+    setToast(null);
     if (await signUp(name, email, password)) setPage('dashboard');
   };
   const logout = async () => {
@@ -164,13 +166,8 @@ function App() {
   };
 
   const save = async (payload: InventoryWritePayload, item: InventoryItem | null) => {
-    try {
-      if (item) await updateInventoryItem(item.uuid, payload);
-      else await createInventoryItem(payload);
-    } catch (error) {
-      handleApiError(error);
-      throw error;
-    }
+    if (item) await updateInventoryItem(item.uuid, payload);
+    else await createInventoryItem(payload);
     setModal(null);
     setHistoryItem(null);
     changed();
@@ -196,9 +193,6 @@ function App() {
         preferences: updatedProfile.preferences ?? session.preferences,
       });
       setToast({ message: 'Perfil atualizado com sucesso.', tone: 'success' });
-    } catch (error) {
-      handleApiError(error);
-      throw error;
     } finally {
       setProfileSaving(false);
     }
@@ -220,11 +214,17 @@ function App() {
   };
 
   if (!authReady) {
-    return <main className="flex min-h-screen items-center justify-center bg-slate-100 text-sm text-slate-500">Verificando sessão…</main>;
+    return <>
+      <main className="flex min-h-screen items-center justify-center bg-slate-100 text-sm text-slate-500">Verificando sessão…</main>
+      <ToastViewport toast={toast} onDismiss={dismissToast} />
+    </>;
   }
 
   if (!session) {
-    return <LoginScreen onLogin={handleLogin} onSignUp={handleSignUp} message={authMessage} busy={authBusy} />;
+    return <>
+      <LoginScreen onLogin={handleLogin} onSignUp={handleSignUp} busy={authBusy} />
+      <ToastViewport toast={toast} onDismiss={dismissToast} />
+    </>;
   }
 
   return <>
@@ -237,11 +237,6 @@ function App() {
       theme={theme}
       onToggleTheme={toggleTheme}
     >
-      {dashboardError && page === 'dashboard' && (
-        <div role="alert" className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {dashboardError}
-        </div>
-      )}
       {page === 'dashboard'
         ? <Dashboard
             user={session}
@@ -254,13 +249,13 @@ function App() {
             create={() => setModal({ mode: 'create' })}
           />
         : page === 'profile'
-          ? <ProfilePage user={session} saving={profileSaving} onSave={saveProfile} onApiError={handleApiError} />
+          ? <ProfilePage user={session} saving={profileSaving} onSave={saveProfile} onApiError={reportError} />
           : <InventoryPage
             user={session}
             preferences={preferences}
             savePreferences={savePreferences}
             refreshKey={refreshKey}
-            onError={handleApiError}
+            onError={reportError}
             openHistory={setHistoryItem}
             edit={(item) => setModal({ mode: 'edit', item })}
             approve={(item) => { void review(item, 'approve'); }}
@@ -276,7 +271,8 @@ function App() {
       role={session.role}
       close={() => setModal(null)}
       save={save}
-      onApiError={handleApiError}
+      onApiError={reportError}
+      onToast={showToast}
     />}
     {exportLoading && <div role="status" className="fixed bottom-5 right-5 z-50 rounded-xl bg-slate-950 px-4 py-3 text-sm text-white shadow-xl">Carregando todas as páginas…</div>}
     {exportItems && <ExportModal count={exportItems.length} close={closeExport} exportAs={exportAll} />}

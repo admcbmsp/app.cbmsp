@@ -2,7 +2,6 @@ import { FormEvent, useEffect, useState } from 'react';
 import { Badge, Button, CardBox, Heading, InputField } from '../../library';
 import type { ApiAppUserDto as AppUser } from '../../services/api/dto';
 import { getRoleLabel } from '../../utils/inventory';
-import { errorText } from '../shared/display';
 import { ProfileUnitSelect } from './ProfileUnitSelect';
 import type { ProfileFormValues, ProfilePageProps } from './profile.types';
 
@@ -25,7 +24,6 @@ export function ProfilePage({ user, saving, onSave, onApiError }: ProfilePagePro
   const [nameError, setNameError] = useState('');
   const [unitError, setUnitError] = useState('');
   const [unitSelectionPending, setUnitSelectionPending] = useState(false);
-  const [saveError, setSaveError] = useState('');
 
   useEffect(() => {
     setProfile(getProfileValues(user));
@@ -33,7 +31,6 @@ export function ProfilePage({ user, saving, onSave, onApiError }: ProfilePagePro
 
   const updateField = <K extends keyof ProfileFormValues>(key: K, value: ProfileFormValues[K]) => {
     setProfile((current) => ({ ...current, [key]: value }));
-    setSaveError('');
     if (key === 'firstName' || key === 'lastName') setNameError('');
   };
 
@@ -49,7 +46,6 @@ export function ProfilePage({ user, saving, onSave, onApiError }: ProfilePagePro
     }
 
     setNameError('');
-    setSaveError('');
     try {
       await onSave({
         ...profile,
@@ -60,7 +56,7 @@ export function ProfilePage({ user, saving, onSave, onApiError }: ProfilePagePro
         telefoneContato: profile.telefoneContato.trim(),
       });
     } catch (error) {
-      setSaveError(errorText(error));
+      onApiError(error);
     }
   };
 
@@ -136,7 +132,6 @@ export function ProfilePage({ user, saving, onSave, onApiError }: ProfilePagePro
             />
           </div>
 
-          {saveError && <p role="alert" className="mt-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{saveError}</p>}
         </CardBox>
 
         <div className="mt-5 flex justify-end">

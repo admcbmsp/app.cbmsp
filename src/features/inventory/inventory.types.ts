@@ -6,6 +6,7 @@ import type {
   UserPreferencesPatchDto,
 } from '../../services/api/dto';
 import type { ItemState, ItemStatus, OperationalStatus, UserRole } from '../../types/domain';
+import type { ToastMessage } from '../shared/shared.types';
 
 export type ColumnKey =
   | 'item'
@@ -74,6 +75,7 @@ export interface ItemModalProps {
   close: () => void;
   save: (payload: InventoryWritePayload, item: InventoryItem | null) => Promise<void>;
   onApiError: (error: unknown) => void;
+  onToast?: (toast: ToastMessage) => void;
 }
 
 export interface InventoryPageSummary {

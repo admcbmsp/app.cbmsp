@@ -127,7 +127,6 @@ export function ProfileUnitSelect({ value, disabled, error, onChange, onSelectio
       {showSuggestions && (
         <div className="absolute inset-x-0 top-full z-30 mt-1 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
           {loading && <p role="status" className="px-4 py-3 text-sm text-slate-500">Buscando unidades…</p>}
-          {!loading && searchError && <p role="alert" className="px-4 py-3 text-sm text-red-700">{searchError}</p>}
           {!loading && !searchError && normalizedQueryLength < 3 && (
             <p role="status" className="px-4 py-3 text-sm text-slate-500">Digite mais {3 - normalizedQueryLength} caracteres do nome da unidade.</p>
           )}

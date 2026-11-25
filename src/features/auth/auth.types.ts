@@ -10,7 +10,6 @@ export type AuthMessage = AuthMessageDetails | null;
 export interface LoginScreenProps {
   onLogin: (email: string, password: string) => Promise<void>;
   onSignUp: (name: string, email: string, password: string) => Promise<void>;
-  message: AuthMessage;
   busy: boolean;
 }
 

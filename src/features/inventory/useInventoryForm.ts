@@ -11,6 +11,7 @@ import type { UserRole } from '../../types/domain';
 import { canEditAdministrativeFields } from '../../utils/inventory';
 import { errorText } from '../shared/display';
 import type { InventoryFormState } from './inventory.types';
+import type { ToastMessage } from '../shared/shared.types';
 
 interface UseInventoryFormOptions {
   item: InventoryItem | null;
@@ -18,6 +19,7 @@ interface UseInventoryFormOptions {
   close: () => void;
   save: (payload: InventoryWritePayload, item: InventoryItem | null) => Promise<void>;
   onApiError: (error: unknown) => void;
+  onToast?: (toast: ToastMessage) => void;
 }
 
 const createInitialForm = (item: InventoryItem | null): InventoryFormState => ({
@@ -37,7 +39,7 @@ const createInitialForm = (item: InventoryItem | null): InventoryFormState => ({
   status: item?.status ?? 'active',
 });
 
-export function useInventoryForm({ item, role, close, save, onApiError }: UseInventoryFormOptions) {
+export function useInventoryForm({ item, role, close, save, onApiError, onToast }: UseInventoryFormOptions) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [catalogQuery, setCatalogQuery] = useState(item?.type ?? '');
@@ -176,14 +178,17 @@ export function useInventoryForm({ item, role, close, save, onApiError }: UseInv
     if (busy) return;
     if (!form.catalogRecordId) {
       setError('Selecione um registro aprovado do catálogo.');
+      onToast?.({ message: 'Selecione um registro aprovado do catálogo.', tone: 'error' });
       return;
     }
     if (!selectedLocation) {
       setError('Selecione um local já cadastrado para o item.');
+      onToast?.({ message: 'Selecione um local já cadastrado para o item.', tone: 'error' });
       return;
     }
     if (form.valor && (!Number.isFinite(Number(form.valor)) || Number(form.valor) < 0)) {
       setError('O valor deve ser igual ou maior que zero.');
+      onToast?.({ message: 'O valor deve ser igual ou maior que zero.', tone: 'error' });
       return;
     }
 
@@ -207,6 +212,7 @@ export function useInventoryForm({ item, role, close, save, onApiError }: UseInv
       await save(payload, item);
     } catch (failure) {
       setError(errorText(failure));
+      onApiError(failure);
     } finally {
       setBusy(false);
     }

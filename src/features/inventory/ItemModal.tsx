@@ -6,13 +6,12 @@ import { operationalStatuses, states, statuses } from './inventory.constants';
 import { useDialogAccessibility } from '../shared/useDialogAccessibility';
 import { useInventoryForm } from './useInventoryForm';
 
-export function ItemModal({ item, role, close, save, onApiError }: ItemModalProps) {
+export function ItemModal({ item, role, close, save, onApiError, onToast }: ItemModalProps) {
   const dialogRef = useDialogAccessibility<HTMLElement>({ active: true, onClose: close });
   const {
     admin,
     editing,
     busy,
-    error,
     catalogQuery,
     catalogLoading,
     catalogPage,
@@ -27,7 +26,7 @@ export function ItemModal({ item, role, close, save, onApiError }: ItemModalProp
     selectCatalog,
     loadMoreCatalog,
     submit,
-  } = useInventoryForm({ item, role, close, save, onApiError });
+  } = useInventoryForm({ item, role, close, save, onApiError, onToast });
 
   const textField = (id: string, label: string, key: keyof InventoryFormState, type = 'text') => <Input id={id} label={label} type={type} value={String(form[key])} onChange={(event) => setField(key, event.target.value as never)} />;
   return <div className="fixed inset-0 z-50 flex items-center justify-center p-4"><button type="button" aria-label="Fechar formulário" onClick={close} className="absolute inset-0 bg-slate-950/50" /><section ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="inventory-dialog-title" aria-describedby="inventory-dialog-description" tabIndex={-1} className="relative flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl"><header className="border-b border-slate-100 px-6 py-5"><p className="text-xs font-bold uppercase text-primary">{editing ? 'Atualização patrimonial' : 'Novo patrimônio'}</p><h2 id="inventory-dialog-title" className="mt-2 text-xl font-semibold">{editing ? 'Editar registro' : 'Cadastrar novo item'}</h2><p id="inventory-dialog-description" className="mt-1 text-sm text-slate-500">{role === 'almoxarife' ? 'A API cria novos itens como pendentes e valida os campos do seu perfil.' : 'O servidor define status, autoria e histórico.'}</p></header><form id="inventory-item-form" onSubmit={submit} className="flex-1 overflow-y-auto px-6 py-5"><div className="grid gap-4 sm:grid-cols-2">
@@ -39,11 +38,11 @@ export function ItemModal({ item, role, close, save, onApiError }: ItemModalProp
         {locationEntities.map((entity) => <option key={entity.id} value={entity.id}>{entity.path || `${entity.sgb} / ${entity.eb} / ${entity.type}: ${entity.identifier}`}</option>)}
       </Select>
       {locationLoading && <p role="status" className="mt-2 text-xs text-slate-500">Carregando locais já cadastrados…</p>}
-      {locationError && <p role="alert" className="mt-2 text-xs text-red-700">Não foi possível carregar os locais. {locationError}</p>}
+
       {!locationLoading && !locationError && locationEntities.length === 0 && <p role="status" className="mt-2 text-xs text-slate-500">Nenhum local cadastrado está disponível.</p>}
     </div>
     <Select label="Status operacional" id="item-operational" value={form.operationalStatus} onChange={(event) => setField('operationalStatus', event.target.value as InventoryFormState['operationalStatus'])}><option value="">Não informado</option>{operationalStatuses.map((status) => <option key={status} value={status}>{operationalStatusLabels[status]}</option>)}</Select>
     <Select label="Condição" id="item-state" value={form.operationalStatus === 'operacional' ? form.state : ''} disabled={form.operationalStatus !== 'operacional'} onChange={(event) => setField('state', event.target.value as InventoryFormState['state'])}><option value="">Não informado</option>{states.map((state) => <option key={state} value={state}>{stateLabels[state]}</option>)}</Select>
     {admin && editing && <Select label="Status administrativo" id="item-status" value={form.status} onChange={(event) => setField('status', event.target.value as ItemStatus)}>{statuses.map((status) => <option key={status} value={status}>{statusLabels[status]}</option>)}</Select>}
-    </div>{error && <p role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}<p className="mt-5 rounded-xl bg-slate-50 p-4 text-xs leading-5 text-slate-500">Cada cadastro corresponde a um item físico. Quantidade, tipo, autor, status inicial e datas de auditoria são calculados ou definidos pelo servidor.</p></form><footer className="flex justify-end gap-2 border-t border-slate-100 p-5"><Button variant="ghost" onClick={close} disabled={busy}>Cancelar</Button><Button type="submit" form="inventory-item-form" disabled={busy || catalogLoading || locationLoading || Boolean(locationError)}>{busy ? 'Salvando…' : 'Salvar no servidor'}</Button></footer></section></div>;
+    </div><p className="mt-5 rounded-xl bg-slate-50 p-4 text-xs leading-5 text-slate-500">Cada cadastro corresponde a um item físico. Quantidade, tipo, autor, status inicial e datas de auditoria são calculados ou definidos pelo servidor.</p></form><footer className="flex justify-end gap-2 border-t border-slate-100 p-5"><Button variant="ghost" onClick={close} disabled={busy}>Cancelar</Button><Button type="submit" form="inventory-item-form" disabled={busy || catalogLoading || locationLoading || Boolean(locationError)}>{busy ? 'Salvando…' : 'Salvar no servidor'}</Button></footer></section></div>;
 }
