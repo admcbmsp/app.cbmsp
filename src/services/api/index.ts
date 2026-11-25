@@ -173,6 +173,14 @@ export const searchProfileUnits = (q: string, options: ReadOptions = {}) =>
     { signal: options.signal },
   );
 
+export function listAllProfileUnits(options: ReadOptions = {}) {
+  return fetchAllPages((page) => request<PagedResultDto<ProfileUnitOptionDto>>(
+    `/api/v1/catalog/units${queryString({ page, size: allPagesPageSize })}`,
+    parsePagedResult(parseProfileUnitOption),
+    { signal: options.signal },
+  ));
+}
+
 export const patchUserPreferences = (patch: UserPreferencesPatchDto) =>
   request<UserPreferencesDto>('/api/v1/me/preferences', parseUserPreferences, {
     method: 'PATCH',

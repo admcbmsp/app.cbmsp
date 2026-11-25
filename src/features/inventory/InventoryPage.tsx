@@ -10,6 +10,7 @@ import { AppIconButton } from '../shared/AppIconButton';
 import { dash, formatDate } from '../shared/display';
 import { columns, defaultColumns, operationalStatuses, states, statuses } from './inventory.constants';
 import { NullableOperational, NullableState, StatusBadge } from './InventoryStatusBadges';
+import { listAllProfileUnits } from '../../services/api';
 import { useInventoryQuery } from './useInventoryQuery';
 
 const resolveVisibleColumns = (saved: string[] | undefined): ColumnKey[] => {
@@ -39,6 +40,30 @@ export function InventoryPage({ user, preferences, savePreferences, refreshKey, 
     onError,
     savePreferences,
   });
+  const [ebOptions, setEbOptions] = useState<string[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    const controller = new AbortController();
+    listAllProfileUnits({ signal: controller.signal })
+      .then((units) => {
+        if (!active) return;
+        const names = Array.from(new Set(
+          units
+            .map((unit) => unit.name.trim())
+            .filter((name) => name.length > 0),
+        )).sort((left, right) => left.localeCompare(right, 'pt-BR'));
+        setEbOptions(names);
+      })
+      .catch((failure: unknown) => {
+        if (active && !controller.signal.aborted) onError(failure);
+      });
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [onError]);
+
   const [columnsVisible, setColumnsVisible] = useState(() =>
     resolveVisibleColumns(preferences.tables?.inventory?.visibleColumns),
   );
@@ -153,14 +178,20 @@ export function InventoryPage({ user, preferences, savePreferences, refreshKey, 
             onChange={(event) => change('sgb', event.target.value)}
             placeholder="Filtrar SGB"
           />
-          <Input
+          <Select
             id="inventory-eb"
             label="EB"
-            maxLength={120}
             value={filters.eb}
             onChange={(event) => change('eb', event.target.value)}
-            placeholder="Filtrar EB"
-          />
+          >
+            <option value="">Todas as unidades</option>
+            {filters.eb && !ebOptions.includes(filters.eb) && (
+              <option value={filters.eb}>{filters.eb}</option>
+            )}
+            {ebOptions.map((name) => (
+              <option key={name} value={name}>{name}</option>
+            ))}
+          </Select>
           <Input
             id="inventory-location"
             label="Localização interna"

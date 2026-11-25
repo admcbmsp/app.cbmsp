@@ -1,14 +1,16 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { listInventory } from '../../services/api';
+import { listAllProfileUnits, listInventory } from '../../services/api';
 import type { ApiAppUserDto as AppUser, PagedResultDto } from '../../services/api/dto';
 import type { InventoryItemDto as InventoryItem } from '../../services/api/dto';
 import { InventoryPage } from './InventoryPage';
 
 jest.mock('../../services/api', () => ({
+  listAllProfileUnits: jest.fn(),
   listInventory: jest.fn(),
 }));
 
 const mockListInventory = listInventory as jest.MockedFunction<typeof listInventory>;
+const mockListAllProfileUnits = listAllProfileUnits as jest.MockedFunction<typeof listAllProfileUnits>;
 
 const user: AppUser = {
   id: 'reader-1',
@@ -27,7 +29,9 @@ const emptyPage: PagedResultDto<InventoryItem> = {
 
 beforeEach(() => {
   mockListInventory.mockReset();
+  mockListAllProfileUnits.mockReset();
   mockListInventory.mockResolvedValue(emptyPage);
+  mockListAllProfileUnits.mockResolvedValue([{ name: 'Central' }]);
 });
 
 test('passes search and all location filters to the inventory endpoint', async () => {
@@ -48,6 +52,7 @@ test('passes search and all location filters to the inventory endpoint', async (
   );
 
   await waitFor(() => expect(mockListInventory).toHaveBeenCalled());
+  await screen.findByRole('option', { name: 'Central' });
   fireEvent.change(screen.getByLabelText('Busca'), { target: { value: 'capacete' } });
   fireEvent.change(screen.getByLabelText('Status administrativo'), { target: { value: 'active' } });
   fireEvent.change(screen.getByLabelText('Status operacional'), { target: { value: 'operacional' } });

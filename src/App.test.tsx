@@ -37,6 +37,7 @@ jest.mock('./services/api', () => ({
   getAppProfile: jest.fn(),
   listAllHistory: jest.fn(),
   listAllInventory: jest.fn(),
+  listAllProfileUnits: jest.fn(),
   listAllInventoryLocationEntities: jest.fn(),
   patchUserPreferences: jest.fn(),
   listCatalog: jest.fn(),
@@ -154,6 +155,7 @@ beforeEach(() => {
   apiMocks.patchUserPreferences.mockResolvedValue({});
   apiMocks.listAllHistory.mockResolvedValue([]);
   apiMocks.listAllInventory.mockResolvedValue([activeItem]);
+  apiMocks.listAllProfileUnits.mockResolvedValue([{ name: 'EB Central' }]);
   apiMocks.listAllInventoryLocationEntities.mockResolvedValue([locationEntity]);
   apiMocks.listCatalog.mockResolvedValue(paged([]));
   apiMocks.listInventory.mockResolvedValue(paged([activeItem]));
