@@ -15,7 +15,7 @@ Este arquivo acompanha as melhorias técnicas identificadas na revisão de quali
 
 - [x] Adicionar testes para `src/services/api`: autenticação e headers, tratamento de respostas de erro, cancelamento e paginação.
 - [x] Extrair uma função reutilizável para carregar todas as páginas. `listAllInventory` e `listAllHistory` usam agora o helper `fetchAllPages`.
-- [ ] Melhorar a acessibilidade do histórico, do formulário e da exportação: semântica de diálogo, foco inicial/restaurado, navegação por teclado e fechamento por `Escape`.
+- [x] Melhorar a acessibilidade do histórico, do formulário e da exportação: semântica de diálogo, foco inicial/restaurado, navegação por teclado e fechamento por `Escape`.
 
 ## Prioridade 2 — Grandes alterações
 
@@ -30,7 +30,7 @@ Este arquivo acompanha as melhorias técnicas identificadas na revisão de quali
 
 ## Validação pendente
 
-- [ ] Executar a suíte de testes existente e o build depois das próximas alterações técnicas.
+- [x] Executar a suíte de testes existente e o build depois das próximas alterações técnicas.
 - [ ] Fazer uma validação manual do fluxo completo com Supabase e API locais.
 
 ## Decisões funcionais em aberto

@@ -68,6 +68,8 @@ beforeEach(() => {
 test('loads existing locations and sends the selected entity ID with a new inventory item', async () => {
   const { save } = renderModal();
 
+  expect(screen.getByRole('dialog', { name: 'Cadastrar novo item' })).toHaveAttribute('aria-modal', 'true');
+  expect(screen.getByRole('dialog')).toHaveAttribute('aria-describedby', 'inventory-dialog-description');
   const catalogSelect = await screen.findByRole('combobox', { name: /^Catálogo aprovado/ });
   await screen.findByRole('option', { name: /Extintor.*EXT-001/ });
   fireEvent.change(catalogSelect, {

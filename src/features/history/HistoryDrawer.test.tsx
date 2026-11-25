@@ -46,6 +46,7 @@ test('renders no drawer when there is no selected inventory item', () => {
 test('shows the selected item and formatted history events', () => {
   render(<HistoryDrawer item={item} entries={entries} loading={false} error="" close={jest.fn()} />);
 
+  expect(screen.getByRole('dialog', { name: 'Histórico de alterações' })).toHaveAttribute('aria-modal', 'true');
   expect(screen.getByRole('heading', { name: 'Histórico de alterações' })).toBeInTheDocument();
   expect(screen.getByText('Capacete de resgate')).toBeInTheDocument();
   expect(screen.getByText('Patrimônio CBM-001 · Central')).toBeInTheDocument();

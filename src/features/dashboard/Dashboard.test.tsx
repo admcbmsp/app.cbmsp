@@ -51,10 +51,10 @@ const pendingItem: InventoryItemDto = {
 };
 
 const makeCallbacks = () => ({
-  navigate: jest.fn<(page: AppPage) => void>(),
-  openHistory: jest.fn<(item: InventoryItemDto) => void>(),
-  approve: jest.fn<(item: InventoryItemDto) => void>(),
-  reject: jest.fn<(item: InventoryItemDto) => void>(),
+  navigate: jest.fn<void, [AppPage]>(),
+  openHistory: jest.fn<void, [InventoryItemDto]>(),
+  approve: jest.fn<void, [InventoryItemDto]>(),
+  reject: jest.fn<void, [InventoryItemDto]>(),
   create: jest.fn(),
 });
 
