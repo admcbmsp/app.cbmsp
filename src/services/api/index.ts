@@ -14,6 +14,19 @@ import type {
   UserProfilePatchDto,
 } from './dto';
 import type { ApiFieldErrorDto, ApiProblemDto } from './dto';
+import {
+  ApiResponseValidationError,
+  parseApiAppUser,
+  parseApiProblem,
+  parseCatalogRecord,
+  parseInventoryHistoryEntry,
+  parseInventoryItem,
+  parseInventoryLocationEntity,
+  parsePagedResult,
+  parseProfileUnitOption,
+  parseUserPreferences,
+} from './responseValidation';
+import type { DtoParser } from './responseValidation';
 import { getSupabaseClient } from '../supabase';
 
 const API_BASE_URL = (process.env.REACT_APP_API_BASE_URL || 'http://localhost:8081').replace(/\/$/, '');
@@ -45,7 +58,7 @@ function isAbortError(error: unknown): boolean {
     && error.name === 'AbortError';
 }
 
-async function request<T>(path: string, init: RequestInit = {}, accessToken?: string): Promise<T> {
+async function request<T>(path: string, parseResponse: DtoParser<T>, init: RequestInit = {}, accessToken?: string): Promise<T> {
   let token = accessToken;
   if (!token) {
     const { data, error } = await getSupabaseClient().auth.getSession();
@@ -80,7 +93,7 @@ async function request<T>(path: string, init: RequestInit = {}, accessToken?: st
   if (!response.ok) {
     let problem: ApiProblemDto = {};
     try {
-      problem = await response.json() as ApiProblemDto;
+      problem = parseApiProblem(await response.json());
     } catch (error) {
       if (isAbortError(error)) {
         throw error;
@@ -107,7 +120,20 @@ async function request<T>(path: string, init: RequestInit = {}, accessToken?: st
   if (response.status === 204) {
     return undefined as T;
   }
-  return response.json() as Promise<T>;
+  let body: unknown;
+  try {
+    body = await response.json();
+  } catch (error) {
+    if (isAbortError(error)) throw error;
+    throw new ApiResponseValidationError(path, 'o corpo deveria conter JSON válido');
+  }
+
+  try {
+    return parseResponse(body, path);
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : 'o formato não corresponde ao contrato esperado';
+    throw new ApiResponseValidationError(path, reason);
+  }
 }
 
 function queryString(values: Record<string, string | number | undefined>) {
@@ -133,9 +159,9 @@ async function fetchAllPages<TItem>(
   return items;
 }
 
-export const getAppProfile = (accessToken: string) => request<ApiAppUserDto>('/api/v1/me', {}, accessToken);
+export const getAppProfile = (accessToken: string) => request<ApiAppUserDto>('/api/v1/me', parseApiAppUser, {}, accessToken);
 
-export const updateMyProfile = (profile: UserProfilePatchDto) => request<ApiAppUserDto>('/api/v1/me', {
+export const updateMyProfile = (profile: UserProfilePatchDto) => request<ApiAppUserDto>('/api/v1/me', parseApiAppUser, {
   method: 'PATCH',
   body: JSON.stringify(profile),
 });
@@ -143,11 +169,12 @@ export const updateMyProfile = (profile: UserProfilePatchDto) => request<ApiAppU
 export const searchProfileUnits = (q: string, options: ReadOptions = {}) =>
   request<PagedResultDto<ProfileUnitOptionDto>>(
     `/api/v1/catalog/units${queryString({ q, page: 0, size: 10 })}`,
+    parsePagedResult(parseProfileUnitOption),
     { signal: options.signal },
   );
 
 export const patchUserPreferences = (patch: UserPreferencesPatchDto) =>
-  request<UserPreferencesDto>('/api/v1/me/preferences', {
+  request<UserPreferencesDto>('/api/v1/me/preferences', parseUserPreferences, {
     method: 'PATCH',
     body: JSON.stringify(patch),
   });
@@ -165,6 +192,7 @@ export const listInventory = (query: InventoryQueryDto = {}, options: ReadOption
     sort: query.sort ?? 'updatedAt',
     direction: query.direction ?? 'desc',
   })}`,
+  parsePagedResult(parseInventoryItem),
   { signal: options.signal },
 );
 
@@ -183,6 +211,7 @@ export const listInventoryLocationEntities = (
     page: query.page ?? 0,
     size: query.size ?? 100,
   })}`,
+  parsePagedResult(parseInventoryLocationEntity),
   { signal: options.signal },
 );
 
@@ -195,27 +224,30 @@ export function listAllInventoryLocationEntities(
 
 export const listCatalog = (q = '', page = 0, size = 25, options: ReadOptions = {}) => request<PagedResultDto<CatalogRecordDto>>(
   `/api/v1/catalog${queryString({ q, page, size })}`,
+  parsePagedResult(parseCatalogRecord),
   { signal: options.signal },
 );
 
 export function listAllHistory(itemId: string, options: ReadOptions = {}) {
   return fetchAllPages((page) => request<PagedResultDto<InventoryHistoryEntryDto>>(
     `/api/v1/inventory/${itemId}/history?page=${page}&size=${allPagesPageSize}`,
+    parsePagedResult(parseInventoryHistoryEntry),
     { signal: options.signal },
   ));
 }
 
-export const createInventoryItem = (payload: InventoryWritePayloadDto) => request<InventoryItemDto>('/api/v1/inventory', {
+export const createInventoryItem = (payload: InventoryWritePayloadDto) => request<InventoryItemDto>('/api/v1/inventory', parseInventoryItem, {
   method: 'POST',
   body: JSON.stringify(payload),
 });
 
-export const updateInventoryItem = (id: string, payload: InventoryWritePayloadDto) => request<InventoryItemDto>(`/api/v1/inventory/${id}`, {
+export const updateInventoryItem = (id: string, payload: InventoryWritePayloadDto) => request<InventoryItemDto>(`/api/v1/inventory/${id}`, parseInventoryItem, {
   method: 'PATCH',
   body: JSON.stringify(payload),
 });
 
 export const reviewInventoryItem = (id: string, action: 'approve' | 'reject', note?: string) => request<InventoryItemDto>(
   `/api/v1/inventory/${id}/${action}`,
+  parseInventoryItem,
   { method: 'POST', body: JSON.stringify(note ? { note } : {}) },
 );

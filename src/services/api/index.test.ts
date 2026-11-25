@@ -16,6 +16,13 @@ import {
   updateInventoryItem,
   updateMyProfile,
 } from './index';
+import type {
+  CatalogRecordDto,
+  InventoryHistoryEntryDto,
+  InventoryItemDto,
+  InventoryLocationEntityDto,
+} from './dto';
+import { ApiResponseValidationError } from './responseValidation';
 
 jest.mock('../supabase', () => ({
   getSupabaseClient: jest.fn(),
@@ -42,6 +49,71 @@ function pagedResponse(items: unknown[], page: number, totalPages: number): Resp
     totalItems: items.length,
     totalPages,
   });
+}
+
+function inventoryItem(overrides: Partial<InventoryItemDto> = {}): InventoryItemDto {
+  return {
+    uuid: 'inventory-1',
+    catalogRecordId: 'catalog-1',
+    type: 'Equipamento',
+    description: 'Capacete',
+    brand: null,
+    model: null,
+    specification: null,
+    origin: null,
+    acquisitionDate: null,
+    manufactureDate: null,
+    state: 'bom',
+    operationalStatus: 'operacional',
+    valor: null,
+    nrPatrimonio: 'CBM-001',
+    status: 'active',
+    sgb: '1º SGB',
+    eb: 'Central',
+    internalLocation: 'Sala 1',
+    quantidade: 1,
+    createdAt: '2026-01-01T10:00:00Z',
+    updatedAt: '2026-01-01T10:00:00Z',
+    lastTimeTouched: '2026-01-01T10:00:00Z',
+    ...overrides,
+  };
+}
+
+function locationEntity(overrides: Partial<InventoryLocationEntityDto> = {}): InventoryLocationEntityDto {
+  return {
+    id: 'location-1',
+    sgb: '1º SGB',
+    eb: 'Central',
+    type: 'Sala',
+    identifier: 'Sala 1',
+    parentId: null,
+    path: '1º SGB / Central / Sala 1',
+    ...overrides,
+  };
+}
+
+function catalogRecord(overrides: Partial<CatalogRecordDto> = {}): CatalogRecordDto {
+  return {
+    id: 'catalog-1',
+    name: 'Extintor',
+    standardizedCode: 'EXT-001',
+    category: 'Segurança',
+    subcategory: null,
+    description: null,
+    ...overrides,
+  };
+}
+
+function historyEntry(overrides: Partial<InventoryHistoryEntryDto> = {}): InventoryHistoryEntryDto {
+  return {
+    id: 'history-1',
+    action: 'updated',
+    userId: 'user-1',
+    userName: 'Ana Sousa',
+    timestamp: '2026-01-01T10:00:00Z',
+    summary: 'Item atualizado.',
+    ...overrides,
+  };
 }
 
 async function captureError<TValue>(promise: Promise<TValue>): Promise<unknown> {
@@ -82,7 +154,7 @@ afterAll(() => {
 describe('API request authentication and headers', () => {
   test('uses the current Supabase access token and JSON headers for mutations', async () => {
     const payload = { catalogRecordId: 'catalog-1' };
-    const createdItem = { uuid: 'inventory-1', catalogRecordId: 'catalog-1' };
+    const createdItem = inventoryItem();
     mockFetch.mockResolvedValueOnce(jsonResponse(createdItem));
 
     await expect(createInventoryItem(payload)).resolves.toEqual(createdItem);
@@ -220,7 +292,8 @@ describe('profile API endpoints', () => {
 
 describe('inventory location endpoints', () => {
   test('lists location entities with the requested filters and page', async () => {
-    const result = { items: [{ id: 'location-1', eb: 'Holambra' }], page: 2, size: 15, totalItems: 46, totalPages: 4 };
+    const location = locationEntity({ eb: 'Holambra' });
+    const result = { items: [location], page: 2, size: 15, totalItems: 46, totalPages: 4 };
     mockFetch.mockResolvedValueOnce(jsonResponse(result));
 
     await expect(listInventoryLocationEntities({ sgb: 'SGB 1', eb: 'Holambra', q: 'viatura', page: 2, size: 15 }))
@@ -236,8 +309,8 @@ describe('inventory location endpoints', () => {
 
   test('loads all location entity pages and preserves the search filters', async () => {
     mockFetch
-      .mockResolvedValueOnce(pagedResponse([{ id: 'location-1' }], 0, 2))
-      .mockResolvedValueOnce(pagedResponse([{ id: 'location-2' }], 1, 2));
+      .mockResolvedValueOnce(pagedResponse([locationEntity({ id: 'location-1' })], 0, 2))
+      .mockResolvedValueOnce(pagedResponse([locationEntity({ id: 'location-2' })], 1, 2));
 
     const locations = await listAllInventoryLocationEntities({ sgb: 'SGB 1', eb: 'Holambra', q: 'sala' });
 
@@ -255,7 +328,7 @@ describe('inventory location endpoints', () => {
 
 describe('catalog API endpoints', () => {
   test('searches a catalog page with the requested query and page size', async () => {
-    const result = { items: [{ id: 'catalog-1', description: 'Extintor' }], page: 1, size: 20, totalItems: 51, totalPages: 3 };
+    const result = { items: [catalogRecord()], page: 1, size: 20, totalItems: 51, totalPages: 3 };
     mockFetch.mockResolvedValueOnce(jsonResponse(result));
 
     await expect(listCatalog('extintor', 1, 20)).resolves.toEqual(result);
@@ -270,7 +343,7 @@ describe('catalog API endpoints', () => {
 describe('inventory mutation endpoints', () => {
   test('patches an inventory item and serializes the update payload', async () => {
     const payload = { description: 'Extintor revisado', eb: 'Holambra', locationEntityId: 'location-1' };
-    const updatedItem = { uuid: 'inventory-1', ...payload };
+    const updatedItem = inventoryItem(payload);
     mockFetch.mockResolvedValueOnce(jsonResponse(updatedItem));
 
     await expect(updateInventoryItem('inventory-1', payload)).resolves.toEqual(updatedItem);
@@ -280,7 +353,7 @@ describe('inventory mutation endpoints', () => {
   });
 
   test('sends an approve action without a rejection note', async () => {
-    const approved = { uuid: 'inventory-1', status: 'active' };
+    const approved = inventoryItem({ status: 'active' });
     mockFetch.mockResolvedValueOnce(jsonResponse(approved));
 
     await expect(reviewInventoryItem('inventory-1', 'approve')).resolves.toEqual(approved);
@@ -291,7 +364,7 @@ describe('inventory mutation endpoints', () => {
 
   test('sends a rejection note with the reject action', async () => {
     const note = 'Registro duplicado';
-    const rejected = { uuid: 'inventory-1', status: 'rejected' };
+    const rejected = inventoryItem({ status: 'rejected' });
     mockFetch.mockResolvedValueOnce(jsonResponse(rejected));
 
     await expect(reviewInventoryItem('inventory-1', 'reject', note)).resolves.toEqual(rejected);
@@ -385,6 +458,65 @@ describe('API error handling', () => {
 
     expect(json).not.toHaveBeenCalled();
   });
+
+  test('rejects a successful response that does not match the inventory DTO contract', async () => {
+    mockFetch.mockResolvedValueOnce(jsonResponse({
+      items: [{ uuid: 'inventory-1', status: 'unknown' }],
+      page: 0,
+      size: 25,
+      totalItems: 1,
+      totalPages: 1,
+    }));
+
+    const error = await captureError(listInventory());
+
+    expect(error).toBeInstanceOf(ApiResponseValidationError);
+    expect(error).toMatchObject({ endpoint: expect.stringContaining('/api/v1/inventory') });
+    expect((error as Error).message).toContain('items[0].catalogRecordId');
+  });
+
+  test('rejects a successful profile response with an unsupported user role', async () => {
+    mockFetch.mockResolvedValueOnce(jsonResponse({
+      id: 'user-1',
+      name: 'Ana Sousa',
+      email: 'ana@example.test',
+      role: 'superuser',
+    }));
+
+    const error = await captureError(getAppProfile('explicit-token'));
+
+    expect(error).toBeInstanceOf(ApiResponseValidationError);
+    expect((error as Error).message).toContain('/api/v1/me.role');
+  });
+
+  test('converts invalid successful JSON into a response validation error', async () => {
+    mockFetch.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: jest.fn().mockRejectedValue(new Error('Invalid JSON response')),
+    } as unknown as Response);
+
+    const error = await captureError(listCatalog());
+
+    expect(error).toBeInstanceOf(ApiResponseValidationError);
+    expect((error as Error).message).toContain('JSON válido');
+  });
+
+  test('ignores malformed field entries in problem responses while retaining the HTTP error', async () => {
+    mockFetch.mockResolvedValueOnce(jsonResponse({
+      detail: 'Review the request.',
+      errors: [null, { field: 'description', message: 'is required' }, { field: 'invalid' }],
+    }, 400));
+
+    const error = await captureError(createInventoryItem({}));
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({
+      status: 400,
+      fieldErrors: [{ field: 'description', message: 'is required' }],
+    });
+    expect((error as Error).message).toContain('description: is required');
+  });
 });
 
 describe('API request cancellation', () => {
@@ -403,8 +535,8 @@ describe('API request cancellation', () => {
 describe('paginated API requests', () => {
   test('loads every inventory page in order and preserves filters', async () => {
     mockFetch
-      .mockResolvedValueOnce(pagedResponse([{ uuid: 'inventory-1' }], 0, 2))
-      .mockResolvedValueOnce(pagedResponse([{ uuid: 'inventory-2' }], 1, 2));
+      .mockResolvedValueOnce(pagedResponse([inventoryItem({ uuid: 'inventory-1' })], 0, 2))
+      .mockResolvedValueOnce(pagedResponse([inventoryItem({ uuid: 'inventory-2' })], 1, 2));
 
     const items = await listAllInventory({ q: 'bomba', status: 'active' });
 
@@ -420,8 +552,8 @@ describe('paginated API requests', () => {
 
   test('loads every history page in order', async () => {
     mockFetch
-      .mockResolvedValueOnce(pagedResponse([{ id: 'history-1' }], 0, 2))
-      .mockResolvedValueOnce(pagedResponse([{ id: 'history-2' }], 1, 2));
+      .mockResolvedValueOnce(pagedResponse([historyEntry({ id: 'history-1' })], 0, 2))
+      .mockResolvedValueOnce(pagedResponse([historyEntry({ id: 'history-2' })], 1, 2));
 
     const entries = await listAllHistory('inventory-1');
 

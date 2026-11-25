@@ -22,7 +22,7 @@ Este arquivo acompanha as melhorias técnicas identificadas na revisão de quali
 - [x] Dividir `src/App.tsx` por áreas funcionais, como autenticação, dashboard, inventário, histórico e exportação.
 - [x] Extrair hook para filtros/paginação do inventário, reduzindo o estado mantido em `InventoryPage`.
 - [x] Extrair hook para o formulário de inventário, reduzindo o estado mantido em `ItemModal`.
-- [ ] Validar os JSONs recebidos da API em runtime na fronteira do serviço. Interfaces TypeScript não validam dados recebidos durante a execução.
+- [x] Validar os JSONs recebidos da API em runtime na fronteira do serviço. Interfaces TypeScript não validam dados recebidos durante a execução.
 
 ## Prioridade 3 — Refinos menores
 
