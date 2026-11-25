@@ -27,7 +27,7 @@ Este arquivo acompanha as melhorias técnicas identificadas na revisão de quali
 ## Prioridade 3 — Refinos menores
 
 - [x] Confirmar se os dados de protótipo em `src/data` ainda têm utilidade; remover ou arquivar os seeds que não forem usados pela aplicação integrada. Os arquivos não tinham consumidores fora do próprio módulo legado e foram removidos.
-- [ ] Melhorar a formatação de JSX e funções muito condensadas para facilitar revisão e manutenção.
+- [x] Melhorar a formatação de JSX e funções muito condensadas para facilitar revisão e manutenção. Foram organizados os componentes de autenticação, dashboard, inventário, histórico e exportação.
 
 ## Validação pendente
 
