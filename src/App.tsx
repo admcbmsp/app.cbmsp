@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Icon } from './components/Icon';
 import { InventoryShell } from './layouts/InventoryShell';
 import { ApiError, createInventoryItem, patchUserPreferences, reviewInventoryItem, updateInventoryItem, updateMyProfile } from './services/api';
+import { isSupabaseConfigured } from './services/supabase';
 import type {
   InventoryItemDto as InventoryItem,
   InventoryWritePayloadDto as InventoryWritePayload,
 } from './services/api/dto';
 import type { AppPage } from './types/app';
 import type { InventoryModalState } from './features/inventory/inventory.types';
-import type { Toast } from './features/shared/shared.types';
+import type { Toast, ToastMessage } from './features/shared/shared.types';
 import type { UserPreferencesDto, UserPreferencesPatchDto } from './services/api/dto';
 import { applyTheme, clearLegacyThemePreference, getInitialTheme, getLegacyThemePreference, getSystemTheme } from './theme/theme';
 import type { ThemeMode } from './theme/theme';
@@ -22,8 +22,8 @@ import { HistoryDrawer } from './features/history/HistoryDrawer';
 import { useHistoryEntries } from './features/history/useHistoryEntries';
 import { InventoryPage } from './features/inventory/InventoryPage';
 import { ItemModal } from './features/inventory/ItemModal';
-import { AppIconButton } from './features/shared/AppIconButton';
 import { errorText } from './features/shared/display';
+import { ToastViewport } from './features/shared/ToastViewport';
 import { ProfilePage } from './features/profile/ProfilePage';
 import type { ProfileFormValues } from './features/profile/profile.types';
 
@@ -46,11 +46,37 @@ function App() {
     applyTheme(theme);
   }, [theme]);
 
+  useEffect(() => {
+    if (authMessage) {
+      setToast({ message: authMessage.text, tone: authMessage.tone });
+      return;
+    }
+    if (authReady && !session && !isSupabaseConfigured) {
+      setToast({
+        message: 'Configure REACT_APP_SUPABASE_URL e REACT_APP_SUPABASE_ANON_KEY em .env.local.',
+        tone: 'warning',
+      });
+    }
+  }, [authMessage, authReady, session]);
+
   const handleApiError = useCallback((error: unknown) => {
     if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
       invalidateSession(error.message);
     }
   }, [invalidateSession]);
+
+  const reportError = useCallback((error: unknown) => {
+    handleApiError(error);
+    setToast({ message: errorText(error), tone: 'error' });
+  }, [handleApiError]);
+
+  const showToast = useCallback((notification: ToastMessage) => {
+    setToast(notification);
+  }, []);
+
+  const dismissToast = useCallback(() => {
+    setToast(null);
+  }, []);
 
   const savePreferences = useCallback(async (patch: UserPreferencesPatchDto) => {
     const userId = session?.id;
@@ -102,13 +128,10 @@ function App() {
   });
   const { entries: history, loading: historyLoading, error: historyError } = useHistoryEntries(historyItem?.uuid, handleApiError);
 
-  const exportError = useCallback((error: unknown) => {
-    handleApiError(error);
-    setToast({ message: errorText(error), tone: 'info' });
-  }, [handleApiError]);
+  const exportError = reportError;
   const exportCompleted = useCallback((message: string) => {
-    setToast({ message, tone: 'success' });
-  }, []);
+    showToast({ message, tone: 'success' });
+  }, [showToast]);
   const { items: exportItems, loading: exportLoading, prepare: prepareExport, close: closeExport, exportAll, exportPage } = useInventoryExport({
     onError: exportError,
     onExported: exportCompleted,
@@ -192,8 +215,7 @@ function App() {
         tone: action === 'approve' ? 'success' : 'info',
       });
     } catch (error) {
-      handleApiError(error);
-      setToast({ message: errorText(error), tone: 'info' });
+      reportError(error);
     }
   };
 
@@ -258,18 +280,7 @@ function App() {
     />}
     {exportLoading && <div role="status" className="fixed bottom-5 right-5 z-50 rounded-xl bg-slate-950 px-4 py-3 text-sm text-white shadow-xl">Carregando todas as páginas…</div>}
     {exportItems && <ExportModal count={exportItems.length} close={closeExport} exportAs={exportAll} />}
-    {toast && <div role="status" className="fixed bottom-5 right-5 z-[60] flex max-w-sm items-start gap-3 rounded-2xl border border-emerald-200 bg-white px-4 py-3 shadow-xl">
-      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
-        <Icon name={toast.tone === 'success' ? 'check' : 'info'} className="h-4 w-4" />
-      </div>
-      <div className="flex-1 text-sm font-semibold text-slate-800">
-        {toast.message}
-        <p className="mt-1 text-xs font-normal text-slate-500">Confirmação recebida do servidor.</p>
-      </div>
-      <AppIconButton label="Fechar mensagem" onClick={() => setToast(null)}>
-        <Icon name="close" className="h-4 w-4" />
-      </AppIconButton>
-    </div>}
+    <ToastViewport toast={toast} onDismiss={dismissToast} />
   </>;
 }
 

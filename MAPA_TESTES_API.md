@@ -38,12 +38,14 @@ Os testes também verificam obtenção da sessão Supabase, cabeçalhos de auten
 | Serviço funcional | Componente / fluxo | Cobertura |
 | --- | --- | --- |
 | Acessibilidade compartilhada | `useDialogAccessibility` | Foco inicial e restaurado, contenção de Tab/Shift+Tab e fechamento por Escape (`src/features/shared/useDialogAccessibility.test.tsx`) |
+| Notificações | `ToastViewport` | Anúncios acessíveis por tom, fechamento manual e descarte automático (`src/features/shared/ToastViewport.test.tsx`) |
 | Autenticação | `useAuth` | Restauração e ausência de sessão, login, falhas, rejeição do perfil pelo backend, cadastro pendente, atualização do perfil e logout (`src/features/auth/useAuth.test.tsx`) |
 | Perfil | `ProfilePage` | Preenchimento inicial, seleção de unidade, validação de seleção e erro ao salvar (`src/features/profile/ProfilePage.test.tsx`) |
 | Perfil | `ProfileUnitSelect` | Limite de três caracteres, pesquisa, seleção do nome e cancelamento de busca obsoleta (`src/features/profile/ProfileUnitSelect.test.tsx`) |
 | Perfil | Navegação e integração da aplicação | Acesso pelo menu, payload de atualização e atualização do nome na navegação (`src/App.test.tsx`) |
 | Inventário | `ItemModal` | Carregamento de locais existentes, envio do ID selecionado e erro de carregamento (`src/features/inventory/ItemModal.test.tsx`) |
 | Inventário | `useInventoryQuery` | Preferência inicial de EB, filtros, reset de paginação, limpeza, persistência da preferência, erros e cancelamento de consultas obsoletas (`src/features/inventory/useInventoryQuery.test.tsx`) |
+| Inventário | `useInventoryForm` | Carregamento e busca paginada do catálogo, locais, validação, payload por perfil, diff de edição, falha ao salvar e cancelamento de busca obsoleta (`src/features/inventory/useInventoryForm.test.tsx`) |
 | Inventário | `InventoryPage` | Encaminhamento de busca, status, SGB, EB e localização interna (`src/features/inventory/InventoryPage.test.tsx`) |
 | Inventário | `InventoryStatusBadges` | Rótulos de status administrativo, condição, status operacional e valores ausentes (`src/features/inventory/InventoryStatusBadges.test.tsx`) |
 | Dashboard | `useDashboardInventory` | Carga ativa/inativa, dados, falhas e cancelamento da consulta (`src/features/dashboard/useDashboardInventory.test.tsx`) |

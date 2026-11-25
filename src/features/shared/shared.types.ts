@@ -1,6 +1,8 @@
+export type ToastTone = 'success' | 'info' | 'warning' | 'error';
+
 export interface ToastMessage {
   message: string;
-  tone: 'success' | 'info';
+  tone: ToastTone;
 }
 
 export type Toast = ToastMessage | null;
