@@ -1,5 +1,6 @@
 import { getSupabaseClient } from '../supabase';
 import {
+  ACCESS_RESTRICTION_MESSAGE,
   ApiError,
   createInventoryItem,
   getAppProfile,
@@ -333,6 +334,56 @@ describe('API error handling', () => {
     expect(error).toBeInstanceOf(ApiError);
     expect(error).toMatchObject({ status: 503 });
     expect((error as Error).message).toContain('API');
+  });
+
+  test.each([
+    [401, { detail: 'Backend detail is ignored for expired sessions.' }, 'Sua sessão expirou ou não é válida. Entre novamente.'],
+    [403, { detail: 'Backend detail is ignored for access restrictions.' }, ACCESS_RESTRICTION_MESSAGE],
+    [404, {}, 'O registro não existe ou não está disponível para o seu perfil.'],
+    [409, { detail: 'The item was changed by another user.' }, 'The item was changed by another user.'],
+    [409, {}, 'Este registro mudou e a operação não pode ser concluída. Atualize a lista e tente novamente.'],
+    [400, {}, 'Revise os dados informados e tente novamente.'],
+    [502, { detail: 'Upstream unavailable.' }, 'Upstream unavailable.'],
+    [503, { title: 'Service unavailable' }, 'Service unavailable'],
+    [500, {}, 'A API não conseguiu concluir a solicitação.'],
+  ])('maps HTTP %i problem responses to the shared client error contract', async (status, body, expectedMessage) => {
+    mockFetch.mockResolvedValueOnce(jsonResponse(body, status));
+
+    const error = await captureError(listInventory());
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ status });
+    expect((error as Error).message).toBe(expectedMessage);
+  });
+
+  test('maps a Supabase session lookup failure to an authentication error before fetch', async () => {
+    mockGetSession.mockResolvedValueOnce({ data: { session: null }, error: new Error('Session lookup failed') });
+
+    const error = await captureError(listInventory());
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ status: 401 });
+    expect((error as Error).message).toMatch(/recuperar sua sessão/i);
+    expect(mockFetch).not.toHaveBeenCalled();
+  });
+
+  test('maps network failures to a connection ApiError', async () => {
+    mockFetch.mockRejectedValueOnce(new TypeError('fetch failed'));
+
+    const error = await captureError(listInventory());
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ status: 0 });
+    expect((error as Error).message).toMatch(/API/);
+  });
+
+  test('returns undefined for a successful no-content response without parsing JSON', async () => {
+    const json = jest.fn();
+    mockFetch.mockResolvedValueOnce({ ok: true, status: 204, json } as unknown as Response);
+
+    await expect(patchUserPreferences({ theme: 'dark' })).resolves.toBeUndefined();
+
+    expect(json).not.toHaveBeenCalled();
   });
 });
 

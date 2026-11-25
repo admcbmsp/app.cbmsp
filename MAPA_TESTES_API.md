@@ -27,11 +27,11 @@ Os endpoints do frontend estão centralizados em `src/services/api/index.ts`. Co
 2. Consultas de inventário e entidades de localização — implementado.
 3. Catálogo e histórico — implementado; histórico já tinha cobertura de paginação.
 4. Criação, atualização, aprovação e rejeição de itens — implementado.
-5. Revisar novas regras de erro quando o backend definir contratos específicos por endpoint.
+5. Contratos de erro específicos por endpoint continuam pendentes de definição pelo backend. O contrato comum (`title`, `detail`, `code`, `errors`), o mapeamento dos status HTTP usados pelo cliente, falhas de sessão e falhas de rede estão cobertos.
 
 ## Cobertura transversal já existente
 
-Os testes também verificam obtenção da sessão Supabase, cabeçalhos de autenticação, ausência de sessão (`401`), conversão de respostas problemáticas em `ApiError`, respostas de erro sem JSON, propagação de cancelamento e paginação do inventário e do histórico.
+Os testes também verificam obtenção da sessão Supabase, cabeçalhos de autenticação, ausência e falha de leitura da sessão (`401`), mapeamento dos status HTTP para `ApiError`, respostas de erro sem JSON, falha de rede, respostas `204` sem corpo, propagação de cancelamento e paginação do inventário e do histórico.
 
 ## Testes de interface por serviço
 
