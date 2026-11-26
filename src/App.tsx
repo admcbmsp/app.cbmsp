@@ -25,6 +25,7 @@ import { ItemModal } from './features/inventory/ItemModal';
 import { errorText } from './features/shared/display';
 import { ToastViewport } from './features/shared/ToastViewport';
 import { isAppProfileReady } from './features/profile/profile.utils';
+import { canAccessDashboard } from './utils/inventory';
 import { ProfilePage } from './features/profile/ProfilePage';
 import type { ProfileFormValues } from './features/profile/profile.types';
 import { getAppRouteDetails, getAppRouteHash, isValidAppRouteHash, parseAppRoute, updateAppRouteUrl } from './utils/appRouting';
@@ -42,7 +43,11 @@ function App() {
   const [modal, setModal] = useState<InventoryModalState>(null);
   const [toast, setToast] = useState<Toast>(null);
   const { session, authReady, authBusy, authMessage, login, signUp, logout: logoutAuth, invalidateSession, updateSessionProfile } = useAuth();
-  const currentPage = session && !isAppProfileReady(session) ? 'profile' : page;
+  const currentPage = session && !isAppProfileReady(session)
+    ? 'profile'
+    : session && !canAccessDashboard(session.role) && page === 'dashboard'
+      ? 'inventory'
+      : page;
   const [preferenceOverride, setPreferenceOverride] = useState<{ userId: string; preferences: UserPreferencesDto } | null>(null);
   const [profileSaving, setProfileSaving] = useState(false);
   const preferences: UserPreferencesDto = session
@@ -86,6 +91,7 @@ function App() {
 
       const profileReady = isAppProfileReady(session);
       if (!profileReady) nextPage = 'profile';
+      else if (!canAccessDashboard(session.role) && nextPage === 'dashboard') nextPage = 'inventory';
 
       const nextCatalogItem = requestedRoute === 'details'
         ? requestedDetails
@@ -192,7 +198,7 @@ function App() {
   }, [session?.id, preferences.theme, savePreferences]);
 
   const { items: dashboardItems, role: dashboardRole, loading: dashboardLoading } = useDashboardInventory({
-    active: currentPage === 'dashboard',
+    active: currentPage === 'dashboard' && Boolean(session && canAccessDashboard(session.role)),
     userId: session?.id,
     userRole: session?.role ?? null,
     refreshKey,
@@ -234,7 +240,11 @@ function App() {
   };
   const changed = () => setRefreshKey((value) => value + 1);
   const navigate = useCallback((requestedPage: AppPage) => {
-    const nextPage = session && !isAppProfileReady(session) ? 'profile' : requestedPage;
+    const nextPage = session && !isAppProfileReady(session)
+      ? 'profile'
+      : requestedPage === 'dashboard' && session && !canAccessDashboard(session.role)
+        ? 'inventory'
+        : requestedPage;
     setPage(nextPage);
     setSelectedCatalogItem(null);
     updateAppRouteUrl(nextPage);

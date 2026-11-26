@@ -119,12 +119,17 @@ const loginAs = async (profile: AppUser) => {
   fireEvent.change(screen.getByLabelText(/e-mail/i), { target: { value: profile.email } });
   fireEvent.change(screen.getByLabelText(/senha/i), { target: { value: 'senha-segura' } });
   fireEvent.click(screen.getByRole('button', { name: /^entrar$/i }));
-  await screen.findByRole('heading', { name: /visão geral do patrimônio/i });
-  await screen.findByText(/pendências recentes/i);
+  if (profile.role === 'reader') {
+    await screen.findByText('Bens cadastrados');
+  } else {
+    await screen.findByRole('heading', { name: /visão geral do patrimônio/i });
+    await screen.findByText(/pendências recentes/i);
+  }
 };
 
 const openInventory = async () => {
   fireEvent.click(screen.getByRole('button', { name: /abrir navegação/i }));
+  expect(screen.queryByRole('link', { name: /visão geral/i })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('link', { name: /estoque patrimonial/i }));
   await screen.findByText('Bens cadastrados');
 };
@@ -191,11 +196,13 @@ test('restores an existing Supabase session through the API profile endpoint', a
     error: null,
   });
   apiMocks.getAppProfile.mockResolvedValue(reader);
+  window.history.replaceState(window.history.state, '', '/#/dashboard');
 
   render(<App />);
 
-  await screen.findByRole('heading', { name: /visão geral do patrimônio/i });
-  await screen.findByText(/pendências recentes/i);
+  await screen.findByText('Bens cadastrados');
+  expect(screen.queryByRole('heading', { name: /visão geral do patrimônio/i })).not.toBeInTheDocument();
+  expect(window.location.hash).toBe('#/inventory');
   expect(apiMocks.getAppProfile).toHaveBeenCalledWith('restored-token');
   expect(screen.getAllByText('Mariana Costa')).not.toHaveLength(0);
 });
@@ -362,7 +369,6 @@ test('allows an administrator to approve a pending inventory item through the AP
   apiMocks.listAllInventory.mockResolvedValue([pendingItem]);
   await loginAs(administrator);
 
-  fireEvent.click(screen.getByRole('button', { name: 'Ver itens físicos de Ferramenta' }));
   fireEvent.click(screen.getByRole('button', { name: 'Aprovar item' }));
 
   await waitFor(() => {

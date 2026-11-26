@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { Icon, IconButton } from '../library';
 import type { AppPage } from '../types/app';
-import { getInitials, getRoleLabel } from '../utils/inventory';
+import { canAccessDashboard, getInitials, getRoleLabel } from '../utils/inventory';
 import { SideNav } from './SideNav';
 import type { InventoryShellProps, PageDetails } from './InventoryShell.types';
 
@@ -59,6 +59,10 @@ export function InventoryShell({ user, page, onNavigate, onLogout, onExportAll, 
       closeSideNav();
     }
   };
+
+  const visibleNavigation = canAccessDashboard(user.role)
+    ? navigation
+    : navigation.filter((item) => item.id !== 'dashboard');
 
   return (
     <div className="min-h-screen bg-slate-100 text-slate-900">
@@ -119,7 +123,7 @@ export function InventoryShell({ user, page, onNavigate, onLogout, onExportAll, 
       <SideNav
         isClosing={sideNavClosing}
         isVisible={sideNavVisible}
-        navigation={navigation}
+        navigation={visibleNavigation}
         navigationLabel="Navegação principal"
         user={user}
         onClose={closeSideNav}

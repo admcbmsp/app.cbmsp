@@ -40,6 +40,8 @@ export const canEditItem = (role: UserRole) =>
 
 export const canEditAdministrativeFields = (role: UserRole) => role === 'adm';
 
+export const canAccessDashboard = (role: UserRole) => role !== 'reader';
+
 export const getRoleLabel = (role: UserRole) => roleLabels[role];
 
 export const getStatusLabel = (status: ItemStatus) => statusLabels[status];
