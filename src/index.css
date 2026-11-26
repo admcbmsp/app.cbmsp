@@ -16,9 +16,13 @@ code {
 }
 
 @media (min-width: 1280px) {
-  .data-table thead tr > th + th,
-  .data-table tbody tr > td + td {
+  .data-table thead tr > th + th:not([data-sticky-actions]),
+  .data-table tbody tr > td + td:not([data-sticky-actions]) {
     border-left: 1px solid var(--color-border);
+  }
+
+  .data-table [data-sticky-actions] {
+    box-shadow: inset 1px 0 0 var(--color-border);
   }
 }
 

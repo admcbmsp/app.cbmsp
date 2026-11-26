@@ -319,7 +319,7 @@ export function DynamicDataTable<T, Key extends string = string>({
                 );
               })}
               {hasActions && (
-                <th role="columnheader" scope="col" data-align={actionAlign} aria-sort="none" className={`xl:sticky xl:right-0 z-10 border-b border-line bg-muted/50 px-4 py-3 font-medium sm:px-6 ${textAlignmentClasses[actionAlign]}`}>{actionLabel}</th>
+                <th role="columnheader" scope="col" data-sticky-actions data-align={actionAlign} aria-sort="none" className={`xl:sticky xl:right-0 z-10 border-b border-line bg-card px-4 py-3 font-medium sm:px-6 ${textAlignmentClasses[actionAlign]}`}>{actionLabel}</th>
               )}
             </tr>
           </thead>
@@ -344,7 +344,7 @@ export function DynamicDataTable<T, Key extends string = string>({
                   </td>
                 ))}
                 {hasActions && (
-                  <td role="cell" data-label={actionLabel} data-align={actionAlign} data-row-actions data-row-control className="xl:sticky xl:right-0 z-[1] bg-card px-4 py-4 transition-colors duration-150 group-hover:bg-muted sm:px-6">
+                  <td role="cell" data-label={actionLabel} data-align={actionAlign} data-sticky-actions data-row-actions data-row-control className="xl:sticky xl:right-0 z-[1] bg-card px-4 py-4 transition-colors duration-150 group-hover:bg-muted sm:px-6">
                     <div data-cell-content data-align={actionAlign} className={`flex w-full min-w-0 items-center ${contentJustificationClasses[actionAlign]} ${textAlignmentClasses[actionAlign]}`}>
                       <TableActionMenu label={getActionMenuLabel(row)} actions={getActions?.(row) ?? []} />
                     </div>
