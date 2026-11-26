@@ -5,6 +5,7 @@ export interface InventoryItemDto {
   uuid: string;
   catalogRecordId: string;
   type: string;
+  catalogCategory?: string | null;
   description: string | null;
   brand: string | null;
   model: string | null;

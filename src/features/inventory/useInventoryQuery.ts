@@ -3,8 +3,6 @@ import { listAllInventory } from '../../services/api';
 import type {
   ApiAppUserDto as AppUser,
   InventoryItemDto as InventoryItem,
-  UserPreferencesDto,
-  UserPreferencesPatchDto,
 } from '../../services/api/dto';
 import type { ItemStatus, OperationalStatus } from '../../types/domain';
 import { errorText } from '../shared/display';
@@ -13,9 +11,6 @@ export interface InventoryFilters {
   q: string;
   status: ItemStatus | '';
   operationalStatus: OperationalStatus | '';
-  sgb: string;
-  eb: string;
-  internalLocation: string;
 }
 
 type InventoryFilterKey = keyof InventoryFilters;
@@ -23,33 +18,23 @@ type InventoryFilterKey = keyof InventoryFilters;
 interface UseInventoryQueryOptions {
   userId: string;
   userRole: AppUser['role'];
-  selectedEbPreference: string | null;
   refreshKey: number;
   onError: (error: unknown) => void;
-  savePreferences: (patch: UserPreferencesPatchDto) => Promise<UserPreferencesDto>;
 }
 
 const emptyFilters: InventoryFilters = {
   q: '',
   status: '',
   operationalStatus: '',
-  sgb: '',
-  eb: '',
-  internalLocation: '',
 };
 
 export function useInventoryQuery({
   userId,
   userRole,
-  selectedEbPreference,
   refreshKey,
   onError,
-  savePreferences,
 }: UseInventoryQueryOptions) {
-  const [filters, setFilters] = useState<InventoryFilters>(() => ({
-    ...emptyFilters,
-    eb: selectedEbPreference ?? '',
-  }));
+  const [filters, setFilters] = useState<InventoryFilters>(emptyFilters);
   const [items, setItems] = useState<InventoryItem[]>([]);
   const [loadedRole, setLoadedRole] = useState<AppUser['role'] | null>(null);
   const [loading, setLoading] = useState(true);
@@ -66,7 +51,7 @@ export function useInventoryQuery({
       setError('');
       setItems([]);
       setLoadedRole(null);
-      listAllInventory(filters, { signal: controller.signal })
+      listAllInventory({}, { signal: controller.signal })
         .then((response) => {
           if (active) {
             setItems(response);
@@ -91,21 +76,8 @@ export function useInventoryQuery({
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [filters, refreshKey, userId, userRole, onError]);
+  }, [refreshKey, userId, userRole, onError]);
 
-  useEffect(() => {
-    const eb = selectedEbPreference ?? '';
-    setFilters((current) => current.eb === eb ? current : { ...current, eb });
-  }, [userId, selectedEbPreference]);
-
-  useEffect(() => {
-    const selectedEb = filters.eb.trim() || null;
-    if (selectedEb === selectedEbPreference) return undefined;
-    const timer = window.setTimeout(() => {
-      void savePreferences({ inventory: { selectedEb } }).catch(() => undefined);
-    }, 450);
-    return () => window.clearTimeout(timer);
-  }, [filters.eb, selectedEbPreference, savePreferences]);
 
   const changeFilter = (key: InventoryFilterKey, value: string) => {
     setFilters((current) => {
@@ -113,24 +85,13 @@ export function useInventoryQuery({
         case 'q': return { ...current, q: value };
         case 'status': return { ...current, status: value as ItemStatus | '' };
         case 'operationalStatus': return { ...current, operationalStatus: value as OperationalStatus | '' };
-        case 'sgb': return { ...current, sgb: value };
-        case 'eb': return { ...current, eb: value };
-        case 'internalLocation': return { ...current, internalLocation: value };
         default: return current;
       }
     });
-    setLoading(true);
-    setError('');
-    setItems([]);
-    setLoadedRole(null);
   };
 
   const clearFilters = () => {
     setFilters(emptyFilters);
-    setLoading(true);
-    setError('');
-    setItems([]);
-    setLoadedRole(null);
   };
 
   return {

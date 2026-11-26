@@ -198,6 +198,9 @@ export function parseInventoryItem(value: unknown, path = 'inventoryItem'): Inve
     lastTimeTouched: stringAt(source.lastTimeTouched, `${path}.lastTimeTouched`),
   };
 
+  const catalogCategory = optionalNullableStringAt(source, 'catalogCategory', path);
+  if (catalogCategory !== undefined) result.catalogCategory = catalogCategory;
+
   const locationEntityId = optionalNullableStringAt(source, 'locationEntityId', path);
   if (locationEntityId !== undefined) result.locationEntityId = locationEntityId;
   if ('locationEntity' in source) {

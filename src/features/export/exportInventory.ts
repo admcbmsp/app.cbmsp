@@ -13,9 +13,11 @@ export function downloadInventory(items: InventoryItem[], keys: ColumnKey[], for
     label: columns.find((column) => column.key === key)?.label ?? key,
     getValue: (item) => {
       switch (key) {
-        case 'item': return `${item.description || item.type} · ${dash(item.nrPatrimonio)}`;
+        case 'nrPatrimonio': return dash(item.nrPatrimonio);
+        case 'item': return dash(item.description);
         case 'uuid': return item.uuid;
         case 'type': return item.type;
+        case 'catalogCategory': return dash(item.catalogCategory);
         case 'sgb': return dash(item.sgb);
         case 'eb': return dash(item.eb);
         case 'internalLocation': return dash(item.locationEntity?.path ?? item.internalLocation);

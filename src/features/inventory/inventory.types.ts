@@ -9,9 +9,11 @@ import type { ItemState, ItemStatus, OperationalStatus, UserRole } from '../../t
 import type { ToastMessage } from '../shared/shared.types';
 
 export type ColumnKey =
+  | 'nrPatrimonio'
   | 'item'
   | 'uuid'
   | 'type'
+  | 'catalogCategory'
   | 'sgb'
   | 'eb'
   | 'internalLocation'
@@ -21,6 +23,8 @@ export type ColumnKey =
   | 'valor'
   | 'status'
   | 'lastTimeTouched';
+
+export type InventoryGroupColumnKey = 'description' | 'total' | `operational:${OperationalStatus}` | `status:${ItemStatus}`;
 
 export interface InventoryColumn {
   key: ColumnKey;
