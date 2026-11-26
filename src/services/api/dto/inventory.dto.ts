@@ -70,11 +70,15 @@ export interface InventoryHistoryEntryDto {
 
 /** Query parameters supported by GET /api/v1/inventory. */
 export interface InventoryQueryDto {
+  catalogRecordId?: string;
   q?: string;
   status?: ItemStatus | '';
-  operationalStatus?: OperationalStatus | '';
+  operationalStatus?: OperationalStatus | '__null__' | '';
+  state?: ItemState | '__null__' | '';
+  quantidade?: number | '__null__';
+  lastTimeTouched?: string | '__null__';
   sgb?: string;
-  eb?: string;
+  eb?: string | '__null__';
   internalLocation?: string;
   page?: number;
   size?: number;

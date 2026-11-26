@@ -181,9 +181,13 @@ export const patchUserPreferences = (patch: UserPreferencesPatchDto) =>
 
 export const listInventory = (query: InventoryQueryDto = {}, options: ReadOptions = {}) => request<PagedResultDto<InventoryItemDto>>(
   `/api/v1/inventory${queryString({
+    catalogRecordId: query.catalogRecordId,
     q: query.q,
     status: query.status,
     operationalStatus: query.operationalStatus,
+    state: query.state,
+    quantidade: query.quantidade,
+    lastTimeTouched: query.lastTimeTouched,
     sgb: query.sgb,
     eb: query.eb,
     internalLocation: query.internalLocation,

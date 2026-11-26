@@ -4,17 +4,19 @@ import type { DynamicDataTableColumn, MobileChipTone } from '../../components/Dy
 import { FilterDropdown } from '../../components/FilterDropdown';
 import type { TableAction } from '../../components/TableActionMenu';
 import { Icon } from '../../components/Icon';
-import { Button } from '../../library';
-import type { InventoryItemDto as InventoryItem } from '../../services/api/dto';
+import { Button, SelectField } from '../../library';
+import { listAllInventory } from '../../services/api';
+import type { InventoryItemDto as InventoryItem, InventoryQueryDto } from '../../services/api/dto';
 import { operationalStatusLabels, stateLabels, statusLabels } from '../../types/domain';
 import type { ItemState, ItemStatus, OperationalStatus } from '../../types/domain';
 import {
   canCreateItems, canEditItem, formatCurrency, formatQuantity, getTypeIcon,
 } from '../../utils/inventory';
-import { dash, formatDate } from '../shared/display';
+import { dash, errorText, formatDate } from '../shared/display';
 import { columns, defaultColumns, defaultGroupColumns, operationalStatuses, states, statuses } from './inventory.constants';
 import type { ColumnKey, InventoryGroupColumnKey, InventoryPageProps } from './inventory.types';
 import { InventoryViewTemplates } from './InventoryViewTemplates';
+import { ProfileUnitSelect } from '../profile/ProfileUnitSelect';
 import type { InventoryLayoutSnapshot } from './InventoryViewTemplates';
 import { NullableOperational, NullableState, StatusBadge } from './InventoryStatusBadges';
 import { useInventoryQuery } from './useInventoryQuery';
@@ -38,6 +40,63 @@ const emptyMultiFilters: MultiFilters = {
   statuses: [],
   states: [],
   operationalStatuses: [],
+};
+
+type DetailFilterKey = 'eb' | 'operationalStatus' | 'status' | 'lastTimeTouched' | 'quantidade' | 'state';
+
+interface DetailFilters {
+  eb: string;
+  operationalStatus: string;
+  status: string;
+  lastTimeTouched: string;
+  quantidade: string;
+  state: string;
+}
+
+const emptyDetailFilters: DetailFilters = {
+  eb: '',
+  operationalStatus: '',
+  status: '',
+  lastTimeTouched: '',
+  quantidade: '',
+  state: '',
+};
+
+const noValueFilter = '__not_informed__';
+
+const filterOptionValue = (value: string | number | null | undefined) =>
+  value === null || value === undefined || value === '' ? noValueFilter : `value:${String(value)}`;
+
+const selectedFilterQueryValue = (selected: string) => {
+  if (!selected) return undefined;
+  if (selected === noValueFilter) return '__null__';
+  return selected.startsWith('value:') ? selected.slice('value:'.length) : selected;
+};
+
+const makeFilterOptions = (
+  values: readonly (string | number | null | undefined)[],
+  formatLabel: (value: string | number) => string = String,
+) => {
+  const labelsByValue = new Map<string, string>();
+  values.forEach((value) => {
+    const optionValue = filterOptionValue(value);
+    if (labelsByValue.has(optionValue)) return;
+    labelsByValue.set(optionValue, optionValue === noValueFilter
+      ? 'Não informado'
+      : formatLabel(value as string | number));
+  });
+
+  return Array.from(labelsByValue, ([value, label]) => ({ value, label }))
+    .sort((left, right) => {
+      if (left.value === noValueFilter) return 1;
+      if (right.value === noValueFilter) return -1;
+      return left.label.localeCompare(right.label, 'pt-BR', { numeric: true, sensitivity: 'base' });
+    });
+};
+
+const lastMovementFilterValue = (value: string | null | undefined) => {
+  if (!value || Number.isNaN(new Date(value).getTime())) return null;
+  return value;
 };
 
 const resolveVisibleColumns = (saved: string[] | undefined): ColumnKey[] => {
@@ -150,7 +209,15 @@ export function InventoryPage({
   const [groupColumnsVisible, setGroupColumnsVisible] = useState<InventoryGroupColumnKey[]>(() => [...defaultGroupColumns]);
   const [groupColumnControlTarget, setGroupColumnControlTarget] = useState<HTMLDivElement | null>(null);
   const [detailColumnControlTarget, setDetailColumnControlTarget] = useState<HTMLDivElement | null>(null);
+  const [detailFilters, setDetailFilters] = useState<DetailFilters>(emptyDetailFilters);
+  const [queriedDetailItems, setQueriedDetailItems] = useState<InventoryItem[]>([]);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState('');
   const filterToggleId = 'inventory-filter-options';
+
+  useEffect(() => {
+    setDetailFilters(emptyDetailFilters);
+  }, [selectedCatalogRecordId]);
 
   const groups = useMemo(() => {
     const grouped = new Map<string, InventoryGroup>();
@@ -183,11 +250,87 @@ export function InventoryPage({
 
   const filteredItems = useMemo(() => groups.flatMap((group) => group.items), [groups]);
   const isDetailView = selectedCatalogRecordId !== null || selectedCatalogDescription !== null;
-  const selectedGroup = groups.find((group) => selectedCatalogRecordId
-    ? group.catalogRecordId === selectedCatalogRecordId
-    : group.name === selectedCatalogDescription) ?? null;
-  const detailItems = selectedGroup ? selectedGroup.items : [];
+  const selectedGroup = useMemo(() => {
+    if (!selectedCatalogRecordId) {
+      return groups.find((group) => group.name === selectedCatalogDescription) ?? null;
+    }
+
+    const selectedItems = items.filter((item) => catalogGroupKey(item.catalogRecordId, item.type) === selectedCatalogRecordId);
+    const firstItem = selectedItems[0];
+    return firstItem
+      ? {
+          catalogRecordId: selectedCatalogRecordId,
+          name: firstItem.type || firstItem.description || 'Item sem nome',
+          category: firstItem.catalogCategory ?? null,
+          items: selectedItems,
+        }
+      : null;
+  }, [groups, items, selectedCatalogDescription, selectedCatalogRecordId]);
+  const baseDetailItems = selectedGroup?.items ?? [];
+  const detailQuery = useMemo<InventoryQueryDto | null>(() => {
+    if (!selectedCatalogRecordId) return null;
+
+    const query: InventoryQueryDto = { catalogRecordId: selectedCatalogRecordId };
+    const eb = detailFilters.eb.trim();
+    const operationalStatus = selectedFilterQueryValue(detailFilters.operationalStatus);
+    const status = selectedFilterQueryValue(detailFilters.status);
+    const lastTimeTouched = selectedFilterQueryValue(detailFilters.lastTimeTouched);
+    const quantidade = selectedFilterQueryValue(detailFilters.quantidade);
+    const state = selectedFilterQueryValue(detailFilters.state);
+
+    if (eb) query.eb = eb;
+    if (operationalStatus !== undefined) query.operationalStatus = operationalStatus as InventoryQueryDto['operationalStatus'];
+    if (status !== undefined) query.status = status as InventoryQueryDto['status'];
+    if (lastTimeTouched !== undefined) query.lastTimeTouched = lastTimeTouched;
+    if (quantidade !== undefined) query.quantidade = quantidade === '__null__' ? '__null__' : Number(quantidade);
+    if (state !== undefined) query.state = state as InventoryQueryDto['state'];
+    return query;
+  }, [detailFilters, selectedCatalogRecordId]);
+  const detailItems = queriedDetailItems;
+  useEffect(() => {
+    if (!isDetailView || !detailQuery) {
+      setQueriedDetailItems([]);
+      setDetailLoading(false);
+      setDetailError('');
+      return;
+    }
+
+    let active = true;
+    const controller = new AbortController();
+    setDetailLoading(true);
+    setDetailError('');
+    setQueriedDetailItems([]);
+    listAllInventory(detailQuery, { signal: controller.signal })
+      .then((response) => {
+        if (active) setQueriedDetailItems(response);
+      })
+      .catch((failure: unknown) => {
+        if (active && !controller.signal.aborted) {
+          setQueriedDetailItems([]);
+          setDetailError(errorText(failure));
+          onError(failure);
+        }
+      })
+      .finally(() => {
+        if (active) setDetailLoading(false);
+      });
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [detailQuery, isDetailView, onError, refreshKey, user.id, user.role]);
+  const detailFilterOptions = useMemo(() => ({
+    operationalStatus: makeFilterOptions(baseDetailItems.map((item) => item.operationalStatus), (value) => operationalStatusLabels[value as OperationalStatus]),
+    status: makeFilterOptions(baseDetailItems.map((item) => item.status), (value) => statusLabels[value as ItemStatus]),
+    lastTimeTouched: makeFilterOptions(baseDetailItems.map((item) => lastMovementFilterValue(item.lastTimeTouched)), (value) => formatDate(String(value))),
+    quantidade: makeFilterOptions(baseDetailItems.map((item) => item.quantidade), (value) => formatQuantity(Number(value))),
+    state: makeFilterOptions(baseDetailItems.map((item) => item.state), (value) => stateLabels[value as ItemState]),
+  }), [baseDetailItems]);
   const displayedItems = isDetailView ? detailItems : filteredItems;
+  const exportColumnKeys = isDetailView ? columnsVisible.filter((key) => key !== 'type') : columnsVisible;
+  const pageLoading = isDetailView ? detailLoading : loading;
+  const pageError = isDetailView ? detailError : error;
 
   const savedVisibleColumns = preferences.tables?.inventory?.visibleColumns;
   const visibleColumnsKey = columnsVisible.join('|');
@@ -230,6 +373,12 @@ export function InventoryPage({
     setMultiFilters((current) => ({ ...current, [key]: values }) as MultiFilters);
   };
 
+  const updateDetailFilter = (key: DetailFilterKey, value: string) => {
+    setDetailFilters((current) => ({ ...current, [key]: value }));
+  };
+
+  const hasDetailFilters = Object.values(detailFilters).some(Boolean);
+
   const change = (key: keyof typeof filters, value: string) => changeFilter(key, value);
 
   const clearAllFilters = () => {
@@ -256,13 +405,6 @@ export function InventoryPage({
       mobileChipTone: 'primary',
       sortValue: (item) => item.nrPatrimonio,
       renderCell: (item) => <span className="font-mono text-xs">{dash(item.nrPatrimonio)}</span>,
-    },
-    {
-      key: 'type',
-      label: 'Descrição do cadastro',
-      align: 'start',
-      sortValue: (item) => item.type,
-      renderCell: (item) => item.type,
     },
     {
       key: 'catalogCategory',
@@ -346,19 +488,26 @@ export function InventoryPage({
         <div>
           <p className="mb-1 hidden text-xs font-bold uppercase tracking-[0.18em] text-primary sm:block">Consulta de ativos</p>
           <h1 className="text-2xl font-semibold tracking-tight text-slate-950 sm:text-3xl">Consulta de Ativos</h1>
-          <p className="mt-2 hidden max-w-2xl text-sm text-slate-500 sm:block">
-            {isDetailView
-              ? `Bens físicos de ${selectedCatalogDescription || selectedGroup?.name || 'item cadastrado'}.`
-              : 'Consulte os totais por descrição e abra um item para ver seus patrimônios.'}
-          </p>
+          {isDetailView ? (
+            <p className="mt-2 hidden max-w-2xl text-sm text-slate-500 sm:block">
+              Bens físicos de{' '}
+              <span className="font-semibold text-primary">
+                {selectedCatalogDescription || selectedGroup?.name || 'item cadastrado'}
+              </span>.
+            </p>
+          ) : (
+            <p className="mt-2 hidden max-w-2xl text-sm text-slate-500 sm:block">
+              Consulte os totais por descrição e abra um item para ver seus patrimônios.
+            </p>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             aria-label="Exportar inventário"
             title="Exportar inventário"
-            onClick={() => exportPage(displayedItems, columnsVisible)}
-            disabled={!displayedItems.length || loading}
+            onClick={() => exportPage(displayedItems, exportColumnKeys)}
+            disabled={!displayedItems.length || pageLoading}
             className="inline-flex h-10 w-10 items-center justify-center rounded-md bg-slate-900 text-white transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Icon name="download" className="h-4 w-4" />
@@ -446,29 +595,82 @@ export function InventoryPage({
         </section>
       )}
 
-      {error && <p role="alert" className="mb-4 text-sm text-rose-700">{error}</p>}
+      {pageError && <p role="alert" className="mb-4 text-sm text-rose-700">{pageError}</p>}
 
       <section aria-label={isDetailView ? 'Bens físicos' : 'Bens cadastrados'} className="mt-3 min-w-0 sm:mt-5">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2 sm:mb-3 sm:gap-3">
-          <div>
-            <h2 className="text-sm font-semibold text-slate-950">{isDetailView ? 'Bens físicos' : 'Bens cadastrados'}</h2>
-            <p className="mt-1 text-xs text-slate-500">
-              {loading
-                ? 'Consultando inventário…'
-                : isDetailView
-                  ? `${formatQuantity(detailItems.length)} patrimônio(s) em ${selectedCatalogDescription || selectedGroup?.name || 'item cadastrado'}`
-                  : `${formatQuantity(groups.length)} descrição(ões) · ${formatQuantity(filteredItems.length)} patrimônio(s) filtrado(s) de ${formatQuantity(items.length)} visível(is).`}
-            </p>
-          </div>
-          {isDetailView && (
-            <div className="flex flex-wrap items-center gap-2">
-              <Button variant="ghost" onClick={backToInventory} className="min-h-9 px-3 text-sm">
-                Voltar aos itens cadastrados
-              </Button>
-              <div ref={setDetailColumnControlTarget} className="relative" />
+          {!isDetailView && (
+            <div>
+              <h2 className="text-sm font-semibold text-slate-950">Bens cadastrados</h2>
+              <p className="mt-1 text-xs text-slate-500">
+                {pageLoading
+                  ? 'Consultando inventário…'
+                  : formatQuantity(groups.length) + " descrição(ões) · " + formatQuantity(filteredItems.length) + " patrimônio(s) filtrado(s) de " + formatQuantity(items.length) + " visível(is)."}
+              </p>
             </div>
           )}
         </div>
+
+        {isDetailView && (
+          <div className="mb-4 grid grid-cols-1 gap-3 rounded-md border border-line bg-card p-3 sm:grid-cols-2 xl:grid-cols-3">
+            <ProfileUnitSelect
+              id="inventory-details-eb"
+              label="EB"
+              value={detailFilters.eb}
+              disabled={false}
+              required={false}
+              placeholder="Todas as EBs"
+              description="Digite ao menos 3 caracteres para buscar uma EB."
+              className="relative"
+              onChange={(value) => updateDetailFilter('eb', value)}
+              onSelectionPendingChange={() => undefined}
+              onApiError={onError}
+            />
+            <SelectField
+              label="Operação"
+              value={detailFilters.operationalStatus}
+              onChange={(event) => updateDetailFilter('operationalStatus', event.target.value)}
+              placeholder="Todas"
+              options={detailFilterOptions.operationalStatus}
+            />
+            <SelectField
+              label="Cadastro"
+              value={detailFilters.status}
+              onChange={(event) => updateDetailFilter('status', event.target.value)}
+              placeholder="Todos"
+              options={detailFilterOptions.status}
+            />
+            <SelectField
+              label="Última movimentação"
+              value={detailFilters.lastTimeTouched}
+              onChange={(event) => updateDetailFilter('lastTimeTouched', event.target.value)}
+              placeholder="Todas"
+              options={detailFilterOptions.lastTimeTouched}
+            />
+            <SelectField
+              label="Quantidade visível"
+              value={detailFilters.quantidade}
+              onChange={(event) => updateDetailFilter('quantidade', event.target.value)}
+              placeholder="Todas"
+              options={detailFilterOptions.quantidade}
+            />
+            <SelectField
+              label="Estado"
+              value={detailFilters.state}
+              onChange={(event) => updateDetailFilter('state', event.target.value)}
+              placeholder="Todos"
+              options={detailFilterOptions.state}
+            />
+            <div className="flex flex-wrap items-center justify-end gap-2 sm:col-span-2 xl:col-span-3">
+              {hasDetailFilters && (
+                <Button variant="ghost" onClick={() => setDetailFilters(emptyDetailFilters)} className="min-h-9 px-3 text-sm">
+                  Limpar filtros
+                </Button>
+              )}
+              <div ref={setDetailColumnControlTarget} className="relative" />
+            </div>
+          </div>
+        )}
 
         {!isDetailView ? (
           <DynamicDataTable<InventoryGroup, InventoryGroupColumnKey>
@@ -509,7 +711,9 @@ export function InventoryPage({
             pagination
             mobileCardLayout="detail-grid"
             columnControlTarget={detailColumnControlTarget}
-            emptyState={loading ? <p className="p-8 text-center text-sm text-slate-500">Consultando inventário…</p> : <p className="p-8 text-center text-sm text-slate-500">Nenhum bem físico encontrado para este cadastro.</p>}
+            emptyState={detailLoading
+              ? <p className="p-8 text-center text-sm text-slate-500">Consultando inventário…</p>
+              : <p className="p-8 text-center text-sm text-slate-500">{hasDetailFilters ? 'Nenhum bem corresponde aos filtros selecionados.' : 'Nenhum bem físico encontrado para este cadastro.'}</p>}
           />
         )}
       </section>

@@ -20,8 +20,7 @@ const hashParts = (hash: string) => {
 export const getAppRouteDetails = (hash: string): AppRouteDetails | null => {
   const { params } = hashParts(hash);
   const catalogRecordId = params.get('catalogRecordId')?.trim() || null;
-  const description = params.get('description')?.trim() || '';
-  return catalogRecordId || description ? { catalogRecordId, description } : null;
+  return catalogRecordId ? { catalogRecordId, description: '' } : null;
 };
 
 export const isValidAppRouteHash = (hash: string) => {
@@ -37,12 +36,11 @@ export const parseAppRoute = (hash: string): AppRoute => {
 };
 
 export const getAppRouteHash = (route: AppRoute, details?: AppRouteDetails | null) => {
-  const routePage: AppRoute = route === 'details' && !details ? 'inventory' : route;
+  const routePage: AppRoute = route === 'details' && !details?.catalogRecordId ? 'inventory' : route;
   const params = new URLSearchParams();
 
-  if (routePage === 'details' && details) {
-    if (details.catalogRecordId) params.set('catalogRecordId', details.catalogRecordId);
-    if (details.description) params.set('description', details.description);
+  if (routePage === 'details' && details?.catalogRecordId) {
+    params.set('catalogRecordId', details.catalogRecordId);
   }
 
   if (routePage === 'inventory' || routePage === 'details') {
