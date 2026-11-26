@@ -14,6 +14,10 @@ const pageDetails: Record<AppPage, PageDetails> = {
     label: 'Estoque patrimonial',
     description: 'Consulte bens, estados físicos e pendências administrativas.',
   },
+  details: {
+    label: 'Estoque patrimonial',
+    description: 'Consulte os bens físicos do item cadastrado.',
+  },
   profile: {
     label: 'Meu perfil',
     description: 'Atualize seus dados de identificação e contato.',

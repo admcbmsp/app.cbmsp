@@ -260,25 +260,23 @@ test('reader sees API inventory results and cannot create inventory records', as
   await loginAs(reader);
   await openInventory();
 
-  expect(await screen.findByText('Chave de impacto')).toBeInTheDocument();
-  expect(apiMocks.listInventory).toHaveBeenCalledWith(
-    expect.objectContaining({ page: 0, size: 25 }),
+  expect(await screen.findByRole('button', { name: 'Abrir bens físicos de Ferramenta' })).toBeInTheDocument();
+  expect(apiMocks.listAllInventory).toHaveBeenCalledWith(
+    expect.objectContaining({ q: '', eb: '' }),
     expect.objectContaining({ signal: expect.anything() }),
   );
   expect(screen.queryByRole('button', { name: /novo item/i })).not.toBeInTheDocument();
 });
 
-test('passes inventory search changes to the paginated API query', async () => {
+test('passes inventory search changes to the all-pages API query', async () => {
   await loginAs(reader);
   await openInventory();
 
   fireEvent.change(screen.getByLabelText('Busca'), { target: { value: 'viatura' } });
 
   await waitFor(() => {
-    expect(apiMocks.listInventory).toHaveBeenLastCalledWith(expect.objectContaining({
+    expect(apiMocks.listAllInventory).toHaveBeenLastCalledWith(expect.objectContaining({
       q: 'viatura',
-      page: 0,
-      size: 25,
     }), expect.objectContaining({ signal: expect.anything() }));
   });
 });
@@ -364,6 +362,7 @@ test('allows an administrator to approve a pending inventory item through the AP
   apiMocks.listAllInventory.mockResolvedValue([pendingItem]);
   await loginAs(administrator);
 
+  fireEvent.click(screen.getByRole('button', { name: 'Ver itens físicos de Ferramenta' }));
   fireEvent.click(screen.getByRole('button', { name: 'Aprovar item' }));
 
   await waitFor(() => {
@@ -375,6 +374,7 @@ test('allows an administrator to approve a pending inventory item through the AP
 test('opens inventory history, toggles the UUID column, and switches the theme', async () => {
   await loginAs(reader);
   await openInventory();
+  fireEvent.click(screen.getByRole('button', { name: 'Ver itens físicos de Ferramenta' }));
   expect(await screen.findByText('Chave de impacto')).toBeInTheDocument();
 
   fireEvent.click((await screen.findAllByRole('button', { name: /ver histórico/i }))[0]);

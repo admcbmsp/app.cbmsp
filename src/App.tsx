@@ -27,7 +27,7 @@ import { ToastViewport } from './features/shared/ToastViewport';
 import { isAppProfileReady } from './features/profile/profile.utils';
 import { ProfilePage } from './features/profile/ProfilePage';
 import type { ProfileFormValues } from './features/profile/profile.types';
-import { getAppRouteHash, isValidAppRouteHash, parseAppRoute, updateAppRouteUrl } from './utils/appRouting';
+import { getAppRouteDetails, getAppRouteHash, isValidAppRouteHash, parseAppRoute, updateAppRouteUrl } from './utils/appRouting';
 
 function App() {
   const [theme, setTheme] = useState<ThemeMode>(() => getInitialTheme());
@@ -36,6 +36,7 @@ function App() {
     return initialRoute === 'login' ? 'dashboard' : initialRoute;
   });
   const pendingRoutePage = useRef<AppPage | null>(null);
+  const [selectedCatalogItem, setSelectedCatalogItem] = useState(() => getAppRouteDetails(window.location.hash));
   const [refreshKey, setRefreshKey] = useState(0);
   const [historyItem, setHistoryItem] = useState<InventoryItem | null>(null);
   const [modal, setModal] = useState<InventoryModalState>(null);
@@ -60,10 +61,19 @@ function App() {
       const currentHash = window.location.hash;
       const validHash = isValidAppRouteHash(currentHash);
       const requestedRoute = parseAppRoute(currentHash);
+      const requestedDetails = requestedRoute === 'details' ? getAppRouteDetails(currentHash) : null;
 
       if (!session) {
         if (validHash && requestedRoute !== 'login') {
           pendingRoutePage.current = requestedRoute;
+          if (requestedRoute === 'details') {
+            setSelectedCatalogItem((current) => (
+              current?.catalogRecordId === requestedDetails?.catalogRecordId
+                && current?.description === requestedDetails?.description
+                ? current
+                : requestedDetails
+            ));
+          }
         }
         updateAppRouteUrl('login', true);
         return;
@@ -77,12 +87,25 @@ function App() {
       const profileReady = isAppProfileReady(session);
       if (!profileReady) nextPage = 'profile';
 
+      const nextCatalogItem = requestedRoute === 'details'
+        ? requestedDetails
+        : requestedRoute === 'login' && nextPage === 'details'
+          ? selectedCatalogItem
+          : null;
       setPage(nextPage);
+      setSelectedCatalogItem((current) => (
+        current?.catalogRecordId === nextCatalogItem?.catalogRecordId
+          && current?.description === nextCatalogItem?.description
+          ? current
+          : nextCatalogItem
+      ));
+
+      const expectedHash = getAppRouteHash(nextPage, nextPage === 'details' ? nextCatalogItem : null);
       if (!validHash
         || requestedRoute === 'login'
         || (!profileReady && requestedRoute !== 'profile')
-        || currentHash !== getAppRouteHash(nextPage)) {
-        updateAppRouteUrl(nextPage, true);
+        || currentHash !== expectedHash) {
+        updateAppRouteUrl(nextPage, true, nextPage === 'details' ? nextCatalogItem : null);
       }
     };
 
@@ -93,7 +116,7 @@ function App() {
       window.removeEventListener('popstate', syncRouteFromLocation);
       window.removeEventListener('hashchange', syncRouteFromLocation);
     };
-  }, [authReady, session]);
+  }, [authReady, selectedCatalogItem, session]);
 
   useEffect(() => {
     if (authMessage) {
@@ -203,6 +226,7 @@ function App() {
   const logout = async () => {
     await logoutAuth();
     updateAppRouteUrl('login', true);
+    setSelectedCatalogItem(null);
     setHistoryItem(null);
     setModal(null);
     closeExport();
@@ -212,8 +236,20 @@ function App() {
   const navigate = useCallback((requestedPage: AppPage) => {
     const nextPage = session && !isAppProfileReady(session) ? 'profile' : requestedPage;
     setPage(nextPage);
+    setSelectedCatalogItem(null);
     updateAppRouteUrl(nextPage);
   }, [session]);
+  const openCatalogItem = useCallback((catalogRecordId: string, description: string) => {
+    const nextCatalogItem = { catalogRecordId, description };
+    setSelectedCatalogItem(nextCatalogItem);
+    setPage('details');
+    updateAppRouteUrl('details', false, nextCatalogItem);
+  }, []);
+  const backToInventory = useCallback(() => {
+    setSelectedCatalogItem(null);
+    setPage('inventory');
+    updateAppRouteUrl('inventory', true);
+  }, []);
   const toggleTheme = () => {
     const nextTheme = theme === 'dark' ? 'light' : 'dark';
     setTheme(nextTheme);
@@ -285,7 +321,7 @@ function App() {
   return <>
     <InventoryShell
       user={session}
-      page={currentPage}
+      page={currentPage === 'details' ? 'inventory' : currentPage}
       onNavigate={navigate}
       onLogout={() => { void logout(); }}
       onExportAll={() => { void prepareExport(); }}
@@ -317,6 +353,10 @@ function App() {
             reject={(item) => { void review(item, 'reject'); }}
             create={() => setModal({ mode: 'create' })}
             exportPage={exportPage}
+            selectedCatalogRecordId={selectedCatalogItem?.catalogRecordId ?? null}
+            selectedCatalogDescription={selectedCatalogItem?.description || null}
+            openCatalogItem={openCatalogItem}
+            backToInventory={backToInventory}
           />}
     </InventoryShell>
     <HistoryDrawer item={historyItem} entries={history} loading={historyLoading} error={historyError} close={() => setHistoryItem(null)} />

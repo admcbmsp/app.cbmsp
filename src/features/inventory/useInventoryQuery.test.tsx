@@ -1,21 +1,12 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { listInventory } from '../../services/api';
-import type { InventoryItemDto, PagedResultDto } from '../../services/api/dto';
+import { listAllInventory } from '../../services/api';
 import { useInventoryQuery } from './useInventoryQuery';
 
 jest.mock('../../services/api', () => ({
-  listInventory: jest.fn(),
+  listAllInventory: jest.fn(),
 }));
 
-const mockListInventory = listInventory as jest.MockedFunction<typeof listInventory>;
-
-const emptyPage: PagedResultDto<InventoryItemDto> = {
-  items: [],
-  page: 0,
-  size: 25,
-  totalItems: 0,
-  totalPages: 0,
-};
+const mockListAllInventory = listAllInventory as jest.MockedFunction<typeof listAllInventory>;
 
 const createOptions = (overrides: Partial<Parameters<typeof useInventoryQuery>[0]> = {}) => ({
   userId: 'user-1',
@@ -28,45 +19,38 @@ const createOptions = (overrides: Partial<Parameters<typeof useInventoryQuery>[0
 });
 
 beforeEach(() => {
-  mockListInventory.mockReset();
-  mockListInventory.mockResolvedValue(emptyPage);
+  mockListAllInventory.mockReset();
+  mockListAllInventory.mockResolvedValue([]);
 });
 
-test('loads the first page with the selected EB preference', async () => {
+test('loads all matching items with the selected EB preference', async () => {
   const options = createOptions({ selectedEbPreference: 'Central' });
   const { result } = renderHook(() => useInventoryQuery(options));
 
-  await waitFor(() => expect(result.current.currentResult).toEqual(emptyPage));
+  await waitFor(() => expect(result.current.loading).toBe(false));
 
   expect(result.current.filters.eb).toBe('Central');
-  expect(mockListInventory).toHaveBeenCalledWith(
-    expect.objectContaining({ eb: 'Central', page: 0, size: 25 }),
+  expect(mockListAllInventory).toHaveBeenCalledWith(
+    expect.objectContaining({ eb: 'Central' }),
     expect.objectContaining({ signal: expect.any(AbortSignal) }),
   );
-  expect(result.current.loading).toBe(false);
+  expect(result.current.items).toEqual([]);
 });
 
-test('resets pagination when filters change and clears all filters together', async () => {
+test('applies filters and clears them together', async () => {
   const { result } = renderHook(() => useInventoryQuery(createOptions()));
-  await waitFor(() => expect(mockListInventory).toHaveBeenCalledTimes(1));
-
-  act(() => result.current.setPage(2));
-  await waitFor(() => expect(mockListInventory).toHaveBeenLastCalledWith(
-    expect.objectContaining({ page: 2 }),
-    expect.anything(),
-  ));
+  await waitFor(() => expect(mockListAllInventory).toHaveBeenCalledTimes(1));
 
   act(() => result.current.changeFilter('q', 'capacete'));
-  await waitFor(() => expect(mockListInventory).toHaveBeenLastCalledWith(
-    expect.objectContaining({ q: 'capacete', page: 0 }),
+  await waitFor(() => expect(mockListAllInventory).toHaveBeenLastCalledWith(
+    expect.objectContaining({ q: 'capacete' }),
     expect.anything(),
   ));
-  expect(result.current.page).toBe(0);
   expect(result.current.hasFilters).toBe(true);
 
   act(() => result.current.clearFilters());
-  await waitFor(() => expect(mockListInventory).toHaveBeenLastCalledWith(
-    expect.objectContaining({ q: '', eb: '', page: 0 }),
+  await waitFor(() => expect(mockListAllInventory).toHaveBeenLastCalledWith(
+    expect.objectContaining({ q: '', eb: '' }),
     expect.anything(),
   ));
   expect(result.current.hasFilters).toBe(false);
@@ -94,28 +78,28 @@ test('persists selected EB changes through user preferences', async () => {
 
 test('reports inventory query failures', async () => {
   const failure = new Error('Inventário indisponível.');
-  mockListInventory.mockRejectedValue(failure);
+  mockListAllInventory.mockRejectedValue(failure);
   const options = createOptions();
   const { result } = renderHook(() => useInventoryQuery(options));
 
   await waitFor(() => expect(result.current.error).toBe(failure.message));
 
-  expect(result.current.currentResult).toBeNull();
+  expect(result.current.items).toEqual([]);
   expect(options.onError).toHaveBeenCalledWith(failure);
   expect(result.current.loading).toBe(false);
 });
 
 test('aborts a stale query when the filter changes', async () => {
-  mockListInventory.mockImplementation(() => new Promise(() => undefined));
+  mockListAllInventory.mockImplementation(() => new Promise(() => undefined));
   const { result, unmount } = renderHook(() => useInventoryQuery(createOptions()));
-  await waitFor(() => expect(mockListInventory).toHaveBeenCalledTimes(1));
-  const oldSignal = mockListInventory.mock.calls[0][1]?.signal;
+  await waitFor(() => expect(mockListAllInventory).toHaveBeenCalledTimes(1));
+  const oldSignal = mockListAllInventory.mock.calls[0][1]?.signal;
 
   act(() => result.current.changeFilter('q', 'ferramenta'));
-  await waitFor(() => expect(mockListInventory).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(mockListAllInventory).toHaveBeenCalledTimes(2));
 
   expect(oldSignal?.aborted).toBe(true);
-  const currentSignal = mockListInventory.mock.calls[1][1]?.signal;
+  const currentSignal = mockListAllInventory.mock.calls[1][1]?.signal;
   unmount();
   expect(currentSignal?.aborted).toBe(true);
 });

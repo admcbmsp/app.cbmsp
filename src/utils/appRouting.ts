@@ -2,27 +2,61 @@ import type { AppPage } from '../types/app';
 
 export type AppRoute = AppPage | 'login';
 
-const routablePages: AppRoute[] = ['login', 'dashboard', 'inventory', 'profile'];
+export interface AppRouteDetails {
+  catalogRecordId: string | null;
+  description: string;
+}
 
-const routeNameFromHash = (hash: string) => {
-  const [rawPath = ''] = hash.replace(/^#/, '').split('?');
-  return rawPath.replace(/^\/+|\/+$/g, '');
+const routablePages: AppRoute[] = ['login', 'dashboard', 'inventory', 'details', 'profile'];
+
+const hashParts = (hash: string) => {
+  const [rawPath = '', rawQuery = ''] = hash.replace(/^#/, '').split('?');
+  return {
+    routeName: rawPath.replace(/^\/+|\/+$/g, ''),
+    params: new URLSearchParams(rawQuery),
+  };
 };
 
-export const isValidAppRouteHash = (hash: string) =>
-  routablePages.includes(routeNameFromHash(hash) as AppRoute);
+export const getAppRouteDetails = (hash: string): AppRouteDetails | null => {
+  const { params } = hashParts(hash);
+  const catalogRecordId = params.get('catalogRecordId')?.trim() || null;
+  const description = params.get('description')?.trim() || '';
+  return catalogRecordId || description ? { catalogRecordId, description } : null;
+};
+
+export const isValidAppRouteHash = (hash: string) => {
+  const { routeName } = hashParts(hash);
+  return routablePages.includes(routeName as AppRoute);
+};
 
 export const parseAppRoute = (hash: string): AppRoute => {
-  const routeName = routeNameFromHash(hash);
-  return routablePages.includes(routeName as AppRoute)
-    ? routeName as AppRoute
-    : 'dashboard';
+  const { routeName } = hashParts(hash);
+  if (!routablePages.includes(routeName as AppRoute)) return 'dashboard';
+  if (routeName === 'details' && !getAppRouteDetails(hash)) return 'inventory';
+  return routeName as AppRoute;
 };
 
-export const getAppRouteHash = (route: AppRoute) => '#/'.concat(route);
+export const getAppRouteHash = (route: AppRoute, details?: AppRouteDetails | null) => {
+  const routePage: AppRoute = route === 'details' && !details ? 'inventory' : route;
+  const params = new URLSearchParams();
 
-export const updateAppRouteUrl = (route: AppRoute, replace = false) => {
-  const nextHash = getAppRouteHash(route);
+  if (routePage === 'details' && details) {
+    if (details.catalogRecordId) params.set('catalogRecordId', details.catalogRecordId);
+    if (details.description) params.set('description', details.description);
+  }
+
+  if (routePage === 'inventory' || routePage === 'details') {
+    const { params: currentParams } = hashParts(window.location.hash);
+    const unit = currentParams.get('unit');
+    if (unit) params.set('unit', unit);
+  }
+
+  const query = params.toString();
+  return `#/${routePage}${query ? `?${query}` : ''}`;
+};
+
+export const updateAppRouteUrl = (route: AppRoute, replace = false, details?: AppRouteDetails | null) => {
+  const nextHash = getAppRouteHash(route, details);
   if (window.location.hash === nextHash) return;
 
   if (replace) {

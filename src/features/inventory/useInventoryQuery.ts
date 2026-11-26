@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react';
-import { listInventory } from '../../services/api';
+import { listAllInventory } from '../../services/api';
 import type {
   ApiAppUserDto as AppUser,
   InventoryItemDto as InventoryItem,
-  PagedResultDto as PagedResult,
   UserPreferencesDto,
   UserPreferencesPatchDto,
 } from '../../services/api/dto';
@@ -51,14 +50,12 @@ export function useInventoryQuery({
     ...emptyFilters,
     eb: selectedEbPreference ?? '',
   }));
-  const [page, setPage] = useState(0);
-  const [result, setResult] = useState<PagedResult<InventoryItem> | null>(null);
+  const [items, setItems] = useState<InventoryItem[]>([]);
   const [loadedRole, setLoadedRole] = useState<AppUser['role'] | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const currentResult = loadedRole === userRole ? result : null;
-  const items = currentResult?.items ?? [];
+  const visibleItems = loadedRole === userRole ? items : [];
   const hasFilters = Object.values(filters).some(Boolean);
 
   useEffect(() => {
@@ -67,18 +64,18 @@ export function useInventoryQuery({
     const timer = window.setTimeout(() => {
       setLoading(true);
       setError('');
-      setResult(null);
+      setItems([]);
       setLoadedRole(null);
-      listInventory({ ...filters, page, size: 25 }, { signal: controller.signal })
+      listAllInventory(filters, { signal: controller.signal })
         .then((response) => {
           if (active) {
-            setResult(response);
+            setItems(response);
             setLoadedRole(userRole);
           }
         })
         .catch((failure: unknown) => {
           if (active && !controller.signal.aborted) {
-            setResult(null);
+            setItems([]);
             setLoadedRole(null);
             setError(errorText(failure));
             onError(failure);
@@ -94,7 +91,7 @@ export function useInventoryQuery({
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [filters, page, refreshKey, userId, userRole, onError]);
+  }, [filters, refreshKey, userId, userRole, onError]);
 
   useEffect(() => {
     const eb = selectedEbPreference ?? '';
@@ -122,20 +119,23 @@ export function useInventoryQuery({
         default: return current;
       }
     });
-    setPage(0);
+    setLoading(true);
+    setError('');
+    setItems([]);
+    setLoadedRole(null);
   };
 
   const clearFilters = () => {
     setFilters(emptyFilters);
-    setPage(0);
+    setLoading(true);
+    setError('');
+    setItems([]);
+    setLoadedRole(null);
   };
 
   return {
     filters,
-    page,
-    setPage,
-    currentResult,
-    items,
+    items: visibleItems,
     loading,
     error,
     hasFilters,

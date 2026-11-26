@@ -67,6 +67,10 @@ export interface InventoryPageProps {
   reject: (item: InventoryItem) => void;
   create: () => void;
   exportPage: (items: InventoryItem[], keys: ColumnKey[]) => void;
+  selectedCatalogRecordId: string | null;
+  selectedCatalogDescription: string | null;
+  openCatalogItem: (catalogRecordId: string, description: string) => void;
+  backToInventory: () => void;
 }
 
 export interface ItemModalProps {
@@ -76,11 +80,6 @@ export interface ItemModalProps {
   save: (payload: InventoryWritePayload, item: InventoryItem | null) => Promise<void>;
   onApiError: (error: unknown) => void;
   onToast?: (toast: ToastMessage) => void;
-}
-
-export interface InventoryPageSummary {
-  count: number;
-  states: Partial<Record<ItemState, number>>;
 }
 
 export interface StatusBadgeProps {
