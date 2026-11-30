@@ -20,6 +20,7 @@ import { ProfileUnitSelect } from '../profile/ProfileUnitSelect';
 import type { InventoryLayoutSnapshot } from './InventoryViewTemplates';
 import { NullableOperational, NullableState, StatusBadge } from './InventoryStatusBadges';
 import { useInventoryQuery } from './useInventoryQuery';
+import { getAppRouteStatus, updateAppRouteUrl } from '../../utils/appRouting';
 
 interface InventoryGroup {
   catalogRecordId: string;
@@ -131,7 +132,7 @@ const itemStatusMobileChipTones: Record<ItemStatus, MobileChipTone> = {
 const inventoryGroupColumns: DynamicDataTableColumn<InventoryGroup, InventoryGroupColumnKey>[] = [
   {
     key: 'description',
-    label: 'Item',
+    label: 'Tipo de bem',
     align: 'start',
     locked: true,
     sortValue: (group) => group.name,
@@ -139,7 +140,7 @@ const inventoryGroupColumns: DynamicDataTableColumn<InventoryGroup, InventoryGro
   },
   {
     key: 'total',
-    label: 'Total',
+    label: 'Bens',
     numeric: true,
     mobileChipTone: 'primary',
     sortValue: (group) => group.items.length,
@@ -181,7 +182,6 @@ export function InventoryPage({
   approve,
   reject,
   create,
-  exportPage,
   selectedCatalogRecordId,
   selectedCatalogDescription,
   openCatalogItem,
@@ -201,7 +201,11 @@ export function InventoryPage({
     refreshKey,
     onError,
   });
-  const [multiFilters, setMultiFilters] = useState<MultiFilters>(emptyMultiFilters);
+  const initialRouteStatus = getAppRouteStatus(window.location.hash);
+  const [multiFilters, setMultiFilters] = useState<MultiFilters>(() => ({
+    ...emptyMultiFilters,
+    statuses: initialRouteStatus ? [initialRouteStatus] : [],
+  }));
   const [columnsVisible, setColumnsVisible] = useState(() =>
     resolveVisibleColumns(preferences.tables?.inventory?.visibleColumns),
   );
@@ -209,14 +213,20 @@ export function InventoryPage({
   const [groupColumnsVisible, setGroupColumnsVisible] = useState<InventoryGroupColumnKey[]>(() => [...defaultGroupColumns]);
   const [groupColumnControlTarget, setGroupColumnControlTarget] = useState<HTMLDivElement | null>(null);
   const [detailColumnControlTarget, setDetailColumnControlTarget] = useState<HTMLDivElement | null>(null);
-  const [detailFilters, setDetailFilters] = useState<DetailFilters>(emptyDetailFilters);
+  const [detailFilters, setDetailFilters] = useState<DetailFilters>(() => ({
+    ...emptyDetailFilters,
+    status: initialRouteStatus ?? '',
+  }));
   const [queriedDetailItems, setQueriedDetailItems] = useState<InventoryItem[]>([]);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState('');
   const filterToggleId = 'inventory-filter-options';
 
   useEffect(() => {
-    setDetailFilters(emptyDetailFilters);
+    setDetailFilters({
+      ...emptyDetailFilters,
+      status: getAppRouteStatus(window.location.hash) ?? '',
+    });
   }, [selectedCatalogRecordId]);
 
   const groups = useMemo(() => {
@@ -236,7 +246,7 @@ export function InventoryPage({
       const key = catalogGroupKey(item.catalogRecordId, item.type);
       const current = grouped.get(key) ?? {
         catalogRecordId: key,
-        name: item.type || item.description || 'Item sem nome',
+        name: item.type || item.description || 'Bem sem nome',
         category: item.catalogCategory ?? null,
         items: [],
       };
@@ -250,6 +260,11 @@ export function InventoryPage({
 
   const filteredItems = useMemo(() => groups.flatMap((group) => group.items), [groups]);
   const isDetailView = selectedCatalogRecordId !== null || selectedCatalogDescription !== null;
+  useEffect(() => {
+    if (isDetailView) return;
+    const routeStatus = multiFilters.statuses.length === 1 ? multiFilters.statuses[0] : null;
+    updateAppRouteUrl('inventory', true, null, routeStatus);
+  }, [isDetailView, multiFilters.statuses]);
   const selectedGroup = useMemo(() => {
     if (!selectedCatalogRecordId) {
       return groups.find((group) => group.name === selectedCatalogDescription) ?? null;
@@ -260,7 +275,7 @@ export function InventoryPage({
     return firstItem
       ? {
           catalogRecordId: selectedCatalogRecordId,
-          name: firstItem.type || firstItem.description || 'Item sem nome',
+          name: firstItem.type || firstItem.description || 'Bem sem nome',
           category: firstItem.catalogCategory ?? null,
           items: selectedItems,
         }
@@ -327,8 +342,6 @@ export function InventoryPage({
     quantidade: makeFilterOptions(baseDetailItems.map((item) => item.quantidade), (value) => formatQuantity(Number(value))),
     state: makeFilterOptions(baseDetailItems.map((item) => item.state), (value) => stateLabels[value as ItemState]),
   }), [baseDetailItems]);
-  const displayedItems = isDetailView ? detailItems : filteredItems;
-  const exportColumnKeys = isDetailView ? columnsVisible.filter((key) => key !== 'type') : columnsVisible;
   const pageLoading = isDetailView ? detailLoading : loading;
   const pageError = isDetailView ? detailError : error;
 
@@ -408,32 +421,32 @@ export function InventoryPage({
     },
     {
       key: 'catalogCategory',
-      label: 'Tipo',
+      label: 'Categoria',
       align: 'start',
       sortValue: (item) => item.catalogCategory ?? '',
       renderCell: (item) => dash(item.catalogCategory),
     },
-    { key: 'uuid', label: 'UUID', sortValue: (item) => item.uuid, renderCell: (item) => <span className="font-mono text-[11px]">{item.uuid}</span> },
+    { key: 'uuid', label: 'Código interno', sortValue: (item) => item.uuid, renderCell: (item) => <span className="font-mono text-[11px]">{item.uuid}</span> },
     { key: 'sgb', label: 'SGB', sortValue: (item) => item.sgb, renderCell: (item) => dash(item.sgb) },
     { key: 'eb', label: 'EB', sortValue: (item) => item.eb, renderCell: (item) => dash(item.eb) },
-    { key: 'internalLocation', label: 'Localização interna', align: 'start', sortValue: (item) => item.locationEntity?.path ?? item.internalLocation, renderCell: (item) => dash(item.locationEntity?.path ?? item.internalLocation) },
-    { key: 'state', label: 'Estado', sortValue: (item) => item.state, renderCell: (item) => <NullableState state={item.state} /> },
-    { key: 'operationalStatus', label: 'Operação', sortValue: (item) => item.operationalStatus, mobileChipTone: 'success', renderCell: (item) => <NullableOperational status={item.operationalStatus} /> },
-    { key: 'quantidade', label: 'Quantidade visível', numeric: true, sortValue: (item) => item.quantidade, renderCell: (item) => formatQuantity(item.quantidade) },
+    { key: 'internalLocation', label: 'Localização', align: 'start', sortValue: (item) => item.locationEntity?.path ?? item.internalLocation, renderCell: (item) => dash(item.locationEntity?.path ?? item.internalLocation) },
+    { key: 'state', label: 'Condição', sortValue: (item) => item.state, renderCell: (item) => <NullableState state={item.state} /> },
+    { key: 'operationalStatus', label: 'Situação de uso', sortValue: (item) => item.operationalStatus, mobileChipTone: 'success', renderCell: (item) => <NullableOperational status={item.operationalStatus} /> },
+    { key: 'quantidade', label: 'Quantidade', numeric: true, sortValue: (item) => item.quantidade, renderCell: (item) => formatQuantity(item.quantidade) },
     { key: 'valor', label: 'Valor estimado', numeric: true, sortValue: (item) => item.valor, renderCell: (item) => item.valor === null ? '—' : formatCurrency(item.valor) },
-    { key: 'status', label: 'Cadastro', sortValue: (item) => item.status, mobileChipTone: 'neutral', renderCell: (item) => <StatusBadge status={item.status} /> },
+    { key: 'status', label: 'Situação do cadastro', sortValue: (item) => item.status, mobileChipTone: 'neutral', renderCell: (item) => <StatusBadge status={item.status} /> },
     { key: 'lastTimeTouched', label: 'Última movimentação', sortValue: (item) => item.lastTimeTouched, renderCell: (item) => formatDate(item.lastTimeTouched) },
   ], []);
 
   const getItemActions = (item: InventoryItem): TableAction[] => [
     { key: 'history', label: 'Ver histórico', icon: 'history', onSelect: () => openHistory(item) },
     ...(canEditItem(user.role)
-      ? [{ key: 'edit', label: 'Editar item', icon: 'edit' as const, onSelect: () => edit(item) }]
+      ? [{ key: 'edit', label: 'Editar bem', icon: 'edit' as const, onSelect: () => edit(item) }]
       : []),
     ...(user.role === 'adm' && item.status === 'pending'
       ? [
-          { key: 'approve', label: 'Aprovar item', icon: 'check' as const, tone: 'success' as const, onSelect: () => approve(item) },
-          { key: 'reject', label: 'Rejeitar item', icon: 'close' as const, tone: 'danger' as const, onSelect: () => reject(item) },
+          { key: 'approve', label: 'Aprovar cadastro', icon: 'check' as const, tone: 'success' as const, onSelect: () => approve(item) },
+          { key: 'reject', label: 'Não aprovar cadastro', icon: 'close' as const, tone: 'danger' as const, onSelect: () => reject(item) },
         ]
       : []),
   ];
@@ -486,32 +499,22 @@ export function InventoryPage({
     <>
       <section className="mb-5 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <p className="mb-1 hidden text-xs font-bold uppercase tracking-[0.18em] text-primary sm:block">Consulta de ativos</p>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-950 sm:text-3xl">Consulta de Ativos</h1>
+          <p className="mb-1 hidden text-xs font-bold uppercase tracking-[0.18em] text-primary sm:block">Inventário</p>
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-950 sm:text-3xl">Inventário de bens</h1>
           {isDetailView ? (
             <p className="mt-2 hidden max-w-2xl text-sm text-slate-500 sm:block">
-              Bens físicos de{' '}
+              Bens do tipo{' '}
               <span className="font-semibold text-primary">
-                {selectedCatalogDescription || selectedGroup?.name || 'item cadastrado'}
+                {selectedCatalogDescription || selectedGroup?.name || 'tipo selecionado'}
               </span>.
             </p>
           ) : (
             <p className="mt-2 hidden max-w-2xl text-sm text-slate-500 sm:block">
-              Consulte os totais por descrição e abra um item para ver seus patrimônios.
+              Consulte os bens por tipo e abra um grupo para ver os detalhes de cada bem.
             </p>
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            aria-label="Exportar inventário"
-            title="Exportar inventário"
-            onClick={() => exportPage(displayedItems, exportColumnKeys)}
-            disabled={!displayedItems.length || pageLoading}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-md bg-slate-900 text-white transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <Icon name="download" className="h-4 w-4" />
-          </button>
           <InventoryViewTemplates
             userId={user.id}
             snapshot={layoutSnapshot}
@@ -521,7 +524,7 @@ export function InventoryPage({
           {canCreateItems(user.role) && (
             <Button onClick={create} className="min-h-10">
               <Icon name="plus" className="h-4 w-4" />
-              Novo item
+              Cadastrar bem
             </Button>
           )}
         </div>
@@ -534,17 +537,17 @@ export function InventoryPage({
               <Icon name="search" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
                 id="inventory-q"
-                aria-label="Cadastro/registro"
+                aria-label="Buscar tipo de bem"
                 list="inventory-catalog-suggestions"
                 maxLength={200}
                 value={filters.q}
                 onChange={(event) => change('q', event.target.value)}
-                placeholder="Buscar pelo cadastro/registro..."
+                placeholder="Buscar por tipo de bem..."
                 className="h-10 w-full rounded-md border border-slate-200 bg-white pl-10 pr-3 text-sm text-slate-700 outline-none placeholder:text-slate-400 focus:border-primary focus:ring-2 focus:ring-[var(--color-focus)]"
               />
               <datalist id="inventory-catalog-suggestions">
                 {suggestions.map(([catalogName, count]) => (
-                  <option key={catalogName} value={catalogName} label={`${count} bem(ns)`} />
+                  <option key={catalogName} value={catalogName} label={`${count} ${count === 1 ? 'bem' : 'bens'}`} />
                 ))}
               </datalist>
             </div>
@@ -563,28 +566,28 @@ export function InventoryPage({
               <div ref={setGroupColumnControlTarget} className="shrink-0" />
               <FilterDropdown
                 id="inventory-type-filter"
-                label="Tipo"
+                label="Categoria"
                 options={availableTypes.map((value) => ({ value, label: value }))}
                 selectedValues={multiFilters.types}
                 onChange={(values) => updateMultiFilter('types', values)}
               />
               <FilterDropdown
                 id="inventory-status-filter"
-                label="Cadastro"
+                label="Situação do cadastro"
                 options={visibleStatuses.map((value) => ({ value, label: statusLabels[value] }))}
                 selectedValues={multiFilters.statuses}
                 onChange={(values) => updateMultiFilter('statuses', values)}
               />
               <FilterDropdown
                 id="inventory-state-filter"
-                label="Estado"
+                label="Condição"
                 options={states.map((value) => ({ value, label: stateLabels[value] }))}
                 selectedValues={multiFilters.states}
                 onChange={(values) => updateMultiFilter('states', values)}
               />
               <FilterDropdown
                 id="inventory-operational-filter"
-                label="Operação"
+                label="Situação de uso"
                 options={operationalStatuses.map((value) => ({ value, label: operationalStatusLabels[value] }))}
                 selectedValues={multiFilters.operationalStatuses}
                 onChange={(values) => updateMultiFilter('operationalStatuses', values)}
@@ -604,8 +607,8 @@ export function InventoryPage({
               <h2 className="text-sm font-semibold text-slate-950">Bens cadastrados</h2>
               <p className="mt-1 text-xs text-slate-500">
                 {pageLoading
-                  ? 'Consultando inventário…'
-                  : formatQuantity(groups.length) + " descrição(ões) · " + formatQuantity(filteredItems.length) + " patrimônio(s) filtrado(s) de " + formatQuantity(items.length) + " visível(is)."}
+                  ? 'Carregando inventário…'
+                  : `${formatQuantity(groups.length)} ${groups.length === 1 ? 'tipo' : 'tipos'} de bem · ${formatQuantity(filteredItems.length)} ${filteredItems.length === 1 ? 'bem encontrado' : 'bens encontrados'} de ${formatQuantity(items.length)} no total.`}
               </p>
             </div>
           )}
@@ -620,45 +623,45 @@ export function InventoryPage({
               disabled={false}
               required={false}
               placeholder="Todas as EBs"
-              description="Digite ao menos 3 caracteres para buscar uma EB."
+              description="Digite pelo menos 3 letras para localizar uma EB."
               className="relative"
               onChange={(value) => updateDetailFilter('eb', value)}
               onSelectionPendingChange={() => undefined}
               onApiError={onError}
             />
             <SelectField
-              label="Operação"
+              label="Situação de uso"
               value={detailFilters.operationalStatus}
               onChange={(event) => updateDetailFilter('operationalStatus', event.target.value)}
-              placeholder="Todas"
+              placeholder="Todas as situações"
               options={detailFilterOptions.operationalStatus}
             />
             <SelectField
-              label="Cadastro"
+              label="Situação do cadastro"
               value={detailFilters.status}
               onChange={(event) => updateDetailFilter('status', event.target.value)}
-              placeholder="Todos"
+              placeholder="Todas as situações"
               options={detailFilterOptions.status}
             />
             <SelectField
               label="Última movimentação"
               value={detailFilters.lastTimeTouched}
               onChange={(event) => updateDetailFilter('lastTimeTouched', event.target.value)}
-              placeholder="Todas"
+              placeholder="Todas as datas"
               options={detailFilterOptions.lastTimeTouched}
             />
             <SelectField
-              label="Quantidade visível"
+              label="Quantidade"
               value={detailFilters.quantidade}
               onChange={(event) => updateDetailFilter('quantidade', event.target.value)}
-              placeholder="Todas"
+              placeholder="Todas as quantidades"
               options={detailFilterOptions.quantidade}
             />
             <SelectField
-              label="Estado"
+              label="Condição"
               value={detailFilters.state}
               onChange={(event) => updateDetailFilter('state', event.target.value)}
-              placeholder="Todos"
+              placeholder="Todas as condições"
               options={detailFilterOptions.state}
             />
             <div className="flex flex-wrap items-center justify-end gap-2 sm:col-span-2 xl:col-span-3">
@@ -674,7 +677,7 @@ export function InventoryPage({
 
         {!isDetailView ? (
           <DynamicDataTable<InventoryGroup, InventoryGroupColumnKey>
-            ariaLabel="Patrimônios por descrição"
+            ariaLabel="Bens por tipo"
             rows={groups}
             columns={inventoryGroupColumns}
             mobileCardLayout="summary-chips"
@@ -683,22 +686,22 @@ export function InventoryPage({
             onVisibleColumnKeysChange={setGroupColumnsVisible}
             columnControlTarget={groupColumnControlTarget}
             getRowKey={(group) => group.catalogRecordId}
-            getRowLabel={(group) => `Abrir patrimônios de ${group.name}`}
+            getRowLabel={(group) => `Ver bens do tipo ${group.name}`}
             onRowClick={openGroup}
             getActionMenuLabel={(group) => `Ações para ${group.name}`}
             getActions={(group): TableAction[] => [{
               key: 'open',
-              label: 'Abrir patrimônios',
+              label: 'Ver bens',
               icon: 'eye',
               onSelect: () => openGroup(group),
             }]}
             emptyState={loading
-              ? <p className="p-8 text-center text-sm text-slate-500">Consultando inventário…</p>
-              : <p className="p-8 text-center text-sm text-slate-500">Nenhum cadastro encontrado. Ajuste a busca ou os filtros.</p>}
+              ? <p className="p-8 text-center text-sm text-slate-500">Carregando inventário…</p>
+              : <p className="p-8 text-center text-sm text-slate-500">Nenhum bem encontrado. Tente mudar a busca ou os filtros.</p>}
           />
         ) : (
           <DynamicDataTable<InventoryItem, ColumnKey>
-            ariaLabel="Bens físicos do cadastro selecionado"
+            ariaLabel="Bens do tipo selecionado"
             rows={detailItems}
             columns={detailTableColumns}
             visibleColumnKeys={columnsVisible}
@@ -706,20 +709,20 @@ export function InventoryPage({
             onVisibleColumnKeysChange={setColumnsVisible}
             getRowKey={(item) => item.uuid}
             getRowLabel={(item) => `${item.description || item.type} · ${dash(item.nrPatrimonio)}`}
-            getActionMenuLabel={(item) => `Ações do bem ${item.nrPatrimonio || item.uuid}`}
+            getActionMenuLabel={(item) => `Ações para ${item.description || item.type}`}
             getActions={getItemActions}
             pagination
             mobileCardLayout="detail-grid"
             columnControlTarget={detailColumnControlTarget}
             emptyState={detailLoading
-              ? <p className="p-8 text-center text-sm text-slate-500">Consultando inventário…</p>
-              : <p className="p-8 text-center text-sm text-slate-500">{hasDetailFilters ? 'Nenhum bem corresponde aos filtros selecionados.' : 'Nenhum bem físico encontrado para este cadastro.'}</p>}
+              ? <p className="p-8 text-center text-sm text-slate-500">Carregando inventário…</p>
+              : <p className="p-8 text-center text-sm text-slate-500">{hasDetailFilters ? 'Nenhum bem corresponde aos filtros selecionados.' : 'Nenhum bem encontrado para este tipo.'}</p>}
           />
         )}
       </section>
 
       <div className="sr-only" aria-live="polite">
-        {isDetailView ? `${detailItems.length} bens físicos` : `${groups.length} itens cadastrados`}
+        {isDetailView ? `${detailItems.length} bens` : `${groups.length} tipos de bem`}
       </div>
 
     </>

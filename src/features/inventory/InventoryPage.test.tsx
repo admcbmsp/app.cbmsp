@@ -31,7 +31,6 @@ test('searches only catalog registrations and leaves physical fields for the det
       approve={jest.fn()}
       reject={jest.fn()}
       create={jest.fn()}
-      exportPage={jest.fn()}
       selectedCatalogRecordId={null}
       selectedCatalogDescription={null}
       openCatalogItem={jest.fn()}

@@ -180,7 +180,7 @@ export function InventoryViewTemplates({ userId, snapshot, onApply, autoApplyDef
     } catch {
       setLayouts([]);
       setDefaultId(null);
-      setLoadError('Não foi possível acessar os layouts locais neste navegador.');
+      setLoadError('Não foi possível acessar as visualizações salvas neste navegador.');
     }
     setLoadedUserId(userId);
   }, [userId]);
@@ -222,7 +222,7 @@ export function InventoryViewTemplates({ userId, snapshot, onApply, autoApplyDef
       window.localStorage.setItem(currentKey(userId), JSON.stringify(nextLayouts));
       window.localStorage.setItem(`${currentKey(userId)}:default`, nextDefaultId ?? '');
     } catch {
-      setLoadError('Não foi possível salvar os layouts neste navegador.');
+      setLoadError('Não foi possível salvar as visualizações neste navegador.');
     }
   };
 
@@ -254,7 +254,7 @@ export function InventoryViewTemplates({ userId, snapshot, onApply, autoApplyDef
   };
 
   const renameLayout = (layout: SavedInventoryLayout) => {
-    const result = window.prompt('Nome do layout', layout.name);
+    const result = window.prompt('Nome da visualização', layout.name);
     const name = result?.trim().slice(0, 60);
     if (!name) return;
     persist(layouts.map((entry) => entry.id === layout.id
@@ -276,39 +276,39 @@ export function InventoryViewTemplates({ userId, snapshot, onApply, autoApplyDef
       <button
         ref={triggerRef}
         type="button"
-        aria-label="Layouts salvos"
+        aria-label="Visualizações salvas"
         aria-expanded={isOpen}
         aria-haspopup="dialog"
         onClick={() => setIsOpen((current) => !current)}
         className="inline-flex h-10 items-center gap-2 rounded-md border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
       >
         <Icon name="dashboard" className="h-4 w-4" />
-        Layout
+        Visualizações
         {layouts.length > 0 && <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-500">{layouts.length}</span>}
       </button>
 
       {isOpen && loadedUserId === userId && (
-        <section role="dialog" aria-label="Layouts salvos" className="absolute right-0 top-[calc(100%+0.5rem)] z-50 flex max-h-[min(75vh,42rem)] w-80 max-w-[calc(100vw-1rem)] flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xl">
+        <section role="dialog" aria-label="Visualizações salvas" className="absolute right-0 top-[calc(100%+0.5rem)] z-50 flex max-h-[min(75vh,42rem)] w-80 max-w-[calc(100vw-1rem)] flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xl">
           <header className="flex items-start justify-between gap-3 border-b border-slate-100 px-4 py-3">
             <div>
-              <h2 className="text-sm font-semibold text-slate-900">Layouts salvos</h2>
-              <p className="mt-0.5 text-xs text-slate-500">Filtros e colunas neste navegador</p>
+              <h2 className="text-sm font-semibold text-slate-900">Visualizações salvas</h2>
+              <p className="mt-0.5 text-xs text-slate-500">Filtros e colunas salvos neste navegador</p>
             </div>
-            <button type="button" aria-label="Fechar layouts" onClick={() => setIsOpen(false)} className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700">
+            <button type="button" aria-label="Fechar visualizações" onClick={() => setIsOpen(false)} className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700">
               <Icon name="close" className="h-4 w-4" />
             </button>
           </header>
 
           <div className="min-h-0 flex-1 overflow-y-auto p-3">
             <form onSubmit={saveNewLayout} className="rounded-md bg-slate-50 p-3">
-              <label htmlFor="inventory-layout-name" className="mb-1.5 block text-xs font-semibold text-slate-700">Salvar o layout atual</label>
+              <label htmlFor="inventory-layout-name" className="mb-1.5 block text-xs font-semibold text-slate-700">Salvar a visualização atual</label>
               <div className="flex gap-2">
                 <input
                   id="inventory-layout-name"
                   value={newName}
                   maxLength={60}
                   onChange={(event) => setNewName(event.target.value)}
-                  placeholder="Nome do layout"
+                  placeholder="Nome da visualização"
                   className="h-9 min-w-0 flex-1 rounded-md border border-slate-200 bg-white px-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-[var(--color-focus)]"
                 />
                 <Button type="submit" disabled={!newName.trim()} className="min-h-9 px-3 text-xs">Salvar</Button>
@@ -317,7 +317,7 @@ export function InventoryViewTemplates({ userId, snapshot, onApply, autoApplyDef
 
             {loadError && <p role="alert" className="mt-3 rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800">{loadError}</p>}
             {layouts.length === 0 ? (
-              <p className="px-2 py-5 text-center text-sm text-slate-500">Nenhum layout salvo ainda.</p>
+              <p className="px-2 py-5 text-center text-sm text-slate-500">Nenhuma visualização salva ainda.</p>
             ) : (
               <ul className="mt-3 space-y-2">
                 {layouts.map((layout) => (
@@ -325,14 +325,14 @@ export function InventoryViewTemplates({ userId, snapshot, onApply, autoApplyDef
                     <button type="button" onClick={() => applyLayout(layout)} className="block w-full rounded text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
                       <span className="block truncate text-sm font-semibold text-slate-800">{layout.name}</span>
                       <span className="mt-1 block text-[11px] text-slate-400">
-                        Atualizado {dateLabel(layout.updatedAt)} · {layout.snapshot.detailColumns.length} coluna(s)
+                        Atualizada em {dateLabel(layout.updatedAt)} · {layout.snapshot.detailColumns.length} colunas
                       </span>
                       {defaultId === layout.id && <span className="mt-1 inline-flex rounded bg-[var(--color-hover)] px-2 py-0.5 text-[10px] font-semibold text-primary">Abre automaticamente</span>}
                     </button>
                     <div className="mt-2 flex flex-wrap gap-1 border-t border-slate-100 pt-2">
                       <button type="button" onClick={() => applyLayout(layout)} className="rounded bg-[var(--color-hover)] px-2 py-1 text-xs font-semibold text-primary hover:opacity-80">Aplicar</button>
-                      {defaultId !== layout.id && <button type="button" onClick={() => persist(layouts, layout.id)} className="rounded px-2 py-1 text-xs text-slate-600 hover:bg-slate-100">Definir padrão</button>}
-                      <button type="button" onClick={() => updateLayout(layout)} className="rounded px-2 py-1 text-xs text-slate-600 hover:bg-slate-100">Atualizar</button>
+                      {defaultId !== layout.id && <button type="button" onClick={() => persist(layouts, layout.id)} className="rounded px-2 py-1 text-xs text-slate-600 hover:bg-slate-100">Usar como padrão</button>}
+                      <button type="button" onClick={() => updateLayout(layout)} className="rounded px-2 py-1 text-xs text-slate-600 hover:bg-slate-100">Salvar alterações</button>
                       <button type="button" onClick={() => renameLayout(layout)} className="rounded px-2 py-1 text-xs text-slate-600 hover:bg-slate-100">Renomear</button>
                       <button type="button" onClick={() => setDeleteId(layout.id)} className="rounded px-2 py-1 text-xs text-rose-700 hover:bg-rose-50">Excluir</button>
                     </div>

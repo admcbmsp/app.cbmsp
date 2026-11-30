@@ -33,10 +33,10 @@ export function ListPaginationFooter({
   return (
     <footer className="mt-2 flex flex-row flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11px] text-muted-foreground sm:gap-3 sm:text-xs">
       <div className="flex min-w-0 items-center gap-1.5 sm:gap-3">
-        <label htmlFor={pageSizeId} className="hidden font-medium text-foreground sm:inline">Itens por página</label>
+        <label htmlFor={pageSizeId} className="hidden font-medium text-foreground sm:inline">Bens por página</label>
         <select
           id={pageSizeId}
-          aria-label={`Itens por página da ${ariaLabel}`}
+          aria-label="Bens por página"
           value={pageSize}
           onChange={(event) => onPageSizeChange(Number(event.target.value) as PaginationPageSize)}
           className="h-8 rounded-md border border-line bg-card px-2 text-xs text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:h-9 sm:px-2.5 sm:text-sm"
@@ -44,10 +44,10 @@ export function ListPaginationFooter({
           {PAGE_SIZE_OPTIONS.map((size) => <option key={size} value={size}>{size}</option>)}
         </select>
         <span className="sm:hidden" aria-live="polite">
-          {firstItem}–{lastItem} de {totalItems}
+          {firstItem}–{lastItem} de {totalItems} {totalItems === 1 ? 'bem' : 'bens'}
         </span>
         <span className="hidden sm:inline" aria-live="polite">
-          Mostrando {firstItem}–{lastItem} de {totalItems} {totalItems === 1 ? 'registro' : 'registros'}
+          Mostrando {firstItem}–{lastItem} de {totalItems} {totalItems === 1 ? 'bem' : 'bens'}
         </span>
       </div>
 

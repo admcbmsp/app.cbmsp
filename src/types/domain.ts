@@ -10,16 +10,16 @@ export type OperationalStatus = 'operacional' | 'em-manutencao' | 'inservivel' |
 export type InventoryHistoryAction = 'created' | 'edited' | 'approved' | 'rejected' | 'moved' | 'deactivated';
 
 export const roleLabels: Record<UserRole, string> = {
-  reader: 'Leitor',
+  reader: 'Consulta',
   almoxarife: 'Almoxarife',
   adm: 'Administrador',
 };
 
 export const statusLabels: Record<ItemStatus, string> = {
   active: 'Ativo',
-  deactivated: 'Desativado',
-  pending: 'Pendente',
-  rejected: 'Rejeitado',
+  deactivated: 'Inativo',
+  pending: 'Aguardando aprovação',
+  rejected: 'Não aprovado',
 };
 
 export const stateLabels: Record<ItemState, string> = {
@@ -31,7 +31,7 @@ export const stateLabels: Record<ItemState, string> = {
 export const operationalStatusLabels: Record<OperationalStatus, string> = {
   operacional: 'Operacional',
   'em-manutencao': 'Em manutenção',
-  inservivel: 'Inservível',
+  inservivel: 'Fora de uso',
   'em-transito': 'Em trânsito (FMM)',
 };
 

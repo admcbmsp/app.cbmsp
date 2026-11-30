@@ -131,7 +131,7 @@ function App() {
     }
     if (authReady && !session && !isSupabaseConfigured) {
       setToast({
-        message: 'Configure REACT_APP_SUPABASE_URL e REACT_APP_SUPABASE_ANON_KEY em .env.local.',
+        message: 'O acesso ao sistema ainda não está configurado. Avise o suporte.',
         tone: 'warning',
       });
     }
@@ -165,7 +165,7 @@ function App() {
       return saved;
     } catch (error) {
       handleApiError(error);
-      setToast({ message: `Não foi possível salvar a preferência. ${errorText(error)}`, tone: 'error' });
+      setToast({ message: errorText(error), tone: 'error' });
       throw error;
     }
   }, [handleApiError, session?.id]);
@@ -210,7 +210,7 @@ function App() {
   const exportCompleted = useCallback((message: string) => {
     showToast({ message, tone: 'success' });
   }, [showToast]);
-  const { items: exportItems, loading: exportLoading, prepare: prepareExport, close: closeExport, exportAll, exportPage } = useInventoryExport({
+  const { items: exportItems, loading: exportLoading, prepare: prepareExport, close: closeExport, exportAll } = useInventoryExport({
     onError: exportError,
     onExported: exportCompleted,
   });
@@ -249,6 +249,11 @@ function App() {
     setSelectedCatalogItem(null);
     updateAppRouteUrl(nextPage);
   }, [session]);
+  const navigateToPendingApprovals = useCallback(() => {
+    setPage('inventory');
+    setSelectedCatalogItem(null);
+    updateAppRouteUrl('inventory', false, null, 'pending');
+  }, []);
   const openCatalogItem = useCallback((catalogRecordId: string, description: string) => {
     const nextCatalogItem = { catalogRecordId, description };
     setSelectedCatalogItem(nextCatalogItem);
@@ -273,13 +278,18 @@ function App() {
     setHistoryItem(null);
     changed();
     setToast({
-      message: item ? 'Registro atualizado com sucesso.' : `Item cadastrado como ${session?.role === 'adm' ? 'ativo' : 'pendente'}.`,
+      message: item
+        ? 'Bem atualizado com sucesso.'
+        : session?.role === 'adm'
+          ? 'Bem cadastrado com sucesso.'
+          : 'Cadastro enviado para aprovação do administrador.',
       tone: 'success',
     });
   };
 
   const saveProfile = async (values: ProfileFormValues) => {
     if (!session) throw new Error('Entre novamente para atualizar seu perfil.');
+    const completingInitialProfile = !isAppProfileReady(session);
     setProfileSaving(true);
     try {
       const updatedProfile = await updateMyProfile({
@@ -293,7 +303,12 @@ function App() {
         ...updatedProfile,
         preferences: updatedProfile.preferences ?? session.preferences,
       });
-      setToast({ message: 'Perfil atualizado com sucesso.', tone: 'success' });
+      if (completingInitialProfile && isAppProfileReady(updatedProfile)) {
+        const destination = canAccessDashboard(updatedProfile.role) ? 'dashboard' : 'inventory';
+        setPage(destination);
+        updateAppRouteUrl(destination, true);
+      }
+      setToast({ message: 'Seus dados foram atualizados.', tone: 'success' });
     } finally {
       setProfileSaving(false);
     }
@@ -306,7 +321,9 @@ function App() {
       setHistoryItem(null);
       changed();
       setToast({
-        message: action === 'approve' ? 'Patrimônio aprovado.' : 'Patrimônio rejeitado.',
+        message: action === 'approve'
+          ? 'Cadastro aprovado. O bem já está disponível no inventário.'
+          : 'Cadastro não aprovado.',
         tone: action === 'approve' ? 'success' : 'info',
       });
     } catch (error) {
@@ -344,6 +361,7 @@ function App() {
             items={dashboardRole === session.role ? dashboardItems : []}
             loading={dashboardLoading || dashboardRole !== session.role}
             navigate={navigate}
+            onViewPendingApprovals={navigateToPendingApprovals}
             openHistory={setHistoryItem}
             approve={(item) => { void review(item, 'approve'); }}
             reject={(item) => { void review(item, 'reject'); }}
@@ -362,7 +380,6 @@ function App() {
             approve={(item) => { void review(item, 'approve'); }}
             reject={(item) => { void review(item, 'reject'); }}
             create={() => setModal({ mode: 'create' })}
-            exportPage={exportPage}
             selectedCatalogRecordId={selectedCatalogItem?.catalogRecordId ?? null}
             selectedCatalogDescription={selectedCatalogItem?.description || null}
             openCatalogItem={openCatalogItem}
@@ -379,7 +396,7 @@ function App() {
       onApiError={reportError}
       onToast={showToast}
     />}
-    {exportLoading && <div role="status" className="fixed bottom-5 right-5 z-50 rounded-xl bg-slate-950 px-4 py-3 text-sm text-white shadow-xl">Carregando todas as páginas…</div>}
+    {exportLoading && <div role="status" className="fixed bottom-5 right-5 z-50 rounded-xl bg-slate-950 px-4 py-3 text-sm text-white shadow-xl">Preparando o arquivo para download…</div>}
     {exportItems && <ExportModal count={exportItems.length} close={closeExport} exportAs={exportAll} />}
     <ToastViewport toast={toast} onDismiss={dismissToast} />
   </>;

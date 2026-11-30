@@ -17,7 +17,7 @@ export function ProfileUnitSelect({
   className = 'relative sm:col-span-2',
   required = true,
   placeholder = 'Digite o nome da unidade',
-  description = 'Digite ao menos 3 caracteres do nome da unidade para buscar opções.',
+  description = 'Digite pelo menos 3 letras para localizar a unidade.',
 }: ProfileUnitSelectProps) {
   const listboxId = useId();
   const [inputValue, setInputValue] = useState(value);
@@ -142,7 +142,7 @@ export function ProfileUnitSelect({
         <div className="absolute inset-x-0 top-full z-30 mt-1 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
           {loading && <p role="status" className="px-4 py-3 text-sm text-slate-500">Buscando unidades…</p>}
           {!loading && !searchError && normalizedQueryLength < 3 && (
-            <p role="status" className="px-4 py-3 text-sm text-slate-500">Digite mais {3 - normalizedQueryLength} caracteres do nome da unidade.</p>
+            <p role="status" className="px-4 py-3 text-sm text-slate-500">Digite mais {3 - normalizedQueryLength} letras para localizar a unidade.</p>
           )}
           {!loading && !searchError && normalizedQueryLength >= 3 && options.length === 0 && (
             <p role="status" className="px-4 py-3 text-sm text-slate-500">Nenhuma unidade encontrada.</p>

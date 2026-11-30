@@ -18,11 +18,13 @@ type JsonObject = Record<string, unknown>;
 
 export class ApiResponseValidationError extends Error {
   endpoint: string;
+  reason: string;
 
   constructor(endpoint: string, reason: string) {
-    super(`A API retornou uma resposta inválida em ${endpoint}: ${reason}`);
+    super('Não foi possível carregar as informações. Tente novamente em instantes.');
     this.name = 'ApiResponseValidationError';
     this.endpoint = endpoint;
+    this.reason = reason;
   }
 }
 

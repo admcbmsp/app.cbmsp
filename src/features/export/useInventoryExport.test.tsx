@@ -2,7 +2,6 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { listAllInventory } from '../../services/api';
 import type { InventoryItemDto } from '../../services/api/dto';
 import { defaultColumns } from '../inventory/inventory.constants';
-import type { ColumnKey } from '../inventory/inventory.types';
 import { downloadInventory } from './exportInventory';
 import { useInventoryExport } from './useInventoryExport';
 
@@ -87,17 +86,6 @@ test.each(['csv', 'pdf'] as const)('exports all loaded inventory as %s', async (
   expect(mockDownloadInventory).toHaveBeenCalledWith([item], defaultColumns, format, 'almoxarifado-cbm-sp');
   expect(onExported).toHaveBeenCalledWith('Arquivo exportado.');
   expect(result.current.items).toBeNull();
-});
-
-test('exports the current page as a PDF with the selected columns', () => {
-  const onExported = jest.fn();
-  const keys: ColumnKey[] = ['item', 'eb'];
-  const { result } = renderHook(() => useInventoryExport({ onError: jest.fn(), onExported }));
-
-  act(() => result.current.exportPage([item], keys));
-
-  expect(mockDownloadInventory).toHaveBeenCalledWith([item], keys, 'pdf', 'pagina-patrimonial-cbm-sp');
-  expect(onExported).toHaveBeenCalledWith('Arquivo exportado.');
 });
 
 test('close discards prepared inventory and exportAll does nothing without prepared data', async () => {

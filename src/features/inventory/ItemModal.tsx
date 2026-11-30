@@ -62,15 +62,15 @@ export function ItemModal({ item, role, close, save, onApiError, onToast }: Item
       >
         <header className="border-b border-slate-100 px-6 py-5">
           <p className="text-xs font-bold uppercase text-primary">
-            {editing ? 'Atualização patrimonial' : 'Novo patrimônio'}
+            {editing ? 'Atualizar informações' : 'Novo cadastro'}
           </p>
           <h2 id="inventory-dialog-title" className="mt-2 text-xl font-semibold">
-            {editing ? 'Editar registro' : 'Cadastrar novo item'}
+            {editing ? 'Editar bem' : 'Cadastrar bem'}
           </h2>
           <p id="inventory-dialog-description" className="mt-1 text-sm text-slate-500">
             {role === 'almoxarife'
-              ? 'A API cria novos itens como pendentes e valida os campos do seu perfil.'
-              : 'O servidor define status, autoria e histórico.'}
+              ? 'Depois de salvar, o administrador precisa aprovar este cadastro.'
+              : 'Preencha as informações do bem e da sua localização.'}
           </p>
         </header>
 
@@ -83,7 +83,7 @@ export function ItemModal({ item, role, close, save, onApiError, onToast }: Item
             {editing && !admin ? (
               <div>
                 <label className="mb-2 block text-xs font-bold uppercase text-slate-500">
-                  Catálogo
+                  Tipo de bem
                 </label>
                 <div className="flex h-11 items-center rounded-xl border bg-slate-50 px-3 text-sm">
                   {item?.type}
@@ -93,13 +93,13 @@ export function ItemModal({ item, role, close, save, onApiError, onToast }: Item
               <div className="sm:col-span-2">
                 <Input
                   id="catalog-query"
-                  label="Buscar catálogo aprovado"
+                  label="Buscar tipo de bem"
                   value={catalogQuery}
                   onChange={(event) => searchCatalog(event.target.value)}
-                  placeholder="Nome ou código padronizado"
+                  placeholder="Digite o nome ou código do bem"
                 />
                 <Select
-                  label="Catálogo aprovado"
+                  label="Tipo de bem"
                   id="item-catalog"
                   required
                   value={form.catalogRecordId}
@@ -107,7 +107,7 @@ export function ItemModal({ item, role, close, save, onApiError, onToast }: Item
                   className="mt-2"
                 >
                   <option value="">
-                    {catalogLoading ? 'Carregando catálogo…' : 'Selecione um item'}
+                    {catalogLoading ? 'Carregando opções…' : 'Selecione um tipo de bem'}
                   </option>
                   {catalogChoices.map((record) => (
                     <option key={record.id} value={record.id}>
@@ -123,7 +123,7 @@ export function ItemModal({ item, role, close, save, onApiError, onToast }: Item
                     onClick={loadMoreCatalog}
                     className="mt-2 text-xs font-semibold text-primary disabled:opacity-50"
                   >
-                    {catalogLoading ? 'Carregando…' : 'Carregar mais opções do catálogo'}
+                    {catalogLoading ? 'Carregando…' : 'Ver mais tipos de bem'}
                   </button>
                 )}
               </div>
@@ -131,7 +131,7 @@ export function ItemModal({ item, role, close, save, onApiError, onToast }: Item
 
             {admin && (
               <>
-                {textField('item-description', 'Descrição física', 'description')}
+                {textField('item-description', 'Descrição do bem', 'description')}
                 {textField('item-patrimony', 'Número de patrimônio', 'nrPatrimonio')}
                 {textField('item-brand', 'Marca', 'brand')}
                 {textField('item-model', 'Modelo', 'model')}
@@ -146,7 +146,7 @@ export function ItemModal({ item, role, close, save, onApiError, onToast }: Item
             <div className="sm:col-span-2">
               <Select
                 id="item-location-entity"
-                label="Localização cadastrada (SGB / EB / local)"
+                label="Localização do bem (SGB / EB / local)"
                 required
                 value={form.locationEntityId}
                 disabled={locationLoading || Boolean(locationError)}
@@ -163,18 +163,18 @@ export function ItemModal({ item, role, close, save, onApiError, onToast }: Item
               </Select>
               {locationLoading && (
                 <p role="status" className="mt-2 text-xs text-slate-500">
-                  Carregando locais já cadastrados…
+                  Carregando opções de localização…
                 </p>
               )}
               {!locationLoading && !locationError && locationEntities.length === 0 && (
                 <p role="status" className="mt-2 text-xs text-slate-500">
-                  Nenhum local cadastrado está disponível.
+                  Não há locais disponíveis. Avise o administrador.
                 </p>
               )}
             </div>
 
             <Select
-              label="Status operacional"
+              label="Situação de uso"
               id="item-operational"
               value={form.operationalStatus}
               onChange={(event) => setField('operationalStatus', event.target.value as InventoryFormState['operationalStatus'])}
@@ -198,7 +198,7 @@ export function ItemModal({ item, role, close, save, onApiError, onToast }: Item
             </Select>
             {admin && editing && (
               <Select
-                label="Status administrativo"
+                label="Situação do cadastro"
                 id="item-status"
                 value={form.status}
                 onChange={(event) => setField('status', event.target.value as ItemStatus)}
@@ -211,8 +211,7 @@ export function ItemModal({ item, role, close, save, onApiError, onToast }: Item
           </div>
 
           <p className="mt-5 rounded-xl bg-slate-50 p-4 text-xs leading-5 text-slate-500">
-            Cada cadastro corresponde a um item físico. Quantidade, tipo, autor, status inicial e
-            datas de auditoria são calculados ou definidos pelo servidor.
+            Cada cadastro representa um bem. Algumas informações são preenchidas automaticamente.
           </p>
         </form>
 
@@ -225,7 +224,7 @@ export function ItemModal({ item, role, close, save, onApiError, onToast }: Item
             form="inventory-item-form"
             disabled={busy || catalogLoading || locationLoading || Boolean(locationError)}
           >
-            {busy ? 'Salvando…' : 'Salvar no servidor'}
+            {busy ? 'Salvando…' : 'Salvar cadastro'}
           </Button>
         </footer>
       </section>

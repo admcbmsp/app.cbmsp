@@ -35,20 +35,19 @@ export function LoginScreen({ onLogin, onSignUp, busy }: LoginScreenProps) {
 
           <div className="relative max-w-xl pb-10">
             <p className="mb-5 text-xs font-bold uppercase tracking-[0.25em] text-primary">
-              Acesso integrado
+              Gestão de bens
             </p>
             <h1 className="text-5xl font-semibold leading-[1.08] tracking-tight xl:text-6xl">
-              Patrimônio confiável, operação preparada.
+              Os bens certos, no lugar certo.
             </h1>
             <p className="mt-6 max-w-lg text-lg leading-8 text-slate-300">
-              Consulte bens, acompanhe movimentações e registre atualizações com acesso controlado
-              pelo servidor.
+              Consulte o inventário, acompanhe aprovações e mantenha as informações dos bens em dia.
             </p>
             <div className="mt-10 grid max-w-lg grid-cols-3 gap-3">
               {[
-                ['API', 'dados persistidos'],
-                ['3', 'perfis autorizados'],
-                ['JWT', 'sessão protegida'],
+                ['Bens', 'inventário organizado'],
+                ['Acesso', 'conforme sua função'],
+                ['Histórico', 'alterações registradas'],
               ].map(([value, label]) => (
                 <div key={label} className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
                   <p className="text-2xl font-semibold">{value}</p>
@@ -59,7 +58,7 @@ export function LoginScreen({ onLogin, onSignUp, busy }: LoginScreenProps) {
           </div>
 
           <p className="relative text-xs text-slate-500">
-            Perfil e permissões são verificados pelo backend.
+            Seu nível de acesso é definido pelo administrador.
           </p>
         </section>
 
@@ -77,14 +76,14 @@ export function LoginScreen({ onLogin, onSignUp, busy }: LoginScreenProps) {
 
             <div className="mb-8">
               <p className="mb-3 text-xs font-bold uppercase tracking-[0.2em] text-primary">
-                {mode === 'login' ? 'Bem-vindo de volta' : 'Acesso institucional'}
+                {mode === 'login' ? 'Bem-vindo de volta' : 'Solicitar acesso'}
               </p>
               <h2 className="text-3xl font-semibold tracking-tight">
-                {mode === 'login' ? 'Entrar no almoxarifado' : 'Criar acesso'}
+                {mode === 'login' ? 'Entrar no sistema' : 'Criar conta'}
               </h2>
               <p className="mt-3 text-sm leading-6 text-slate-500">
                 {mode === 'login'
-                  ? 'Entre com a conta autorizada no sistema.'
+                  ? 'Use o e-mail autorizado para acessar.'
                   : ACCESS_RESTRICTION_MESSAGE}
               </p>
             </div>
@@ -139,11 +138,11 @@ export function LoginScreen({ onLogin, onSignUp, busy }: LoginScreenProps) {
                 onClick={() => setMode((value) => value === 'login' ? 'signup' : 'login')}
                 className="font-semibold text-primary"
               >
-                {mode === 'login' ? 'Solicitar cadastro' : 'Entrar'}
+                {mode === 'login' ? 'Solicitar acesso' : 'Entrar'}
               </button>
             </p>
             <p className="mt-7 border-t border-slate-200 pt-5 text-xs leading-5 text-slate-400">
-              O papel do usuário é carregado de <code>/api/v1/me</code> após autenticação.
+              O acesso é liberado pelo administrador para os e-mails autorizados.
             </p>
           </div>
         </section>

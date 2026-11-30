@@ -7,16 +7,16 @@ import type { InventoryShellProps, PageDetails } from './InventoryShell.types';
 
 const pageDetails: Record<AppPage, PageDetails> = {
   dashboard: {
-    label: 'Visão geral',
-    description: 'Acompanhe o panorama do patrimônio operacional.',
+    label: 'Resumo do inventário',
+    description: 'Acompanhe os bens cadastrados e as pendências.',
   },
   inventory: {
-    label: 'Estoque patrimonial',
-    description: 'Consulte bens, estados físicos e pendências administrativas.',
+    label: 'Inventário de bens',
+    description: 'Consulte os bens e atualize suas informações.',
   },
   details: {
-    label: 'Estoque patrimonial',
-    description: 'Consulte os bens físicos do item cadastrado.',
+    label: 'Inventário de bens',
+    description: 'Consulte os bens deste tipo e suas informações.',
   },
   profile: {
     label: 'Meu perfil',
@@ -25,8 +25,8 @@ const pageDetails: Record<AppPage, PageDetails> = {
 };
 
 const navigation = [
-  { id: 'dashboard', href: '#/dashboard', icon: 'dashboard', label: 'Visão geral' },
-  { id: 'inventory', href: '#/inventory', icon: 'archive', label: 'Estoque patrimonial' },
+  { id: 'dashboard', href: '#/dashboard', icon: 'dashboard', label: 'Resumo' },
+  { id: 'inventory', href: '#/inventory', icon: 'archive', label: 'Inventário' },
   { id: 'profile', href: '#/profile', icon: 'user', label: 'Meu perfil' },
 ] as const;
 
@@ -95,7 +95,7 @@ export function InventoryShell({ user, page, onNavigate, onLogout, onExportAll, 
           <div className="absolute left-1/2 hidden -translate-x-1/2 items-center gap-2 sm:flex">
             <span className="font-semibold tracking-tight text-white">{pageDetails[page].label}</span>
             <span className="h-1 w-1 rounded-full bg-primary" />
-            <span className="text-xs text-slate-500">Sistema integrado</span>
+            <span className="text-xs text-slate-500">CBM SP</span>
           </div>
 
           <div className="ml-auto flex items-center gap-3">

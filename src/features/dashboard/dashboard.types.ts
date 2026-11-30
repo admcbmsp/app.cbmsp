@@ -6,6 +6,7 @@ export interface DashboardProps {
   items: InventoryItem[];
   loading: boolean;
   navigate: (page: AppPage) => void;
+  onViewPendingApprovals?: () => void;
   openHistory: (item: InventoryItem) => void;
   approve: (item: InventoryItem) => void;
   reject: (item: InventoryItem) => void;

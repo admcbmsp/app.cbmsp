@@ -1,9 +1,9 @@
 export const actionLabels: Record<string, string> = {
-  created: 'Criado',
+  created: 'Cadastrado',
   updated: 'Atualizado',
   edited: 'Editado',
   approved: 'Aprovado',
-  rejected: 'Rejeitado',
+  rejected: 'Não aprovado',
   moved: 'Movimentado',
-  deactivated: 'Desativado',
+  deactivated: 'Inativado',
 };

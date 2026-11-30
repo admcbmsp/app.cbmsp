@@ -5,6 +5,19 @@ import { getSupabaseClient, isSupabaseConfigured } from '../../services/supabase
 import { errorText } from '../shared/display';
 import type { AuthErrorShape, AuthMessage, AuthState } from './auth.types';
 
+const getAuthErrorMessage = (error: unknown, action: 'login' | 'signup') => {
+  if (error instanceof ApiError) return error.message;
+  const message = error instanceof Error ? error.message.toLowerCase() : '';
+  if (/invalid login credentials|invalid credentials/.test(message)) return 'E-mail ou senha incorretos.';
+  if (/email not confirmed/.test(message)) return 'Confirme seu e-mail antes de entrar.';
+  if (/already registered|already exists|user already/.test(message)) return 'Já existe uma conta com este e-mail. Tente entrar.';
+  if (/password.*(weak|short|at least)|at least.*password/.test(message)) return 'Escolha uma senha mais segura e tente novamente.';
+  if (/failed to fetch|network|connection/.test(message)) return 'Não foi possível conectar ao sistema. Tente novamente em instantes.';
+  return action === 'login'
+    ? 'Não foi possível entrar. Confira o e-mail e a senha e tente novamente.'
+    : 'Não foi possível criar a conta. Confira os dados e tente novamente.';
+};
+
 export function useAuth(): AuthState {
   const [session, setSession] = useState<AppUser | null>(null);
   const [authReady, setAuthReady] = useState(false);
@@ -84,7 +97,7 @@ export function useAuth(): AuthState {
       return true;
     } catch (error) {
       setAuthMessage({
-        text: error instanceof ApiError ? error.message : 'Não foi possível entrar. Confira suas credenciais e tente novamente.',
+        text: getAuthErrorMessage(error, 'login'),
         tone: 'error',
       });
       if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
@@ -109,7 +122,7 @@ export function useAuth(): AuthState {
       if (error) throw error;
       if (!data.session) {
         setAuthMessage({
-          text: 'Cadastro iniciado. Confirme seu e-mail para concluir. O acesso é liberado apenas para endereços autorizados pelo administrador.',
+          text: 'Cadastro iniciado. Confirme seu e-mail para concluir. O acesso só é liberado para e-mails autorizados pelo administrador.',
           tone: 'info',
         });
         return false;
@@ -124,13 +137,7 @@ export function useAuth(): AuthState {
         || authStatus === 403
         || /not authorized|not allowlisted|not allowed|restricted|authorized email/.test(authMessageText);
       setAuthMessage({
-        text: restricted
-          ? ACCESS_RESTRICTION_MESSAGE
-          : error instanceof ApiError
-            ? error.message
-            : error instanceof Error
-              ? error.message
-              : 'Não foi possível criar a conta.',
+        text: restricted ? ACCESS_RESTRICTION_MESSAGE : getAuthErrorMessage(error, 'signup'),
         tone: 'error',
       });
       if (restricted) await getSupabaseClient().auth.signOut();

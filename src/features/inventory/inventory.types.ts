@@ -70,7 +70,6 @@ export interface InventoryPageProps {
   approve: (item: InventoryItem) => void;
   reject: (item: InventoryItem) => void;
   create: () => void;
-  exportPage: (items: InventoryItem[], keys: ColumnKey[]) => void;
   selectedCatalogRecordId: string | null;
   selectedCatalogDescription: string | null;
   openCatalogItem: (catalogRecordId: string, description: string) => void;

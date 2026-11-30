@@ -35,8 +35,8 @@ export function downloadInventory(items: InventoryItem[], keys: ColumnKey[], for
   if (format === 'csv') {
     downloadTextFile(createCsvContent(items, exportColumns), `${name}.csv`, 'text/csv;charset=utf-8');
   } else {
-    downloadTextFile(createPdfContent('Relatório patrimonial CBM SP', items, exportColumns), `${name}.pdf`, 'application/pdf');
+    downloadTextFile(createPdfContent('Inventário de bens CBM SP', items, exportColumns), `${name}.pdf`, 'application/pdf');
   }
 
-  return `${format.toUpperCase()} gerado com ${formatQuantity(items.length)} registro(s).`;
+  return `Arquivo ${format.toUpperCase()} pronto com ${formatQuantity(items.length)} ${items.length === 1 ? 'bem' : 'bens'}.`;
 }

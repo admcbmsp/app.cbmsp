@@ -28,13 +28,13 @@ export function HistoryDrawer({ item, entries, loading, error, close }: HistoryD
       >
         <header className="flex justify-between border-b border-slate-100 px-6 py-5">
           <div>
-            <p className="text-xs font-bold uppercase text-primary">Histórico do servidor</p>
+            <p className="text-xs font-bold uppercase text-primary">Histórico do bem</p>
             <h2 id="history-dialog-title" className="mt-2 text-xl font-semibold">
               Histórico de alterações
             </h2>
             <p className="mt-1 text-sm text-slate-600">{item.description || item.type}</p>
             <p className="mt-1 text-xs text-slate-500">
-              Patrimônio {dash(item.nrPatrimonio)} · {dash(item.eb)}
+              Nº de patrimônio {dash(item.nrPatrimonio)} · EB {dash(item.eb)}
             </p>
           </div>
           <AppIconButton label="Fechar histórico" onClick={close}>
@@ -52,7 +52,7 @@ export function HistoryDrawer({ item, entries, loading, error, close }: HistoryD
           <div className="mt-6 rounded-2xl bg-slate-50 p-4">
             <p className="text-[10px] font-bold uppercase text-slate-400">Última movimentação</p>
             <p className="mt-2 text-sm font-semibold">{formatDate(item.lastTimeTouched)}</p>
-            <p className="mt-1 text-xs text-slate-500">Eventos registrados pela API.</p>
+            <p className="mt-1 text-xs text-slate-500">Alterações registradas para este bem.</p>
           </div>
 
           {loading && <p className="mt-5 text-sm text-slate-500">Carregando histórico…</p>}
@@ -62,7 +62,7 @@ export function HistoryDrawer({ item, entries, loading, error, close }: HistoryD
               <article key={entry.id} className="rounded-2xl border border-slate-200 p-4">
                 <div className="flex justify-between gap-3">
                   <p className="text-sm font-semibold">
-                    {actionLabels[entry.action] ?? entry.action}
+                    {actionLabels[entry.action] ?? 'Alteração'}
                   </p>
                   <time className="text-[11px] text-slate-400">
                     {formatDate(entry.timestamp)}
@@ -70,7 +70,7 @@ export function HistoryDrawer({ item, entries, loading, error, close }: HistoryD
                 </div>
                 <p className="mt-2 text-xs leading-5 text-slate-600">{entry.summary}</p>
                 <p className="mt-2 text-[11px] text-slate-400">
-                  Por {entry.userName || 'Usuário não identificado'}
+                  Por {entry.userName || 'Responsável não informado'}
                 </p>
                 {entry.documentReference && (
                   <p className="mt-1 text-[11px] text-slate-400">
@@ -83,7 +83,7 @@ export function HistoryDrawer({ item, entries, loading, error, close }: HistoryD
 
           {!loading && !error && entries.length === 0 && (
             <p className="mt-5 text-sm text-slate-500">
-              Nenhum evento de histórico disponível.
+              Ainda não há alterações registradas para este bem.
             </p>
           )}
         </div>

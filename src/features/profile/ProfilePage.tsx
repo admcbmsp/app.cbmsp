@@ -75,7 +75,7 @@ export function ProfilePage({ user, saving, onSave, onApiError }: ProfilePagePro
           <p className="text-xs font-bold uppercase tracking-[0.16em] text-primary">Conta pessoal</p>
           <Heading id="profile-page-title" level={1} className="mt-2 text-3xl sm:text-4xl">Meu perfil</Heading>
           <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-500">
-            Mantenha seus dados de identificação e contato atualizados.
+            Confira e atualize seus dados de contato.
           </p>
         </div>
         <Badge variant="info" size="md">{getRoleLabel(user.role)}</Badge>
@@ -83,15 +83,15 @@ export function ProfilePage({ user, saving, onSave, onApiError }: ProfilePagePro
 
       {!isAppProfileReady(user) && (
         <p role="status" className="mb-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          Complete nome e sobrenome, patente, unidade e telefone de contato para continuar. Depois de preenchidos, esses campos não podem ser removidos.
+          Para continuar, preencha nome, sobrenome, patente, unidade e telefone de contato. Você poderá atualizar esses dados depois.
         </p>
       )}
 
       <form onSubmit={(event) => { void handleSubmit(event); }}>
         <CardBox>
           <div className="mb-6 border-b border-slate-100 pb-5">
-            <h2 className="text-base font-semibold text-slate-950">Dados do usuário</h2>
-            <p className="mt-1 text-sm text-slate-500">E-mail e perfil de acesso são administrados separadamente.</p>
+            <h2 className="text-base font-semibold text-slate-950">Dados da conta</h2>
+            <p className="mt-1 text-sm text-slate-500">Este e-mail identifica sua conta e não pode ser alterado nesta tela.</p>
             <p className="mt-4 break-all text-sm font-medium text-slate-700">{user.email}</p>
           </div>
 

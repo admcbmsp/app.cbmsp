@@ -41,7 +41,7 @@ Essas contas são fixtures de desenvolvimento do backend. A sessão do Supabase 
 - A lista usa filtros suportados pelo backend e páginas de 25 itens. O dashboard e a exportação completa percorrem todas as páginas visíveis para a conta.
 - O formulário seleciona um registro aprovado do catálogo. Quantidade, autor, status inicial e timestamps pertencem ao servidor.
 - Histórico, aprovação e rejeição usam rotas próprias. Erros de sessão, acesso, validação e conflito são apresentados na interface.
-- O export da tabela cobre a página atual; a opção “Exportar almoxarifado” percorre todas as páginas permitidas.
+- A opção “Exportar almoxarifado” percorre todas as páginas permitidas para a conta.
 
 ## Configuração
 

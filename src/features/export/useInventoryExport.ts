@@ -2,7 +2,6 @@ import { useCallback, useState } from 'react';
 import { listAllInventory } from '../../services/api';
 import type { InventoryItemDto as InventoryItem } from '../../services/api/dto';
 import { defaultColumns } from '../inventory/inventory.constants';
-import type { ColumnKey } from '../inventory/inventory.types';
 import { downloadInventory } from './exportInventory';
 
 interface UseInventoryExportOptions {
@@ -29,13 +28,9 @@ export function useInventoryExport({ onError, onExported }: UseInventoryExportOp
 
   const exportAll = useCallback((format: 'csv' | 'pdf') => {
     if (!items) return;
-    onExported(downloadInventory(items, defaultColumns, format, 'almoxarifado-cbm-sp'));
+    onExported(downloadInventory(items, defaultColumns, format, 'inventario-cbm-sp'));
     setItems(null);
   }, [items, onExported]);
 
-  const exportPage = useCallback((pageItems: InventoryItem[], keys: ColumnKey[]) => {
-    onExported(downloadInventory(pageItems, keys, 'pdf', 'pagina-patrimonial-cbm-sp'));
-  }, [onExported]);
-
-  return { items, loading, prepare, close, exportAll, exportPage };
+  return { items, loading, prepare, close, exportAll };
 }

@@ -52,7 +52,7 @@ Os testes também verificam obtenção da sessão Supabase, cabeçalhos de auten
 | Dashboard | `Dashboard` | Carregamento, métricas, itens recentes, ações administrativas, permissões por perfil e estados vazios (`src/features/dashboard/Dashboard.test.tsx`) |
 | Histórico | `useHistoryEntries` | Carga por item, limpeza sem seleção, falhas e cancelamento de consulta obsoleta (`src/features/history/useHistoryEntries.test.tsx`) |
 | Histórico | `HistoryDrawer` | Estado sem item, dados do evento, carregamento, erro, estado vazio e controles de fechamento (`src/features/history/HistoryDrawer.test.tsx`) |
-| Exportação | `useInventoryExport` | Preparação dos dados, falhas, estados de carregamento, exportação CSV/PDF completa, exportação da página e descarte (`src/features/export/useInventoryExport.test.tsx`) |
+| Exportação | `useInventoryExport` | Preparação dos dados, falhas, estados de carregamento, exportação CSV/PDF completa e descarte (`src/features/export/useInventoryExport.test.tsx`) |
 | Exportação | `ExportModal` | Exibição da contagem, seleção de CSV/PDF e fechamento pelo botão ou fundo (`src/features/export/ExportModal.test.tsx`) |
 
 Os testes de endpoint usam `fetch` simulado e validam o cliente frontend; não substituem testes de integração contra o backend real.

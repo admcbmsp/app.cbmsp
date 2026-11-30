@@ -177,13 +177,13 @@ export function useInventoryForm({ item, role, close, save, onApiError, onToast 
     setError('');
     if (busy) return;
     if (!form.catalogRecordId) {
-      setError('Selecione um registro aprovado do catálogo.');
-      onToast?.({ message: 'Selecione um registro aprovado do catálogo.', tone: 'error' });
+      setError('Selecione um tipo de bem disponível.');
+      onToast?.({ message: 'Selecione um tipo de bem disponível.', tone: 'error' });
       return;
     }
     if (!selectedLocation) {
-      setError('Selecione um local já cadastrado para o item.');
-      onToast?.({ message: 'Selecione um local já cadastrado para o item.', tone: 'error' });
+      setError('Selecione uma localização disponível.');
+      onToast?.({ message: 'Selecione uma localização disponível.', tone: 'error' });
       return;
     }
     if (form.valor && (!Number.isFinite(Number(form.valor)) || Number(form.valor) < 0)) {

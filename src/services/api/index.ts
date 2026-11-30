@@ -31,7 +31,7 @@ import { getSupabaseClient } from '../supabase';
 
 const API_BASE_URL = (process.env.REACT_APP_API_BASE_URL || 'http://localhost:8081').replace(/\/$/, '');
 const allPagesPageSize = 100;
-export const ACCESS_RESTRICTION_MESSAGE = 'O cadastro é restrito a integrantes do Corpo de Bombeiros Militar do Estado de São Paulo. Se você é elegível, entre em contato com o administrador e informe o e-mail usado para entrar.';
+export const ACCESS_RESTRICTION_MESSAGE = 'O acesso é restrito a integrantes do Corpo de Bombeiros Militar do Estado de São Paulo. Se você faz parte da corporação, solicite a liberação ao administrador informando seu e-mail.';
 
 export class ApiError extends Error {
   status: number;
@@ -87,7 +87,7 @@ async function request<T>(path: string, parseResponse: DtoParser<T>, init: Reque
     if (isAbortError(error)) {
       throw error;
     }
-    throw new ApiError(0, `Não foi possível conectar à API em ${API_BASE_URL}. Verifique se o backend está iniciado.`);
+    throw new ApiError(0, 'Não foi possível conectar ao sistema. Tente novamente em instantes.');
   }
 
   if (!response.ok) {
@@ -101,18 +101,17 @@ async function request<T>(path: string, parseResponse: DtoParser<T>, init: Reque
       // The API may return an empty or non-JSON response for infrastructure errors.
     }
 
-    const validationDetails = (problem.errors ?? []).map(({ field, message: fieldMessage }) => `${field}: ${fieldMessage}`).join(' · ');
     const message = response.status === 401
       ? 'Sua sessão expirou ou não é válida. Entre novamente.'
       : response.status === 403
         ? ACCESS_RESTRICTION_MESSAGE
         : response.status === 404
-          ? 'O registro não existe ou não está disponível para o seu perfil.'
+          ? 'Este bem não foi encontrado ou não está disponível para o seu acesso.'
           : response.status === 409
-            ? problem.detail || 'Este registro mudou e a operação não pode ser concluída. Atualize a lista e tente novamente.'
+            ? 'Os dados deste bem foram alterados. Recarregue a tela e tente novamente.'
             : response.status === 400
-              ? [problem.detail || 'Revise os dados informados e tente novamente.', validationDetails].filter(Boolean).join(' ')
-              : problem.detail || problem.title || 'A API não conseguiu concluir a solicitação.';
+              ? 'Confira os dados informados e tente novamente.'
+              : 'Não foi possível concluir a solicitação. Tente novamente em instantes.';
 
     throw new ApiError(response.status, message, problem.code, problem.errors ?? []);
   }
