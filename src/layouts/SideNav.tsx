@@ -129,30 +129,7 @@ export function SideNav({
           isClosing || !isEntered ? '-translate-x-full' : 'translate-x-0',
         )}
       >
-        <div className="flex items-center justify-between border-b border-white/10 pb-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-white shadow-lg shadow-[var(--color-shadow)]">
-              <Icon name="flame" className="h-5 w-5" />
-            </div>
-            <div>
-              <p className="text-sm font-bold tracking-[0.18em] text-white">CBM SP</p>
-              <p className="text-xs text-slate-400">Inventário de bens</p>
-            </div>
-          </div>
-          <IconButton label="Fechar navegação" onClick={onClose} className="border-transparent text-slate-400 hover:bg-white/10 hover:text-white">
-            <Icon name="close" className="h-5 w-5" />
-          </IconButton>
-        </div>
-
-        <div className="mt-5 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3">
-          <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500">Sua conta</p>
-          <div className="mt-2 flex items-center gap-2 text-sm font-medium text-slate-200">
-            <span className="h-2 w-2 rounded-full bg-primary shadow-[0_0_0_4px_rgba(59,130,246,0.1)]" />
-            Acesso ativo
-          </div>
-        </div>
-
-        <div className="mt-7">
+        <div className="mt-3">
           <p className="px-3 pb-2 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-600">Navegação principal</p>
           <ul className="grid gap-1">
             {navigation.map((item) => {
@@ -179,7 +156,7 @@ export function SideNav({
           </ul>
         </div>
 
-        <div className="mt-5">
+        <div className="mt-3">
           <button
             type="button"
             onClick={() => {

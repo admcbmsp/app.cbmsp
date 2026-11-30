@@ -33,6 +33,7 @@ const navigation = [
 export function InventoryShell({ user, page, onNavigate, onLogout, onExportAll, theme, onToggleTheme, children }: InventoryShellProps) {
   const [sideNavVisible, setSideNavVisible] = useState(false);
   const [sideNavClosing, setSideNavClosing] = useState(false);
+  const homePage: AppPage = canAccessDashboard(user.role) ? 'dashboard' : 'inventory';
 
   const closeSideNav = useCallback(() => {
     setSideNavClosing(true);
@@ -78,10 +79,20 @@ export function InventoryShell({ user, page, onNavigate, onLogout, onExportAll, 
             >
               <Icon name={sideNavVisible && !sideNavClosing ? 'close' : 'menu'} className="h-5 w-5" />
             </IconButton>
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-white sm:hidden">
+            <button
+              type="button"
+              aria-label={homePage === 'dashboard' ? 'Ir para o resumo' : 'Ir para o inventário'}
+              onClick={() => handleNavigate(homePage)}
+              className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-white hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:hidden"
+            >
               <Icon name="flame" className="h-4 w-4" />
-            </div>
-            <div className="hidden items-center gap-3 sm:flex">
+            </button>
+            <button
+              type="button"
+              aria-label={homePage === 'dashboard' ? 'Ir para o resumo' : 'Ir para o inventário'}
+              onClick={() => handleNavigate(homePage)}
+              className="hidden items-center gap-3 rounded-lg text-left hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:flex"
+            >
               <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-white">
                 <Icon name="flame" className="h-4 w-4" />
               </div>
@@ -89,13 +100,11 @@ export function InventoryShell({ user, page, onNavigate, onLogout, onExportAll, 
                 <p className="text-xs font-bold tracking-[0.18em] text-white">CBM SP</p>
                 <p className="text-[10px] text-slate-500">Gestão patrimonial</p>
               </div>
-            </div>
+            </button>
           </div>
 
           <div className="absolute left-1/2 hidden -translate-x-1/2 items-center gap-2 sm:flex">
             <span className="font-semibold tracking-tight text-white">{pageDetails[page].label}</span>
-            <span className="h-1 w-1 rounded-full bg-primary" />
-            <span className="text-xs text-slate-500">CBM SP</span>
           </div>
 
           <div className="ml-auto flex items-center gap-3">
@@ -110,7 +119,6 @@ export function InventoryShell({ user, page, onNavigate, onLogout, onExportAll, 
             >
               <Icon name={theme === 'dark' ? 'sun' : 'moon'} className="h-4 w-4" />
             </IconButton>
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/20 text-[10px] font-bold text-primary">{getInitials(user)}</div>
           </div>
         </div>
       </header>
