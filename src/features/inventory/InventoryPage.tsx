@@ -223,9 +223,12 @@ export function InventoryPage({
   const filterToggleId = 'inventory-filter-options';
 
   useEffect(() => {
-    setDetailFilters({
-      ...emptyDetailFilters,
-      status: getAppRouteStatus(window.location.hash) ?? '',
+    const status = getAppRouteStatus(window.location.hash) ?? '';
+    setDetailFilters((current) => {
+      const next = { ...emptyDetailFilters, status };
+      return Object.keys(next).every((key) => current[key as keyof DetailFilters] === next[key as keyof DetailFilters])
+        ? current
+        : next;
     });
   }, [selectedCatalogRecordId]);
 
@@ -260,6 +263,9 @@ export function InventoryPage({
 
   const filteredItems = useMemo(() => groups.flatMap((group) => group.items), [groups]);
   const isDetailView = selectedCatalogRecordId !== null || selectedCatalogDescription !== null;
+  const isPendingListView = !isDetailView
+    && multiFilters.statuses.length === 1
+    && multiFilters.statuses[0] === 'pending';
   useEffect(() => {
     if (isDetailView) return;
     const routeStatus = multiFilters.statuses.length === 1 ? multiFilters.statuses[0] : null;
@@ -600,15 +606,19 @@ export function InventoryPage({
 
       {pageError && <p role="alert" className="mb-4 text-sm text-rose-700">{pageError}</p>}
 
-      <section aria-label={isDetailView ? 'Bens físicos' : 'Bens cadastrados'} className="mt-3 min-w-0 sm:mt-5">
+      <section aria-label={isDetailView ? 'Bens do tipo selecionado' : isPendingListView ? 'Cadastros aguardando aprovação' : 'Bens cadastrados'} className="mt-3 min-w-0 sm:mt-5">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2 sm:mb-3 sm:gap-3">
           {!isDetailView && (
             <div>
-              <h2 className="text-sm font-semibold text-slate-950">Bens cadastrados</h2>
+              <h2 className="text-sm font-semibold text-slate-950">
+                {isPendingListView ? 'Cadastros aguardando aprovação' : 'Bens cadastrados'}
+              </h2>
               <p className="mt-1 text-xs text-slate-500">
                 {pageLoading
                   ? 'Carregando inventário…'
-                  : `${formatQuantity(groups.length)} ${groups.length === 1 ? 'tipo' : 'tipos'} de bem · ${formatQuantity(filteredItems.length)} ${filteredItems.length === 1 ? 'bem encontrado' : 'bens encontrados'} de ${formatQuantity(items.length)} no total.`}
+                  : isPendingListView
+                    ? `${formatQuantity(filteredItems.length)} ${filteredItems.length === 1 ? 'cadastro aguardando' : 'cadastros aguardando'} aprovação.`
+                    : `${formatQuantity(groups.length)} ${groups.length === 1 ? 'tipo' : 'tipos'} de bem · ${formatQuantity(filteredItems.length)} ${filteredItems.length === 1 ? 'bem encontrado' : 'bens encontrados'} de ${formatQuantity(items.length)} no total.`}
               </p>
             </div>
           )}
@@ -675,7 +685,7 @@ export function InventoryPage({
           </div>
         )}
 
-        {!isDetailView ? (
+        {!isDetailView && !isPendingListView ? (
           <DynamicDataTable<InventoryGroup, InventoryGroupColumnKey>
             ariaLabel="Bens por tipo"
             rows={groups}
@@ -701,8 +711,8 @@ export function InventoryPage({
           />
         ) : (
           <DynamicDataTable<InventoryItem, ColumnKey>
-            ariaLabel="Bens do tipo selecionado"
-            rows={detailItems}
+            ariaLabel={isDetailView ? 'Bens do tipo selecionado' : 'Cadastros aguardando aprovação'}
+            rows={isDetailView ? detailItems : filteredItems}
             columns={detailTableColumns}
             visibleColumnKeys={columnsVisible}
             defaultColumnKeys={defaultColumns}
@@ -713,16 +723,22 @@ export function InventoryPage({
             getActions={getItemActions}
             pagination
             mobileCardLayout="detail-grid"
-            columnControlTarget={detailColumnControlTarget}
-            emptyState={detailLoading
+            columnControlTarget={isDetailView ? detailColumnControlTarget : undefined}
+            emptyState={(isDetailView ? detailLoading : loading)
               ? <p className="p-8 text-center text-sm text-slate-500">Carregando inventário…</p>
-              : <p className="p-8 text-center text-sm text-slate-500">{hasDetailFilters ? 'Nenhum bem corresponde aos filtros selecionados.' : 'Nenhum bem encontrado para este tipo.'}</p>}
+              : <p className="p-8 text-center text-sm text-slate-500">{isDetailView
+                ? hasDetailFilters ? 'Nenhum bem corresponde aos filtros selecionados.' : 'Nenhum bem encontrado para este tipo.'
+                : 'Nenhum cadastro aguardando aprovação foi encontrado.'}</p>}
           />
         )}
       </section>
 
       <div className="sr-only" aria-live="polite">
-        {isDetailView ? `${detailItems.length} bens` : `${groups.length} tipos de bem`}
+        {isDetailView
+          ? `${detailItems.length} bens`
+          : isPendingListView
+            ? `${filteredItems.length} ${filteredItems.length === 1 ? 'cadastro aguardando' : 'cadastros aguardando'} aprovação`
+            : `${groups.length} tipos de bem`}
       </div>
 
     </>
