@@ -130,7 +130,6 @@ export function SideNav({
         )}
       >
         <div className="mt-3">
-          <p className="px-3 pb-2 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-600">Navegação principal</p>
           <ul className="grid gap-1">
             {navigation.map((item) => {
               const current = page === item.id;
