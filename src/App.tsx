@@ -249,11 +249,6 @@ function App() {
     setSelectedCatalogItem(null);
     updateAppRouteUrl(nextPage);
   }, [session]);
-  const navigateToPendingApprovals = useCallback(() => {
-    setPage('inventory');
-    setSelectedCatalogItem(null);
-    updateAppRouteUrl('inventory', false, null, 'pending');
-  }, []);
   const openCatalogItem = useCallback((catalogRecordId: string, description: string) => {
     const nextCatalogItem = { catalogRecordId, description };
     setSelectedCatalogItem(nextCatalogItem);
@@ -360,8 +355,6 @@ function App() {
             user={session}
             items={dashboardRole === session.role ? dashboardItems : []}
             loading={dashboardLoading || dashboardRole !== session.role}
-            navigate={navigate}
-            onViewPendingApprovals={navigateToPendingApprovals}
             openHistory={setHistoryItem}
             approve={(item) => { void review(item, 'approve'); }}
             reject={(item) => { void review(item, 'reject'); }}

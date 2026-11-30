@@ -6,7 +6,7 @@ import { StatusBadge } from '../inventory/InventoryStatusBadges';
 import { AppIconButton } from '../shared/AppIconButton';
 import { dash } from '../shared/display';
 
-export function Dashboard({ user, items, loading, navigate, onViewPendingApprovals, openHistory, approve, reject, create }: DashboardProps) {
+export function Dashboard({ user, items, loading, openHistory, approve, reject, create }: DashboardProps) {
   const pending = items.filter((item) => item.status === 'pending');
   const active = items.filter((item) => item.status === 'active');
   const categories = Object.entries(
@@ -53,18 +53,12 @@ export function Dashboard({ user, items, loading, navigate, onViewPendingApprova
             Acompanhe os bens cadastrados, as aprovações pendentes e a situação de uso.
           </p>
         </div>
-        <div className="flex gap-2">
-          <Button variant="secondary" onClick={() => navigate('inventory')}>
-            <Icon name="archive" className="h-4 w-4" />
-            Ver inventário
+        {canCreateItems(user.role) && (
+          <Button onClick={create}>
+            <Icon name="plus" className="h-4 w-4" />
+            Cadastrar bem
           </Button>
-          {canCreateItems(user.role) && (
-            <Button onClick={create}>
-              <Icon name="plus" className="h-4 w-4" />
-              Cadastrar bem
-            </Button>
-          )}
-        </div>
+        )}
       </section>
 
       {loading ? (
@@ -80,20 +74,11 @@ export function Dashboard({ user, items, loading, navigate, onViewPendingApprova
 
           <section className="mt-6 grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
             <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-              <div className="flex items-start justify-between">
-                <div>
-                  <h2 className="text-lg font-semibold text-slate-950">Aprovações pendentes</h2>
-                  <p className="mt-1 text-sm text-slate-500">
-                    Cadastros que aguardam a aprovação do administrador.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => onViewPendingApprovals ? onViewPendingApprovals() : navigate('inventory')}
-                  className="text-xs font-bold text-primary"
-                >
-                  Ver inventário →
-                </button>
+              <div>
+                <h2 className="text-lg font-semibold text-slate-950">Aprovações pendentes</h2>
+                <p className="mt-1 text-sm text-slate-500">
+                  Cadastros que aguardam a aprovação do administrador.
+                </p>
               </div>
 
               <div className="mt-5 divide-y divide-slate-100">
