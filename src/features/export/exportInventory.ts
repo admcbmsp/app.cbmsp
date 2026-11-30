@@ -1,5 +1,6 @@
 import { operationalStatusLabels, stateLabels, statusLabels } from '../../types/domain';
 import type { InventoryItemDto as InventoryItem } from '../../services/api/dto';
+import { inventoryTypeNameOf } from '../../services/api/dto';
 import { formatCurrency, formatQuantity } from '../../utils/inventory';
 import { createCsvContent, createPdfContent, downloadTextFile } from '../../utils/exports';
 import type { ExportColumn } from '../../utils/exports.types';
@@ -16,7 +17,7 @@ export function downloadInventory(items: InventoryItem[], keys: ColumnKey[], for
         case 'nrPatrimonio': return dash(item.nrPatrimonio);
         case 'item': return dash(item.description);
         case 'uuid': return item.uuid;
-        case 'type': return item.type;
+        case 'type': return inventoryTypeNameOf(item);
         case 'catalogCategory': return dash(item.catalogCategory);
         case 'sgb': return dash(item.sgb);
         case 'eb': return dash(item.eb);

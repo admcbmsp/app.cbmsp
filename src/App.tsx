@@ -1,9 +1,21 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { InventoryShell } from './layouts/InventoryShell';
-import { ApiError, createInventoryItem, patchUserPreferences, reviewInventoryItem, updateInventoryItem, updateMyProfile } from './services/api';
+import {
+  ApiError,
+  createInventoryMovement,
+  listInventoryTypes,
+  patchUserPreferences,
+  requestInventoryType,
+  reviewInventoryType,
+  updateInventoryItem,
+  updateMyProfile,
+} from './services/api';
 import { isSupabaseConfigured } from './services/supabase';
 import type {
   InventoryItemDto as InventoryItem,
+  InventoryMovementRequestDto,
+  InventoryTypeDto,
+  InventoryTypeRequestDto,
   InventoryWritePayloadDto as InventoryWritePayload,
 } from './services/api/dto';
 import type { AppPage } from './types/app';
@@ -22,6 +34,8 @@ import { HistoryDrawer } from './features/history/HistoryDrawer';
 import { useHistoryEntries } from './features/history/useHistoryEntries';
 import { InventoryPage } from './features/inventory/InventoryPage';
 import { ItemModal } from './features/inventory/ItemModal';
+import { InventoryMovementDialog } from './features/inventory/InventoryMovementDialog';
+import { InventoryTypeDialog } from './features/inventory/InventoryTypeDialog';
 import { errorText } from './features/shared/display';
 import { ToastViewport } from './features/shared/ToastViewport';
 import { isAppProfileReady } from './features/profile/profile.utils';
@@ -37,9 +51,10 @@ function App() {
     return initialRoute === 'login' ? 'dashboard' : initialRoute;
   });
   const pendingRoutePage = useRef<AppPage | null>(null);
-  const [selectedCatalogItem, setSelectedCatalogItem] = useState(() => getAppRouteDetails(window.location.hash));
+  const [selectedInventoryType, setSelectedInventoryType] = useState(() => getAppRouteDetails(window.location.hash));
   const [refreshKey, setRefreshKey] = useState(0);
   const [historyItem, setHistoryItem] = useState<InventoryItem | null>(null);
+  const [pendingInventoryTypes, setPendingInventoryTypes] = useState<InventoryTypeDto[]>([]);
   const [modal, setModal] = useState<InventoryModalState>(null);
   const [toast, setToast] = useState<Toast>(null);
   const { session, authReady, authBusy, authMessage, login, signUp, logout: logoutAuth, invalidateSession, updateSessionProfile } = useAuth();
@@ -72,8 +87,8 @@ function App() {
         if (validHash && requestedRoute !== 'login') {
           pendingRoutePage.current = requestedRoute;
           if (requestedRoute === 'details') {
-            setSelectedCatalogItem((current) => (
-              current?.catalogRecordId === requestedDetails?.catalogRecordId
+            setSelectedInventoryType((current) => (
+              current?.inventoryTypeId === requestedDetails?.inventoryTypeId
                 && current?.description === requestedDetails?.description
                 ? current
                 : requestedDetails
@@ -93,25 +108,25 @@ function App() {
       if (!profileReady) nextPage = 'profile';
       else if (!canAccessDashboard(session.role) && nextPage === 'dashboard') nextPage = 'inventory';
 
-      const nextCatalogItem = requestedRoute === 'details'
+      const nextInventoryType = requestedRoute === 'details'
         ? requestedDetails
         : requestedRoute === 'login' && nextPage === 'details'
-          ? selectedCatalogItem
+          ? selectedInventoryType
           : null;
       setPage(nextPage);
-      setSelectedCatalogItem((current) => (
-        current?.catalogRecordId === nextCatalogItem?.catalogRecordId
-          && current?.description === nextCatalogItem?.description
+      setSelectedInventoryType((current) => (
+        current?.inventoryTypeId === nextInventoryType?.inventoryTypeId
+          && current?.description === nextInventoryType?.description
           ? current
-          : nextCatalogItem
+          : nextInventoryType
       ));
 
-      const expectedHash = getAppRouteHash(nextPage, nextPage === 'details' ? nextCatalogItem : null);
+      const expectedHash = getAppRouteHash(nextPage, nextPage === 'details' ? nextInventoryType : null);
       if (!validHash
         || requestedRoute === 'login'
         || (!profileReady && requestedRoute !== 'profile')
         || currentHash !== expectedHash) {
-        updateAppRouteUrl(nextPage, true, nextPage === 'details' ? nextCatalogItem : null);
+        updateAppRouteUrl(nextPage, true, nextPage === 'details' ? nextInventoryType : null);
       }
     };
 
@@ -122,7 +137,7 @@ function App() {
       window.removeEventListener('popstate', syncRouteFromLocation);
       window.removeEventListener('hashchange', syncRouteFromLocation);
     };
-  }, [authReady, selectedCatalogItem, session]);
+  }, [authReady, selectedInventoryType, session]);
 
   useEffect(() => {
     if (authMessage) {
@@ -147,6 +162,24 @@ function App() {
     handleApiError(error);
     setToast({ message: errorText(error), tone: 'error' });
   }, [handleApiError]);
+
+  useEffect(() => {
+    if (!session || session.role !== 'adm') {
+      setPendingInventoryTypes([]);
+      return undefined;
+    }
+    let active = true;
+    const controller = new AbortController();
+    void listInventoryTypes('', 0, 100, 'pending', { signal: controller.signal })
+      .then((result) => { if (active) setPendingInventoryTypes(result.items); })
+      .catch((failure: unknown) => {
+        if (active && !(failure instanceof DOMException && failure.name === 'AbortError')) reportError(failure);
+      });
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [refreshKey, reportError, session]);
 
   const showToast = useCallback((notification: ToastMessage) => {
     setToast(notification);
@@ -232,7 +265,7 @@ function App() {
   const logout = async () => {
     await logoutAuth();
     updateAppRouteUrl('login', true);
-    setSelectedCatalogItem(null);
+    setSelectedInventoryType(null);
     setHistoryItem(null);
     setModal(null);
     closeExport();
@@ -246,17 +279,17 @@ function App() {
         ? 'inventory'
         : requestedPage;
     setPage(nextPage);
-    setSelectedCatalogItem(null);
+    setSelectedInventoryType(null);
     updateAppRouteUrl(nextPage);
   }, [session]);
-  const openCatalogItem = useCallback((catalogRecordId: string, description: string) => {
-    const nextCatalogItem = { catalogRecordId, description };
-    setSelectedCatalogItem(nextCatalogItem);
+  const openInventoryType = useCallback((inventoryTypeId: string, description: string) => {
+    const nextInventoryType = { inventoryTypeId, description };
+    setSelectedInventoryType(nextInventoryType);
     setPage('details');
-    updateAppRouteUrl('details', false, nextCatalogItem);
+    updateAppRouteUrl('details', false, nextInventoryType);
   }, []);
   const backToInventory = useCallback(() => {
-    setSelectedCatalogItem(null);
+    setSelectedInventoryType(null);
     setPage('inventory');
     updateAppRouteUrl('inventory', true);
   }, []);
@@ -267,19 +300,41 @@ function App() {
   };
 
   const save = async (payload: InventoryWritePayload, item: InventoryItem | null) => {
-    if (item) await updateInventoryItem(item.uuid, payload);
-    else await createInventoryItem(payload);
+    if (!item) throw new Error('Use uma movimentação para incluir uma unidade no estoque.');
+    await updateInventoryItem(item.uuid, payload);
     setModal(null);
     setHistoryItem(null);
     changed();
+    setToast({ message: 'Unidade atualizada com sucesso.', tone: 'success' });
+  };
+
+  const saveInventoryTypeRequest = async (payload: InventoryTypeRequestDto) => {
+    await requestInventoryType(payload);
+    setModal(null);
+    changed();
+    setToast({ message: 'Solicitação de novo tipo enviada para aprovação.', tone: 'success' });
+  };
+
+  const reviewInventoryTypeRequest = async (type: InventoryTypeDto, action: 'approve' | 'reject') => {
+    await reviewInventoryType(type.id, action);
+    changed();
     setToast({
-      message: item
-        ? 'Bem atualizado com sucesso.'
-        : session?.role === 'adm'
-          ? 'Bem cadastrado com sucesso.'
-          : 'Cadastro enviado para aprovação do administrador.',
-      tone: 'success',
+      message: action === 'approve' ? 'Tipo aprovado e disponível para movimentações.' : 'Solicitação de tipo rejeitada.',
+      tone: action === 'approve' ? 'success' : 'info',
     });
+  };
+
+  const saveInventoryMovement = async (payload: InventoryMovementRequestDto) => {
+    await createInventoryMovement(payload);
+    setModal(null);
+    setHistoryItem(null);
+    changed();
+    const messages = {
+      entry: 'Unidade adicionada ao estoque.',
+      exit: 'Baixa registrada para a unidade.',
+      transfer: 'Transferência registrada.',
+    };
+    setToast({ message: messages[payload.action], tone: 'success' });
   };
 
   const saveProfile = async (values: ProfileFormValues) => {
@@ -306,23 +361,6 @@ function App() {
       setToast({ message: 'Seus dados foram atualizados.', tone: 'success' });
     } finally {
       setProfileSaving(false);
-    }
-  };
-
-  const review = async (item: InventoryItem, action: 'approve' | 'reject') => {
-    if (session?.role !== 'adm' || item.status !== 'pending') return;
-    try {
-      await reviewInventoryItem(item.uuid, action);
-      setHistoryItem(null);
-      changed();
-      setToast({
-        message: action === 'approve'
-          ? 'Cadastro aprovado. O bem já está disponível no inventário.'
-          : 'Cadastro não aprovado.',
-        tone: action === 'approve' ? 'success' : 'info',
-      });
-    } catch (error) {
-      reportError(error);
     }
   };
 
@@ -355,10 +393,12 @@ function App() {
             user={session}
             items={dashboardRole === session.role ? dashboardItems : []}
             loading={dashboardLoading || dashboardRole !== session.role}
+            pendingTypes={dashboardRole === session.role ? pendingInventoryTypes : []}
             openHistory={setHistoryItem}
-            approve={(item) => { void review(item, 'approve'); }}
-            reject={(item) => { void review(item, 'reject'); }}
-            create={() => setModal({ mode: 'create' })}
+            approveType={(type) => { void reviewInventoryTypeRequest(type, 'approve'); }}
+            rejectType={(type) => { void reviewInventoryTypeRequest(type, 'reject'); }}
+            create={() => setModal({ mode: 'movement' })}
+            createType={() => setModal({ mode: 'type' })}
           />
         : currentPage === 'profile'
           ? <ProfilePage user={session} saving={profileSaving} onSave={saveProfile} onApiError={reportError} />
@@ -370,22 +410,34 @@ function App() {
             onError={reportError}
             openHistory={setHistoryItem}
             edit={(item) => setModal({ mode: 'edit', item })}
-            approve={(item) => { void review(item, 'approve'); }}
-            reject={(item) => { void review(item, 'reject'); }}
-            create={() => setModal({ mode: 'create' })}
-            selectedCatalogRecordId={selectedCatalogItem?.catalogRecordId ?? null}
-            selectedCatalogDescription={selectedCatalogItem?.description || null}
-            openCatalogItem={openCatalogItem}
+            create={() => setModal({ mode: 'movement' })}
+            createType={() => setModal({ mode: 'type' })}
+            selectedInventoryTypeId={selectedInventoryType?.inventoryTypeId ?? null}
+            selectedInventoryTypeName={selectedInventoryType?.description || null}
+            openInventoryType={openInventoryType}
             backToInventory={backToInventory}
           />}
     </InventoryShell>
     <HistoryDrawer item={historyItem} entries={history} loading={historyLoading} error={historyError} close={() => setHistoryItem(null)} />
-    {modal && <ItemModal
-      key={modal.mode === 'edit' ? modal.item.uuid : 'create'}
-      item={modal.mode === 'edit' ? modal.item : null}
+    {modal?.mode === 'edit' && <ItemModal
+      key={modal.item.uuid}
+      item={modal.item}
       role={session.role}
       close={() => setModal(null)}
       save={save}
+      onApiError={reportError}
+      onToast={showToast}
+    />}
+    {modal?.mode === 'type' && <InventoryTypeDialog
+      close={() => setModal(null)}
+      onRequest={saveInventoryTypeRequest}
+      onApiError={reportError}
+      onToast={showToast}
+    />}
+    {modal?.mode === 'movement' && <InventoryMovementDialog
+      role={session.role}
+      close={() => setModal(null)}
+      save={saveInventoryMovement}
       onApiError={reportError}
       onToast={showToast}
     />}

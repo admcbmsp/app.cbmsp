@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { listAllInventoryLocationEntities, listCatalog } from '../../services/api';
+import { inventoryTypeNameOf } from '../../services/api/dto';
 import type {
   CatalogRecordDto as CatalogRecord,
   InventoryItemDto as InventoryItem,
@@ -23,7 +24,7 @@ interface UseInventoryFormOptions {
 }
 
 const createInitialForm = (item: InventoryItem | null): InventoryFormState => ({
-  catalogRecordId: item?.catalogRecordId ?? '',
+  type: item ? inventoryTypeNameOf(item) : '',
   description: item?.description ?? '',
   brand: item?.brand ?? '',
   model: item?.model ?? '',
@@ -42,22 +43,12 @@ const createInitialForm = (item: InventoryItem | null): InventoryFormState => ({
 export function useInventoryForm({ item, role, close, save, onApiError, onToast }: UseInventoryFormOptions) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [catalogQuery, setCatalogQuery] = useState(item?.type ?? '');
+  const [catalogQuery, setCatalogQuery] = useState('');
   const [catalog, setCatalog] = useState<CatalogRecord[]>([]);
   const [catalogLoading, setCatalogLoading] = useState(false);
-  const [catalogPage, setCatalogPage] = useState(0);
-  const [catalogTotalPages, setCatalogTotalPages] = useState(0);
   const [locationEntities, setLocationEntities] = useState<InventoryLocationEntityDto[]>([]);
   const [locationLoading, setLocationLoading] = useState(true);
   const [locationError, setLocationError] = useState('');
-  const [selectedCatalog, setSelectedCatalog] = useState<CatalogRecord | null>(() => item ? {
-    id: item.catalogRecordId,
-    name: item.type,
-    standardizedCode: null,
-    category: null,
-    subcategory: null,
-    description: null,
-  } : null);
   const [form, setForm] = useState<InventoryFormState>(() => createInitialForm(item));
 
   const admin = canEditAdministrativeFields(role);
@@ -92,13 +83,20 @@ export function useInventoryForm({ item, role, close, save, onApiError, onToast 
   useEffect(() => {
     let active = true;
     const controller = new AbortController();
+    const query = catalogQuery.trim();
+
+    if (query.length < 3) {
+      setCatalog([]);
+      setCatalogLoading(false);
+      return () => controller.abort();
+    }
+
+    setCatalogLoading(true);
     const timer = window.setTimeout(() => {
-      setCatalogLoading(true);
-      listCatalog(catalogQuery, catalogPage, 100, { signal: controller.signal })
+      listCatalog(query, 0, 25, { signal: controller.signal })
         .then((result) => {
           if (active) {
-            setCatalog((current) => catalogPage === 0 ? result.items : [...current, ...result.items]);
-            setCatalogTotalPages(result.totalPages);
+            setCatalog(result.items);
           }
         })
         .catch((failure: unknown) => {
@@ -117,7 +115,7 @@ export function useInventoryForm({ item, role, close, save, onApiError, onToast 
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [catalogQuery, catalogPage, onApiError]);
+  }, [catalogQuery, onApiError]);
 
   const setField = <K extends keyof InventoryFormState>(key: K, value: InventoryFormState[K]) => {
     setForm((current) => ({ ...current, [key]: value }));
@@ -125,19 +123,10 @@ export function useInventoryForm({ item, role, close, save, onApiError, onToast 
 
   const searchCatalog = (query: string) => {
     setCatalogQuery(query);
-    setCatalogPage(0);
+    setField('type', query);
     setCatalog([]);
   };
 
-  const selectCatalog = (catalogRecordId: string) => {
-    setField('catalogRecordId', catalogRecordId);
-    setSelectedCatalog(catalog.find((record) => record.id === catalogRecordId) ?? null);
-  };
-
-  const selectedOption = selectedCatalog?.id === form.catalogRecordId ? selectedCatalog : null;
-  const catalogChoices = selectedOption
-    ? [selectedOption, ...catalog.filter((record) => record.id !== selectedOption.id)]
-    : catalog;
   const selectedLocation = locationEntities.find((entity) => entity.id === form.locationEntityId) ?? null;
 
   const toPayload = (): InventoryWritePayload => {
@@ -149,15 +138,11 @@ export function useInventoryForm({ item, role, close, save, onApiError, onToast 
         state,
         locationEntityId: selectedLocation?.id ?? null,
       };
-      if (!editing) payload.catalogRecordId = form.catalogRecordId;
       return payload;
     }
 
     const payload: InventoryWritePayload = {
-      catalogRecordId: form.catalogRecordId,
       description: form.description.trim() || null,
-      brand: form.brand.trim() || null,
-      model: form.model.trim() || null,
       specification: form.specification.trim() || null,
       origin: form.origin.trim() || null,
       acquisitionDate: form.acquisitionDate || null,
@@ -165,7 +150,7 @@ export function useInventoryForm({ item, role, close, save, onApiError, onToast 
       operationalStatus,
       state,
       valor: form.valor === '' ? null : Number(form.valor),
-      nrPatrimonio: form.nrPatrimonio.trim() || null,
+      nrPatrimonio: form.nrPatrimonio.trim(),
       locationEntityId: selectedLocation?.id ?? null,
     };
     if (editing) payload.status = form.status;
@@ -176,9 +161,14 @@ export function useInventoryForm({ item, role, close, save, onApiError, onToast 
     event.preventDefault();
     setError('');
     if (busy) return;
-    if (!form.catalogRecordId) {
-      setError('Selecione um tipo de bem disponível.');
-      onToast?.({ message: 'Selecione um tipo de bem disponível.', tone: 'error' });
+    if (!form.type.trim()) {
+      setError('Informe o tipo de bem.');
+      onToast?.({ message: 'Informe o tipo de bem.', tone: 'error' });
+      return;
+    }
+    if (admin && !form.nrPatrimonio.trim()) {
+      setError('Informe o número de patrimônio da unidade.');
+      onToast?.({ message: 'Informe o número de patrimônio da unidade.', tone: 'error' });
       return;
     }
     if (!selectedLocation) {
@@ -211,8 +201,16 @@ export function useInventoryForm({ item, role, close, save, onApiError, onToast 
     try {
       await save(payload, item);
     } catch (failure) {
-      setError(errorText(failure));
-      onApiError(failure);
+      const message = errorText(failure);
+      setError(message);
+      if (
+        typeof failure === 'object' && failure !== null && 'code' in failure
+        && failure.code === 'inventory_type_exists'
+      ) {
+        onToast?.({ message, tone: 'warning' });
+      } else {
+        onApiError(failure);
+      }
     } finally {
       setBusy(false);
     }
@@ -225,9 +223,7 @@ export function useInventoryForm({ item, role, close, save, onApiError, onToast 
     error,
     catalogQuery,
     catalogLoading,
-    catalogPage,
-    catalogTotalPages,
-    catalogChoices,
+    catalogChoices: catalog,
     locationEntities,
     locationLoading,
     locationError,
@@ -235,8 +231,6 @@ export function useInventoryForm({ item, role, close, save, onApiError, onToast 
     form,
     setField,
     searchCatalog,
-    selectCatalog,
-    loadMoreCatalog: () => setCatalogPage((current) => current + 1),
     submit,
   };
 }

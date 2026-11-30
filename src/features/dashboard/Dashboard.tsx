@@ -5,13 +5,24 @@ import type { DashboardProps } from './dashboard.types';
 import { StatusBadge } from '../inventory/InventoryStatusBadges';
 import { AppIconButton } from '../shared/AppIconButton';
 import { dash } from '../shared/display';
+import { inventoryTypeNameOf } from '../../services/api/dto';
 
-export function Dashboard({ user, items, loading, openHistory, approve, reject, create }: DashboardProps) {
-  const pending = items.filter((item) => item.status === 'pending');
+export function Dashboard({
+  user,
+  items,
+  loading,
+  pendingTypes = [],
+  openHistory,
+  approveType,
+  rejectType,
+  create,
+  createType,
+}: DashboardProps) {
   const active = items.filter((item) => item.status === 'active');
   const categories = Object.entries(
     items.reduce<Record<string, number>>((result, item) => {
-      result[item.type] = (result[item.type] ?? 0) + 1;
+      const typeName = inventoryTypeNameOf(item);
+      result[typeName] = (result[typeName] ?? 0) + 1;
       return result;
     }, {}),
   )
@@ -54,10 +65,13 @@ export function Dashboard({ user, items, loading, openHistory, approve, reject, 
           </p>
         </div>
         {canCreateItems(user.role) && (
-          <Button onClick={create}>
-            <Icon name="plus" className="h-4 w-4" />
-            Cadastrar bem
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            {createType && <Button variant="secondary" onClick={createType}>Cadastrar tipo</Button>}
+            <Button onClick={create}>
+              <Icon name="plus" className="h-4 w-4" />
+              Movimentar estoque
+            </Button>
+          </div>
         )}
       </section>
 
@@ -69,46 +83,39 @@ export function Dashboard({ user, items, loading, openHistory, approve, reject, 
         <>
           <section className="grid gap-4 sm:grid-cols-2">
             {stat('Bens ativos', formatQuantity(active.length), 'Aprovados; situação de uso exibida separadamente', 'shield')}
-            {stat('Aguardando aprovação', formatQuantity(pending.length), 'Cadastros que o administrador precisa revisar', 'clock')}
+            {stat('Tipos aguardando aprovação', formatQuantity(pendingTypes.length), 'Novos tipos mestre que precisam de revisão', 'clock')}
           </section>
 
           <section className="mt-6 grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
             <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
               <div>
-                <h2 className="text-lg font-semibold text-slate-950">Aprovações pendentes</h2>
+                <h2 className="text-lg font-semibold text-slate-950">Tipos aguardando aprovação</h2>
                 <p className="mt-1 text-sm text-slate-500">
-                  Cadastros que aguardam a aprovação do administrador.
+                  A aprovação libera o tipo para movimentações de estoque.
                 </p>
               </div>
 
               <div className="mt-5 divide-y divide-slate-100">
-                {pending.slice(0, 5).map((item) => (
-                  <div key={item.uuid} className="flex items-center gap-3 py-3">
-                    <button
-                      type="button"
-                      onClick={() => openHistory(item)}
-                      className="min-w-0 flex-1 text-left"
-                    >
-                      <p className="truncate text-sm font-semibold text-slate-800">
-                        {item.description || item.type}
-                      </p>
+                {pendingTypes.slice(0, 5).map((type) => (
+                  <div key={type.id} className="flex items-center gap-3 py-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold text-slate-800">{type.name}</p>
                       <p className="mt-1 text-xs text-slate-500">
-                        {dash(item.nrPatrimonio)} · {item.type}
+                        {[type.category, type.subcategory, type.standardizedCode].filter(Boolean).join(' · ') || 'Sem classificação adicional'}
                       </p>
-                    </button>
-                    <StatusBadge status={item.status} />
-                    {user.role === 'adm' && (
+                    </div>
+                    {user.role === 'adm' && approveType && rejectType && (
                       <>
                         <AppIconButton
-                          label="Aprovar cadastro"
-                          onClick={() => approve(item)}
+                          label="Aprovar tipo"
+                          onClick={() => approveType(type)}
                           className="text-emerald-600"
                         >
                           <Icon name="check" className="h-4 w-4" />
                         </AppIconButton>
                         <AppIconButton
-                          label="Não aprovar cadastro"
-                          onClick={() => reject(item)}
+                          label="Rejeitar tipo"
+                          onClick={() => rejectType(type)}
                           className="text-rose-600"
                         >
                           <Icon name="close" className="h-4 w-4" />
@@ -117,8 +124,8 @@ export function Dashboard({ user, items, loading, openHistory, approve, reject, 
                     )}
                   </div>
                 ))}
-                {pending.length === 0 && (
-                  <p className="py-5 text-sm text-slate-500">Nenhuma aprovação pendente.</p>
+                {pendingTypes.length === 0 && (
+                  <p className="py-5 text-sm text-slate-500">Nenhum tipo aguardando aprovação.</p>
                 )}
               </div>
 
@@ -160,14 +167,14 @@ export function Dashboard({ user, items, loading, openHistory, approve, reject, 
                   className="rounded-xl border border-slate-100 bg-slate-50 p-4 text-left hover:border-primary"
                 >
                   <div className="flex justify-between">
-                    <span className="font-bold text-slate-500">{getTypeIcon(item.type)}</span>
+                    <span className="font-bold text-slate-500">{getTypeIcon(inventoryTypeNameOf(item))}</span>
                     <StatusBadge status={item.status} />
                   </div>
                   <p className="mt-3 line-clamp-2 text-sm font-semibold">
-                    {item.description || item.type}
+                    {inventoryTypeNameOf(item)}
                   </p>
                   <p className="mt-2 truncate text-xs text-slate-500">
-                    {dash(item.nrPatrimonio)}
+                    {[item.description, dash(item.nrPatrimonio)].filter(Boolean).join(' · ')}
                   </p>
                 </button>
               ))}

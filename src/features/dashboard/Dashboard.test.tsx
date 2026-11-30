@@ -44,7 +44,7 @@ const pendingItem: InventoryItemDto = {
   type: 'Viatura',
   description: 'Viatura pendente',
   valor: 250,
-  nrPatrimonio: null,
+  nrPatrimonio: 'P-123',
   status: 'pending',
   operationalStatus: 'em-manutencao',
   updatedAt: '2026-01-04T10:00:00Z',

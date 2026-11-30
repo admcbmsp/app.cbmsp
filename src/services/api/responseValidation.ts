@@ -4,6 +4,8 @@ import type {
   ApiFieldErrorDto,
   ApiProblemDto,
   CatalogRecordDto,
+  InventoryMovementDto,
+  InventoryTypeDto,
   InventoryHistoryEntryDto,
   InventoryItemDto,
   InventoryLocationEntityDto,
@@ -88,6 +90,8 @@ const roles = ['reader', 'almoxarife', 'adm'] as const satisfies readonly UserRo
 const itemStatuses = ['active', 'deactivated', 'pending', 'rejected'] as const satisfies readonly ItemStatus[];
 const itemStates = ['novo', 'bom', 'regular'] as const satisfies readonly ItemState[];
 const operationalStatuses = ['operacional', 'em-manutencao', 'inservivel', 'em-transito'] as const satisfies readonly OperationalStatus[];
+const inventoryTypeApprovalStatuses = ['pending', 'approved', 'rejected'] as const;
+const inventoryMovementActions = ['entry', 'exit', 'transfer'] as const;
 
 export function parseUserPreferences(value: unknown, path = 'preferences'): UserPreferencesDto {
   const source = objectAt(value, path);
@@ -160,6 +164,18 @@ export function parseCatalogRecord(value: unknown, path = 'catalogRecord'): Cata
   };
 }
 
+export function parseInventoryType(value: unknown, path = 'inventoryType'): InventoryTypeDto {
+  const source = objectAt(value, path);
+  return {
+    id: stringAt(source.id, `${path}.id`),
+    name: stringAt(source.name, `${path}.name`),
+    standardizedCode: nullableStringAt(source.standardizedCode, `${path}.standardizedCode`),
+    category: nullableStringAt(source.category, `${path}.category`),
+    subcategory: nullableStringAt(source.subcategory, `${path}.subcategory`),
+    approvalStatus: enumAt(source.approvalStatus, inventoryTypeApprovalStatuses, `${path}.approvalStatus`),
+  };
+}
+
 export function parseInventoryLocationEntity(value: unknown, path = 'locationEntity'): InventoryLocationEntityDto {
   const source = objectAt(value, path);
   return {
@@ -175,13 +191,15 @@ export function parseInventoryLocationEntity(value: unknown, path = 'locationEnt
 
 export function parseInventoryItem(value: unknown, path = 'inventoryItem'): InventoryItemDto {
   const source = objectAt(value, path);
+  const inventoryTypeId = stringAt(source.inventoryTypeId ?? source.catalogRecordId, `${path}.inventoryTypeId`);
+  const inventoryTypeName = stringAt(source.inventoryTypeName ?? source.type, `${path}.inventoryTypeName`);
   const result: InventoryItemDto = {
     uuid: stringAt(source.uuid, `${path}.uuid`),
-    catalogRecordId: stringAt(source.catalogRecordId, `${path}.catalogRecordId`),
-    type: stringAt(source.type, `${path}.type`),
+    inventoryTypeId,
+    catalogRecordId: inventoryTypeId,
+    inventoryTypeName,
+    type: inventoryTypeName,
     description: nullableStringAt(source.description, `${path}.description`),
-    brand: nullableStringAt(source.brand, `${path}.brand`),
-    model: nullableStringAt(source.model, `${path}.model`),
     specification: nullableStringAt(source.specification, `${path}.specification`),
     origin: nullableStringAt(source.origin, `${path}.origin`),
     acquisitionDate: nullableStringAt(source.acquisitionDate, `${path}.acquisitionDate`),
@@ -189,7 +207,7 @@ export function parseInventoryItem(value: unknown, path = 'inventoryItem'): Inve
     state: nullableEnumAt(source.state, itemStates, `${path}.state`),
     operationalStatus: nullableEnumAt(source.operationalStatus, operationalStatuses, `${path}.operationalStatus`),
     valor: nullableNumberAt(source.valor, `${path}.valor`),
-    nrPatrimonio: nullableStringAt(source.nrPatrimonio, `${path}.nrPatrimonio`),
+    nrPatrimonio: stringAt(source.nrPatrimonio, `${path}.nrPatrimonio`),
     status: enumAt(source.status, itemStatuses, `${path}.status`),
     sgb: nullableStringAt(source.sgb, `${path}.sgb`),
     eb: nullableStringAt(source.eb, `${path}.eb`),
@@ -203,6 +221,11 @@ export function parseInventoryItem(value: unknown, path = 'inventoryItem'): Inve
   const catalogCategory = optionalNullableStringAt(source, 'catalogCategory', path);
   if (catalogCategory !== undefined) result.catalogCategory = catalogCategory;
 
+  const brand = optionalNullableStringAt(source, 'brand', path);
+  const model = optionalNullableStringAt(source, 'model', path);
+  if (brand !== undefined) result.brand = brand;
+  if (model !== undefined) result.model = model;
+
   const locationEntityId = optionalNullableStringAt(source, 'locationEntityId', path);
   if (locationEntityId !== undefined) result.locationEntityId = locationEntityId;
   if ('locationEntity' in source) {
@@ -211,6 +234,16 @@ export function parseInventoryItem(value: unknown, path = 'inventoryItem'): Inve
       : parseInventoryLocationEntity(source.locationEntity, `${path}.locationEntity`);
   }
   return result;
+}
+
+export function parseInventoryMovement(value: unknown, path = 'inventoryMovement'): InventoryMovementDto {
+  const source = objectAt(value, path);
+  return {
+    id: stringAt(source.id, `${path}.id`),
+    action: enumAt(source.action, inventoryMovementActions, `${path}.action`),
+    inventoryItemId: stringAt(source.inventoryItemId, `${path}.inventoryItemId`),
+    occurredAt: stringAt(source.occurredAt, `${path}.occurredAt`),
+  };
 }
 
 export function parseInventoryHistoryEntry(value: unknown, path = 'historyEntry'): InventoryHistoryEntryDto {

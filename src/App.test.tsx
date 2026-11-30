@@ -328,7 +328,7 @@ test('logs out from the side navigation and returns to the integrated login scre
   expect(await screen.findByRole('heading', { name: /entrar no almoxarifado/i })).toBeInTheDocument();
 });
 
-test('creates an inventory record with the selected catalog record in the API payload', async () => {
+test('creates an inventory record with the typed type in the API payload', async () => {
   const catalogRecord: CatalogRecord = {
     id: 'catalog-chainsaw',
     name: 'Motosserra',
@@ -341,16 +341,20 @@ test('creates an inventory record with the selected catalog record in the API pa
   await loginAs(administrator);
 
   fireEvent.click(screen.getByRole('button', { name: /novo item/i }));
-  expect(await screen.findByRole('option', { name: /motosserra.*ferr-001/i })).toBeInTheDocument();
-  fireEvent.change(screen.getByRole('combobox', { name: 'Catálogo aprovado' }), { target: { value: catalogRecord.id } });
-  fireEvent.change(screen.getByLabelText(/descrição física/i), { target: { value: 'Motosserra de resgate' } });
+  fireEvent.change(screen.getByLabelText('Tipo de bem'), { target: { value: catalogRecord.name } });
+  await waitFor(() => expect(apiMocks.listCatalog).toHaveBeenCalledWith(
+    catalogRecord.name, 0, 25, expect.objectContaining({ signal: expect.any(AbortSignal) }),
+  ));
+  fireEvent.change(screen.getByLabelText(/descrição do bem/i), { target: { value: 'Motosserra de resgate' } });
   fireEvent.change(screen.getByLabelText(/número de patrimônio/i), { target: { value: 'CBM-002' } });
-  fireEvent.change(screen.getByLabelText(/localização cadastrada/i), { target: { value: locationEntity.id } });
-  fireEvent.click(screen.getByRole('button', { name: /salvar no servidor/i }));
+  fireEvent.change(screen.getByLabelText(/localização do bem/i), { target: { value: locationEntity.id } });
+  fireEvent.change(screen.getByLabelText('Situação de uso'), { target: { value: 'operacional' } });
+  fireEvent.change(screen.getByLabelText(/condição/i), { target: { value: 'bom' } });
+  fireEvent.click(screen.getByRole('button', { name: /salvar cadastro/i }));
 
   await waitFor(() => {
     expect(apiMocks.createInventoryItem).toHaveBeenCalledWith(expect.objectContaining({
-      catalogRecordId: 'catalog-chainsaw',
+      type: 'Motosserra',
       description: 'Motosserra de resgate',
       nrPatrimonio: 'CBM-002',
       locationEntityId: locationEntity.id,

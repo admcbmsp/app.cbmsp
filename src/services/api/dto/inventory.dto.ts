@@ -3,12 +3,20 @@ import type { ItemState, ItemStatus, OperationalStatus } from '../../../types/do
 /** Inventory DTO returned by the inventory endpoints. */
 export interface InventoryItemDto {
   uuid: string;
-  catalogRecordId: string;
+  /** Canonical type identifier. */
+  inventoryTypeId?: string;
+  /** @deprecated Accepted while older API responses are still in use. */
+  catalogRecordId?: string;
+  /** Canonical display name of the master type. */
+  inventoryTypeName?: string;
+  /** @deprecated Use inventoryTypeName. */
   type: string;
   catalogCategory?: string | null;
   description: string | null;
-  brand: string | null;
-  model: string | null;
+  /** @deprecated Store item-specific brand details in description. */
+  brand?: string | null;
+  /** @deprecated Store item-specific model details in description. */
+  model?: string | null;
   specification: string | null;
   origin: string | null;
   acquisitionDate: string | null;
@@ -16,7 +24,7 @@ export interface InventoryItemDto {
   state: ItemState | null;
   operationalStatus: OperationalStatus | null;
   valor: number | null;
-  nrPatrimonio: string | null;
+  nrPatrimonio: string;
   status: ItemStatus;
   sgb: string | null;
   eb: string | null;
@@ -28,6 +36,8 @@ export interface InventoryItemDto {
   updatedAt: string;
   lastTimeTouched: string;
 }
+
+export const inventoryTypeNameOf = (item: InventoryItemDto) => item.inventoryTypeName ?? item.type;
 
 /** Existing physical location option returned by the inventory API. */
 export interface InventoryLocationEntityDto {
@@ -70,6 +80,8 @@ export interface InventoryHistoryEntryDto {
 
 /** Query parameters supported by GET /api/v1/inventory. */
 export interface InventoryQueryDto {
+  inventoryTypeId?: string;
+  /** @deprecated Use inventoryTypeId. */
   catalogRecordId?: string;
   q?: string;
   status?: ItemStatus | '';
@@ -88,9 +100,15 @@ export interface InventoryQueryDto {
 
 /** Request DTO used to create or update an inventory item. */
 export interface InventoryWritePayloadDto {
+  inventoryTypeId?: string;
+  /** @deprecated Use inventoryTypeId. */
+  type?: string;
+  /** @deprecated Use inventoryTypeId. */
   catalogRecordId?: string;
   description?: string | null;
+  /** @deprecated Store item-specific brand details in description. */
   brand?: string | null;
+  /** @deprecated Store item-specific model details in description. */
   model?: string | null;
   specification?: string | null;
   origin?: string | null;
@@ -99,10 +117,64 @@ export interface InventoryWritePayloadDto {
   manufactureDate?: string | null;
   operationalStatus?: OperationalStatus | null;
   state?: ItemState | null;
-  nrPatrimonio?: string | null;
+  nrPatrimonio?: string;
   status?: ItemStatus;
   sgb?: string | null;
   eb?: string | null;
   internalLocation?: string | null;
   locationEntityId?: string | null;
+}
+
+export type InventoryTypeApprovalStatus = 'pending' | 'approved' | 'rejected';
+
+/** Master inventory type, approved before it can be used in stock movements. */
+export interface InventoryTypeDto {
+  id: string;
+  name: string;
+  standardizedCode: string | null;
+  category: string | null;
+  subcategory: string | null;
+  approvalStatus: InventoryTypeApprovalStatus;
+}
+
+/** New master type request; the API always creates it as pending. */
+export interface InventoryTypeRequestDto {
+  name: string;
+  standardizedCode?: string | null;
+  category?: string | null;
+  subcategory?: string | null;
+}
+
+export type InventoryMovementAction = 'entry' | 'exit' | 'transfer';
+
+/** Physical unit data collected as part of an inventory entry. */
+export interface InventoryEntryItemDto {
+  nrPatrimonio: string;
+  description?: string | null;
+  locationEntityId: string;
+  operationalStatus?: OperationalStatus | null;
+  state?: ItemState | null;
+  valor?: number | null;
+  origin?: string | null;
+  acquisitionDate?: string | null;
+  manufactureDate?: string | null;
+  specification?: string | null;
+}
+
+/** A stock operation against one physical item. Entry creates the item. */
+export interface InventoryMovementRequestDto {
+  action: InventoryMovementAction;
+  inventoryTypeId?: string;
+  inventoryItemId?: string;
+  item?: InventoryEntryItemDto;
+  destinationLocationEntityId?: string | null;
+  reason?: string | null;
+  documentReference?: string | null;
+}
+
+export interface InventoryMovementDto {
+  id: string;
+  action: InventoryMovementAction;
+  inventoryItemId: string;
+  occurredAt: string;
 }

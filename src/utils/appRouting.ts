@@ -5,7 +5,7 @@ import type { ItemStatus } from '../types/domain';
 export type AppRoute = AppPage | 'login';
 
 export interface AppRouteDetails {
-  catalogRecordId: string | null;
+  inventoryTypeId: string | null;
   description: string;
 }
 
@@ -21,8 +21,10 @@ const hashParts = (hash: string) => {
 
 export const getAppRouteDetails = (hash: string): AppRouteDetails | null => {
   const { params } = hashParts(hash);
-  const catalogRecordId = params.get('catalogRecordId')?.trim() || null;
-  return catalogRecordId ? { catalogRecordId, description: '' } : null;
+  const inventoryTypeId = params.get('inventoryTypeId')?.trim()
+    || params.get('catalogRecordId')?.trim()
+    || null;
+  return inventoryTypeId ? { inventoryTypeId, description: '' } : null;
 };
 
 export const getAppRouteStatus = (hash: string): ItemStatus | null => {
@@ -48,11 +50,11 @@ export const getAppRouteHash = (
   details?: AppRouteDetails | null,
   inventoryStatus?: ItemStatus | null,
 ) => {
-  const routePage: AppRoute = route === 'details' && !details?.catalogRecordId ? 'inventory' : route;
+  const routePage: AppRoute = route === 'details' && !details?.inventoryTypeId ? 'inventory' : route;
   const params = new URLSearchParams();
 
-  if (routePage === 'details' && details?.catalogRecordId) {
-    params.set('catalogRecordId', details.catalogRecordId);
+  if (routePage === 'details' && details?.inventoryTypeId) {
+    params.set('inventoryTypeId', details.inventoryTypeId);
   }
 
   if (routePage === 'inventory' || routePage === 'details') {

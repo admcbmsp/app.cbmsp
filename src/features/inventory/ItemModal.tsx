@@ -1,8 +1,8 @@
 import { Button, InputField as Input, SelectField as Select } from '../../library';
-import { operationalStatusLabels, stateLabels, statusLabels } from '../../types/domain';
-import type { ItemStatus } from '../../types/domain';
+import { operationalStatusLabels, stateLabels } from '../../types/domain';
+import { inventoryTypeNameOf } from '../../services/api/dto';
 import type { InventoryFormState, ItemModalProps } from './inventory.types';
-import { operationalStatuses, states, statuses } from './inventory.constants';
+import { operationalStatuses, states } from './inventory.constants';
 import { useDialogAccessibility } from '../shared/useDialogAccessibility';
 import { useInventoryForm } from './useInventoryForm';
 
@@ -10,21 +10,12 @@ export function ItemModal({ item, role, close, save, onApiError, onToast }: Item
   const dialogRef = useDialogAccessibility<HTMLElement>({ active: true, onClose: close });
   const {
     admin,
-    editing,
     busy,
-    catalogQuery,
-    catalogLoading,
-    catalogPage,
-    catalogTotalPages,
-    catalogChoices,
     locationEntities,
     locationLoading,
     locationError,
     form,
     setField,
-    searchCatalog,
-    selectCatalog,
-    loadMoreCatalog,
     submit,
   } = useInventoryForm({ item, role, close, save, onApiError, onToast });
 
@@ -42,6 +33,8 @@ export function ItemModal({ item, role, close, save, onApiError, onToast }: Item
       onChange={(event) => setField(key, event.target.value as never)}
     />
   );
+
+  if (!item) return null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
@@ -62,15 +55,13 @@ export function ItemModal({ item, role, close, save, onApiError, onToast }: Item
       >
         <header className="border-b border-slate-100 px-6 py-5">
           <p className="text-xs font-bold uppercase text-primary">
-            {editing ? 'Atualizar informações' : 'Novo cadastro'}
+            Atualizar unidade
           </p>
           <h2 id="inventory-dialog-title" className="mt-2 text-xl font-semibold">
-            {editing ? 'Editar bem' : 'Cadastrar bem'}
+            Editar bem
           </h2>
           <p id="inventory-dialog-description" className="mt-1 text-sm text-slate-500">
-            {role === 'almoxarife'
-              ? 'Depois de salvar, o administrador precisa aprovar este cadastro.'
-              : 'Preencha as informações do bem e da sua localização.'}
+            Atualize os dados desta unidade concreta. Para incluir, baixar ou transferir unidades, registre uma movimentação.
           </p>
         </header>
 
@@ -80,61 +71,15 @@ export function ItemModal({ item, role, close, save, onApiError, onToast }: Item
           className="flex-1 overflow-y-auto px-6 py-5"
         >
           <div className="grid gap-4 sm:grid-cols-2">
-            {editing && !admin ? (
-              <div>
-                <label className="mb-2 block text-xs font-bold uppercase text-slate-500">
-                  Tipo de bem
-                </label>
-                <div className="flex h-11 items-center rounded-xl border bg-slate-50 px-3 text-sm">
-                  {item?.type}
-                </div>
-              </div>
-            ) : (
-              <div className="sm:col-span-2">
-                <Input
-                  id="catalog-query"
-                  label="Buscar tipo de bem"
-                  value={catalogQuery}
-                  onChange={(event) => searchCatalog(event.target.value)}
-                  placeholder="Digite o nome ou código do bem"
-                />
-                <Select
-                  label="Tipo de bem"
-                  id="item-catalog"
-                  required
-                  value={form.catalogRecordId}
-                  onChange={(event) => selectCatalog(event.target.value)}
-                  className="mt-2"
-                >
-                  <option value="">
-                    {catalogLoading ? 'Carregando opções…' : 'Selecione um tipo de bem'}
-                  </option>
-                  {catalogChoices.map((record) => (
-                    <option key={record.id} value={record.id}>
-                      {record.name}
-                      {record.standardizedCode ? ` · ${record.standardizedCode}` : ''}
-                    </option>
-                  ))}
-                </Select>
-                {catalogPage + 1 < catalogTotalPages && (
-                  <button
-                    type="button"
-                    disabled={catalogLoading}
-                    onClick={loadMoreCatalog}
-                    className="mt-2 text-xs font-semibold text-primary disabled:opacity-50"
-                  >
-                    {catalogLoading ? 'Carregando…' : 'Ver mais tipos de bem'}
-                  </button>
-                )}
-              </div>
-            )}
+            <div className="sm:col-span-2">
+              <label htmlFor="item-type" className="mb-2 block text-xs font-bold uppercase text-slate-500">Tipo de bem</label>
+              <div id="item-type" className="flex min-h-11 items-center rounded-xl border bg-slate-50 px-3 text-sm">{inventoryTypeNameOf(item)}</div>
+            </div>
 
             {admin && (
               <>
-                {textField('item-description', 'Descrição do bem', 'description')}
-                {textField('item-patrimony', 'Número de patrimônio', 'nrPatrimonio')}
-                {textField('item-brand', 'Marca', 'brand')}
-                {textField('item-model', 'Modelo', 'model')}
+                {textField('item-description', 'Descrição da unidade', 'description')}
+                <Input id="item-patrimony" label="Número de patrimônio" required maxLength={120} value={form.nrPatrimonio} onChange={(event) => setField('nrPatrimonio', event.target.value)} />
                 {textField('item-value', 'Valor (R$)', 'valor', 'number')}
                 {textField('item-origin', 'Origem', 'origin')}
                 {textField('item-specification', 'Especificação', 'specification')}
@@ -196,22 +141,10 @@ export function ItemModal({ item, role, close, save, onApiError, onToast }: Item
                 <option key={state} value={state}>{stateLabels[state]}</option>
               ))}
             </Select>
-            {admin && editing && (
-              <Select
-                label="Situação do cadastro"
-                id="item-status"
-                value={form.status}
-                onChange={(event) => setField('status', event.target.value as ItemStatus)}
-              >
-                {statuses.map((status) => (
-                  <option key={status} value={status}>{statusLabels[status]}</option>
-                ))}
-              </Select>
-            )}
           </div>
 
           <p className="mt-5 rounded-xl bg-slate-50 p-4 text-xs leading-5 text-slate-500">
-            Cada cadastro representa um bem. Algumas informações são preenchidas automaticamente.
+            A descrição pertence a esta unidade; o tipo de bem é compartilhado pelas unidades do mesmo cadastro mestre.
           </p>
         </form>
 
@@ -222,9 +155,9 @@ export function ItemModal({ item, role, close, save, onApiError, onToast }: Item
           <Button
             type="submit"
             form="inventory-item-form"
-            disabled={busy || catalogLoading || locationLoading || Boolean(locationError)}
+            disabled={busy || locationLoading || Boolean(locationError)}
           >
-            {busy ? 'Salvando…' : 'Salvar cadastro'}
+            {busy ? 'Salvando…' : 'Salvar alterações'}
           </Button>
         </footer>
       </section>

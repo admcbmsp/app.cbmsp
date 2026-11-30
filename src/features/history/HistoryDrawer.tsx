@@ -3,6 +3,7 @@ import { Button } from '../../library';
 import type { HistoryDrawerProps } from './history.types';
 import { AppIconButton } from '../shared/AppIconButton';
 import { dash, formatDate } from '../shared/display';
+import { inventoryTypeNameOf } from '../../services/api/dto';
 import { actionLabels } from './history.constants';
 import { NullableOperational, NullableState, StatusBadge } from '../inventory/InventoryStatusBadges';
 import { useDialogAccessibility } from '../shared/useDialogAccessibility';
@@ -32,9 +33,9 @@ export function HistoryDrawer({ item, entries, loading, error, close }: HistoryD
             <h2 id="history-dialog-title" className="mt-2 text-xl font-semibold">
               Histórico de alterações
             </h2>
-            <p className="mt-1 text-sm text-slate-600">{item.description || item.type}</p>
+            <p className="mt-1 text-sm text-slate-600">{inventoryTypeNameOf(item)}</p>
             <p className="mt-1 text-xs text-slate-500">
-              Nº de patrimônio {dash(item.nrPatrimonio)} · EB {dash(item.eb)}
+              {item.description ? `${item.description} · ` : ''}Nº de patrimônio {dash(item.nrPatrimonio)} · EB {dash(item.eb)}
             </p>
           </div>
           <AppIconButton label="Fechar histórico" onClick={close}>

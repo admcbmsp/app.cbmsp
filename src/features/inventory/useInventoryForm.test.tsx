@@ -39,7 +39,7 @@ const catalogRecord: CatalogRecordDto = {
 const catalogPage = (items: CatalogRecordDto[], page = 0, totalPages = 1): PagedResultDto<CatalogRecordDto> => ({
   items,
   page,
-  size: 100,
+  size: 25,
   totalItems: items.length,
   totalPages,
 });
@@ -84,7 +84,6 @@ const createOptions = (overrides: Partial<Parameters<typeof useInventoryForm>[0]
 
 const waitForCatalogAndLocations = async () => {
   await waitFor(() => expect(mockListLocations).toHaveBeenCalled());
-  await waitFor(() => expect(mockListCatalog).toHaveBeenCalled());
 };
 
 beforeEach(() => {
@@ -94,25 +93,31 @@ beforeEach(() => {
   mockListCatalog.mockResolvedValue(catalogPage([catalogRecord]));
 });
 
-test('loads the approved catalog and existing location options', async () => {
+test('loads locations and searches catalog suggestions after three characters', async () => {
   const { result } = renderHook(() => useInventoryForm(createOptions()));
 
   await waitForCatalogAndLocations();
+  expect(mockListCatalog).not.toHaveBeenCalled();
+  act(() => result.current.searchCatalog('Ex'));
+  expect(mockListCatalog).not.toHaveBeenCalled();
+  act(() => result.current.searchCatalog('Ext'));
+  await waitFor(() => expect(mockListCatalog).toHaveBeenCalledWith(
+    'Ext', 0, 25, expect.objectContaining({ signal: expect.any(AbortSignal) }),
+  ));
   await waitFor(() => expect(result.current.catalogChoices).toEqual([catalogRecord]));
   await waitFor(() => expect(result.current.locationEntities).toEqual([location]));
 
   expect(mockListLocations).toHaveBeenCalledWith({}, expect.objectContaining({ signal: expect.any(AbortSignal) }));
-  expect(mockListCatalog).toHaveBeenCalledWith('', 0, 100, expect.objectContaining({ signal: expect.any(AbortSignal) }));
   expect(result.current.locationLoading).toBe(false);
 });
 
-test('normalizes administrator fields and submits the selected catalog and location IDs', async () => {
+test('normalizes administrator fields and submits the typed type and location IDs', async () => {
   const options = createOptions();
   const { result } = renderHook(() => useInventoryForm(options));
   await waitForCatalogAndLocations();
 
   act(() => {
-    result.current.selectCatalog(catalogRecord.id);
+    result.current.searchCatalog(catalogRecord.name);
     result.current.setField('locationEntityId', location.id);
     result.current.setField('description', '  Extintor da sala  ');
     result.current.setField('brand', '  CBM  ');
@@ -124,7 +129,7 @@ test('normalizes administrator fields and submits the selected catalog and locat
   await act(async () => result.current.submit(formEvent()));
 
   expect(options.save).toHaveBeenCalledWith(expect.objectContaining({
-    catalogRecordId: catalogRecord.id,
+    type: catalogRecord.name,
     description: 'Extintor da sala',
     brand: 'CBM',
     valor: 125.5,
@@ -135,17 +140,17 @@ test('normalizes administrator fields and submits the selected catalog and locat
   expect(result.current.busy).toBe(false);
 });
 
-test('validates catalog, location, and nonnegative value before saving', async () => {
+test('validates type, location, and nonnegative value before saving', async () => {
   const options = createOptions();
   const { result } = renderHook(() => useInventoryForm(options));
   await waitForCatalogAndLocations();
 
   await act(async () => result.current.submit(formEvent()));
-  expect(result.current.error).toMatch(/registro aprovado do catálogo/i);
+  expect(result.current.error).toMatch(/tipo de bem/i);
 
-  act(() => result.current.selectCatalog(catalogRecord.id));
+  act(() => result.current.searchCatalog(catalogRecord.name));
   await act(async () => result.current.submit(formEvent()));
-  expect(result.current.error).toMatch(/local já cadastrado/i);
+  expect(result.current.error).toMatch(/localiza/i);
 
   act(() => {
     result.current.setField('locationEntityId', location.id);
@@ -187,7 +192,7 @@ test('keeps the modal open and exposes a save error when the API rejects the upd
   const { result } = renderHook(() => useInventoryForm(options));
   await waitForCatalogAndLocations();
   act(() => {
-    result.current.selectCatalog(catalogRecord.id);
+    result.current.searchCatalog(catalogRecord.name);
     result.current.setField('locationEntityId', location.id);
   });
 
@@ -198,32 +203,35 @@ test('keeps the modal open and exposes a save error when the API rejects the upd
   expect(options.close).not.toHaveBeenCalled();
 });
 
-test('appends catalog pages and restarts the search from page zero', async () => {
+test('searches type suggestions from the first page for each query', async () => {
   const secondRecord: CatalogRecordDto = { ...catalogRecord, id: 'catalog-2', name: 'Viatura' };
   mockListCatalog
-    .mockResolvedValueOnce(catalogPage([catalogRecord], 0, 2))
-    .mockResolvedValueOnce(catalogPage([secondRecord], 1, 2))
+    .mockResolvedValueOnce(catalogPage([catalogRecord]))
     .mockResolvedValueOnce(catalogPage([secondRecord]));
   const { result } = renderHook(() => useInventoryForm(createOptions()));
   await waitForCatalogAndLocations();
+  act(() => result.current.searchCatalog('extintor'));
+  await waitFor(() => expect(mockListCatalog).toHaveBeenNthCalledWith(
+    1, 'extintor', 0, 25, expect.objectContaining({ signal: expect.any(AbortSignal) }),
+  ));
   await waitFor(() => expect(result.current.catalogChoices).toEqual([catalogRecord]));
 
-  act(() => result.current.loadMoreCatalog());
-  await waitFor(() => expect(result.current.catalogChoices).toEqual([catalogRecord, secondRecord]));
-  expect(mockListCatalog).toHaveBeenNthCalledWith(2, '', 1, 100, expect.objectContaining({ signal: expect.any(AbortSignal) }));
-
   act(() => result.current.searchCatalog('viatura'));
-  await waitFor(() => expect(mockListCatalog).toHaveBeenNthCalledWith(3, 'viatura', 0, 100, expect.objectContaining({ signal: expect.any(AbortSignal) })));
+  await waitFor(() => expect(mockListCatalog).toHaveBeenNthCalledWith(
+    2, 'viatura', 0, 25, expect.objectContaining({ signal: expect.any(AbortSignal) }),
+  ));
   await waitFor(() => expect(result.current.catalogChoices).toEqual([secondRecord]));
 });
 
 test('aborts obsolete catalog queries when the search changes', async () => {
   mockListCatalog.mockImplementation(() => new Promise(() => undefined));
   const { result, unmount } = renderHook(() => useInventoryForm(createOptions()));
+  await waitForCatalogAndLocations();
+  act(() => result.current.searchCatalog('capacete'));
   await waitFor(() => expect(mockListCatalog).toHaveBeenCalledTimes(1));
   const oldSignal = mockListCatalog.mock.calls[0][3]?.signal;
 
-  act(() => result.current.searchCatalog('capacete'));
+  act(() => result.current.searchCatalog('extintor'));
   await waitFor(() => expect(mockListCatalog).toHaveBeenCalledTimes(2));
 
   expect(oldSignal?.aborted).toBe(true);

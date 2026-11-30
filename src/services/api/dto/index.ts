@@ -1,11 +1,19 @@
 export type { ApiAppUserDto } from './auth.dto';
 export type { CatalogRecordDto } from './catalog.dto';
+export { inventoryTypeNameOf } from './inventory.dto';
 export type {
+  InventoryEntryItemDto,
   InventoryHistoryEntryDto,
   InventoryItemDto,
   InventoryLocationEntityDto,
   InventoryLocationEntityQueryDto,
+  InventoryMovementAction,
+  InventoryMovementDto,
+  InventoryMovementRequestDto,
   InventoryQueryDto,
+  InventoryTypeApprovalStatus,
+  InventoryTypeDto,
+  InventoryTypeRequestDto,
   InventoryWritePayloadDto,
 } from './inventory.dto';
 export type { PagedResultDto } from './pagination.dto';

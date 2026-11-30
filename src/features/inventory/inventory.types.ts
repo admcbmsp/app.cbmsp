@@ -1,6 +1,8 @@
 import type {
   ApiAppUserDto as AppUser,
   InventoryItemDto as InventoryItem,
+  InventoryMovementRequestDto as InventoryMovementRequest,
+  InventoryTypeRequestDto as InventoryTypeRequest,
   InventoryWritePayloadDto as InventoryWritePayload,
   UserPreferencesDto,
   UserPreferencesPatchDto,
@@ -32,7 +34,7 @@ export interface InventoryColumn {
 }
 
 export interface InventoryFormState {
-  catalogRecordId: string;
+  type: string;
   description: string;
   brand: string;
   model: string;
@@ -48,8 +50,12 @@ export interface InventoryFormState {
   status: ItemStatus;
 }
 
-export interface CreateInventoryModalState {
-  mode: 'create';
+export interface InventoryMovementModalState {
+  mode: 'movement';
+}
+
+export interface InventoryTypeModalState {
+  mode: 'type';
 }
 
 export interface EditInventoryModalState {
@@ -57,7 +63,7 @@ export interface EditInventoryModalState {
   item: InventoryItem;
 }
 
-export type InventoryModalState = CreateInventoryModalState | EditInventoryModalState | null;
+export type InventoryModalState = InventoryMovementModalState | InventoryTypeModalState | EditInventoryModalState | null;
 
 export interface InventoryPageProps {
   user: AppUser;
@@ -67,12 +73,23 @@ export interface InventoryPageProps {
   onError: (error: unknown) => void;
   openHistory: (item: InventoryItem) => void;
   edit: (item: InventoryItem) => void;
-  approve: (item: InventoryItem) => void;
-  reject: (item: InventoryItem) => void;
+  /** @deprecated Unit approvals moved to master type requests. */
+  approve?: (item: InventoryItem) => void;
+  /** @deprecated Unit approvals moved to master type requests. */
+  reject?: (item: InventoryItem) => void;
+  /** Opens the stock movement dialog (add, write off, transfer). */
   create: () => void;
-  selectedCatalogRecordId: string | null;
-  selectedCatalogDescription: string | null;
-  openCatalogItem: (catalogRecordId: string, description: string) => void;
+  /** Opens the master inventory type dialog. */
+  createType?: () => void;
+  selectedInventoryTypeId?: string | null;
+  selectedInventoryTypeName?: string | null;
+  openInventoryType?: (inventoryTypeId: string, name: string) => void;
+  /** @deprecated Remove after all callers use inventory type terminology. */
+  selectedCatalogRecordId?: string | null;
+  /** @deprecated Remove after all callers use inventory type terminology. */
+  selectedCatalogDescription?: string | null;
+  /** @deprecated Remove after all callers use inventory type terminology. */
+  openCatalogItem?: (catalogRecordId: string, description: string) => void;
   backToInventory: () => void;
 }
 
@@ -81,6 +98,21 @@ export interface ItemModalProps {
   role: UserRole;
   close: () => void;
   save: (payload: InventoryWritePayload, item: InventoryItem | null) => Promise<void>;
+  onApiError: (error: unknown) => void;
+  onToast?: (toast: ToastMessage) => void;
+}
+
+export interface InventoryTypeDialogProps {
+  close: () => void;
+  onRequest: (payload: InventoryTypeRequest) => Promise<void>;
+  onApiError: (error: unknown) => void;
+  onToast?: (toast: ToastMessage) => void;
+}
+
+export interface InventoryMovementDialogProps {
+  role: UserRole;
+  close: () => void;
+  save: (payload: InventoryMovementRequest) => Promise<void>;
   onApiError: (error: unknown) => void;
   onToast?: (toast: ToastMessage) => void;
 }

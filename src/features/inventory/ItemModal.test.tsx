@@ -44,7 +44,7 @@ const catalogRecord: CatalogRecordDto = {
 const catalogPage = {
   items: [catalogRecord],
   page: 0,
-  size: 100,
+  size: 25,
   totalItems: 1,
   totalPages: 1,
 };
@@ -68,35 +68,37 @@ beforeEach(() => {
 test('loads existing locations and sends the selected entity ID with a new inventory item', async () => {
   const { save } = renderModal();
 
-  expect(screen.getByRole('dialog', { name: 'Cadastrar novo item' })).toHaveAttribute('aria-modal', 'true');
+  expect(screen.getByRole('dialog', { name: 'Cadastrar bem' })).toHaveAttribute('aria-modal', 'true');
   expect(screen.getByRole('dialog')).toHaveAttribute('aria-describedby', 'inventory-dialog-description');
-  const catalogSelect = await screen.findByRole('combobox', { name: /^Catálogo aprovado/ });
-  await screen.findByRole('option', { name: /Extintor.*EXT-001/ });
-  fireEvent.change(catalogSelect, {
-    target: { value: catalogRecord.id },
+  const typeInput = screen.getByLabelText('Tipo de bem');
+  fireEvent.change(typeInput, {
+    target: { value: catalogRecord.name },
   });
+  await waitFor(() => expect(mockListCatalog).toHaveBeenCalledWith(
+    catalogRecord.name, 0, 25, expect.objectContaining({ signal: expect.any(AbortSignal) }),
+  ));
   await screen.findByRole('option', { name: locationEntities[1].path });
-  const locationSelect = screen.getByRole('combobox', { name: /cadastrada/i });
+  const locationSelect = screen.getByRole('combobox', { name: /Localização do bem/i });
   await waitFor(() => expect(locationSelect).toBeEnabled());
   fireEvent.change(locationSelect, {
     target: { value: locationEntities[1].id },
   });
-  fireEvent.change(screen.getByLabelText('Descrição física'), {
+  fireEvent.change(screen.getByLabelText('Descrição do bem'), {
     target: { value: 'Extintor da sala de equipamentos' },
   });
-  fireEvent.change(screen.getByLabelText('Status operacional'), {
+  fireEvent.change(screen.getByLabelText('Situação de uso'), {
     target: { value: 'operacional' },
   });
   fireEvent.change(screen.getByLabelText(/Condição/), { target: { value: 'bom' } });
-  expect(catalogSelect).toHaveValue(catalogRecord.id);
+  expect(typeInput).toHaveValue(catalogRecord.name);
   expect(locationSelect).toHaveValue(locationEntities[1].id);
-  const saveButton = screen.getByRole('button', { name: 'Salvar no servidor' });
+  const saveButton = screen.getByRole('button', { name: 'Salvar cadastro' });
   await waitFor(() => expect(saveButton).toBeEnabled());
   fireEvent.click(saveButton);
 
   await waitFor(() => {
     expect(save).toHaveBeenCalledWith(expect.objectContaining({
-      catalogRecordId: catalogRecord.id,
+      type: catalogRecord.name,
       description: 'Extintor da sala de equipamentos',
       locationEntityId: locationEntities[1].id,
       operationalStatus: 'operacional',
@@ -115,6 +117,6 @@ test('disables submission and reports the API error when existing locations cann
   expect(await screen.findByRole('alert')).toHaveTextContent('Serviço de locais indisponível.');
   expect(mockListLocationEntities).toHaveBeenCalledTimes(1);
   expect(onApiError).toHaveBeenCalledWith(failure);
-  expect(screen.getByRole('button', { name: 'Salvar no servidor' })).toBeDisabled();
-  expect(screen.getByRole('combobox', { name: /cadastrada/i })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Salvar cadastro' })).toBeDisabled();
+  expect(screen.getByRole('combobox', { name: /Localização do bem/i })).toBeDisabled();
 });

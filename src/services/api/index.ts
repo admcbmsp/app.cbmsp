@@ -5,7 +5,12 @@ import type {
   InventoryItemDto,
   InventoryLocationEntityDto,
   InventoryLocationEntityQueryDto,
+  InventoryMovementDto,
+  InventoryMovementRequestDto,
   InventoryQueryDto,
+  InventoryTypeApprovalStatus,
+  InventoryTypeDto,
+  InventoryTypeRequestDto,
   InventoryWritePayloadDto,
   PagedResultDto,
   ProfileUnitOptionDto,
@@ -22,6 +27,8 @@ import {
   parseInventoryHistoryEntry,
   parseInventoryItem,
   parseInventoryLocationEntity,
+  parseInventoryMovement,
+  parseInventoryType,
   parsePagedResult,
   parseProfileUnitOption,
   parseUserPreferences,
@@ -101,7 +108,11 @@ async function request<T>(path: string, parseResponse: DtoParser<T>, init: Reque
       // The API may return an empty or non-JSON response for infrastructure errors.
     }
 
-    const message = response.status === 401
+    const message = response.status === 409 && ['inventory_type_exists', 'inventory_type_duplicate'].includes(problem.code ?? '')
+      ? 'Este tipo já está cadastrado. Use uma movimentação de estoque para incluir ou retirar uma unidade.'
+      : response.status === 409 && ['catalog_type_not_approved', 'inventory_type_not_approved'].includes(problem.code ?? '')
+        ? 'Este tipo ainda não foi aprovado e não pode ser usado em uma movimentação.'
+        : response.status === 401
       ? 'Sua sessão expirou ou não é válida. Entre novamente.'
       : response.status === 403
         ? ACCESS_RESTRICTION_MESSAGE
@@ -178,9 +189,9 @@ export const patchUserPreferences = (patch: UserPreferencesPatchDto) =>
     body: JSON.stringify(patch),
   });
 
-export const listInventory = (query: InventoryQueryDto = {}, options: ReadOptions = {}) => request<PagedResultDto<InventoryItemDto>>(
-  `/api/v1/inventory${queryString({
-    catalogRecordId: query.catalogRecordId,
+export const listInventory = async (query: InventoryQueryDto = {}, options: ReadOptions = {}) => {
+  const filters = {
+    inventoryTypeId: query.inventoryTypeId ?? query.catalogRecordId,
     q: query.q,
     status: query.status,
     operationalStatus: query.operationalStatus,
@@ -194,10 +205,23 @@ export const listInventory = (query: InventoryQueryDto = {}, options: ReadOption
     size: query.size ?? 25,
     sort: query.sort ?? 'updatedAt',
     direction: query.direction ?? 'desc',
-  })}`,
-  parsePagedResult(parseInventoryItem),
-  { signal: options.signal },
-);
+  };
+  try {
+    return await request<PagedResultDto<InventoryItemDto>>(
+      `/api/v1/inventory/items${queryString(filters)}`,
+      parsePagedResult(parseInventoryItem),
+      { signal: options.signal },
+    );
+  } catch (failure) {
+    if (!(failure instanceof ApiError) || failure.status !== 404) throw failure;
+    const { inventoryTypeId, ...legacyFilters } = filters;
+    return request<PagedResultDto<InventoryItemDto>>(
+      `/api/v1/inventory${queryString({ ...legacyFilters, catalogRecordId: inventoryTypeId })}`,
+      parsePagedResult(parseInventoryItem),
+      { signal: options.signal },
+    );
+  }
+};
 
 export function listAllInventory(query: Omit<InventoryQueryDto, 'page' | 'size'> = {}, options: ReadOptions = {}) {
   return fetchAllPages((page) => listInventory({ ...query, page, size: allPagesPageSize }, options));
@@ -231,26 +255,92 @@ export const listCatalog = (q = '', page = 0, size = 25, options: ReadOptions = 
   { signal: options.signal },
 );
 
+export const listInventoryTypes = (
+  q = '',
+  page = 0,
+  size = 25,
+  approvalStatus: InventoryTypeApprovalStatus | undefined = 'approved',
+  options: ReadOptions = {},
+) => request<PagedResultDto<InventoryTypeDto>>(
+  `/api/v1/inventory/types${queryString({ q, approvalStatus, page, size })}`,
+  parsePagedResult(parseInventoryType),
+  { signal: options.signal },
+).catch(async (failure: unknown) => {
+  if (!(failure instanceof ApiError) || failure.status !== 404) throw failure;
+  if (approvalStatus !== 'approved') {
+    return { items: [], page, size, totalItems: 0, totalPages: 0 };
+  }
+  const legacy = await listCatalog(q, page, size, options);
+  return {
+    ...legacy,
+    items: legacy.items.map((record) => ({ ...record, approvalStatus: 'approved' as const })),
+  };
+});
+
+export const requestInventoryType = (payload: InventoryTypeRequestDto) => request<InventoryTypeDto>(
+  '/api/v1/inventory/types',
+  parseInventoryType,
+  { method: 'POST', body: JSON.stringify(payload) },
+);
+
+export const reviewInventoryType = (
+  id: string,
+  action: 'approve' | 'reject',
+  note?: string,
+) => request<InventoryTypeDto>(
+  `/api/v1/inventory/types/${id}/${action}`,
+  parseInventoryType,
+  { method: 'POST', body: JSON.stringify(note ? { note } : {}) },
+);
+
+export const createInventoryMovement = (payload: InventoryMovementRequestDto) => request<InventoryMovementDto>(
+  '/api/v1/inventory/movements',
+  parseInventoryMovement,
+  { method: 'POST', body: JSON.stringify(payload) },
+);
+
 export function listAllHistory(itemId: string, options: ReadOptions = {}) {
-  return fetchAllPages((page) => request<PagedResultDto<InventoryHistoryEntryDto>>(
-    `/api/v1/inventory/${itemId}/history?page=${page}&size=${allPagesPageSize}`,
-    parsePagedResult(parseInventoryHistoryEntry),
-    { signal: options.signal },
-  ));
+  return fetchAllPages(async (page) => {
+    const parser = parsePagedResult(parseInventoryHistoryEntry);
+    try {
+      return await request<PagedResultDto<InventoryHistoryEntryDto>>(
+        `/api/v1/inventory/items/${itemId}/history?page=${page}&size=${allPagesPageSize}`,
+        parser,
+        { signal: options.signal },
+      );
+    } catch (failure) {
+      if (!(failure instanceof ApiError) || failure.status !== 404) throw failure;
+      return request<PagedResultDto<InventoryHistoryEntryDto>>(
+        `/api/v1/inventory/${itemId}/history?page=${page}&size=${allPagesPageSize}`,
+        parser,
+        { signal: options.signal },
+      );
+    }
+  });
 }
 
-export const createInventoryItem = (payload: InventoryWritePayloadDto) => request<InventoryItemDto>('/api/v1/inventory', parseInventoryItem, {
+export const createInventoryItem = (payload: InventoryWritePayloadDto) => request<InventoryItemDto>('/api/v1/inventory/items', parseInventoryItem, {
   method: 'POST',
   body: JSON.stringify(payload),
 });
 
-export const updateInventoryItem = (id: string, payload: InventoryWritePayloadDto) => request<InventoryItemDto>(`/api/v1/inventory/${id}`, parseInventoryItem, {
-  method: 'PATCH',
-  body: JSON.stringify(payload),
-});
+export const updateInventoryItem = async (id: string, payload: InventoryWritePayloadDto) => {
+  try {
+    return await request<InventoryItemDto>(`/api/v1/inventory/items/${id}`, parseInventoryItem, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+  } catch (failure) {
+    if (!(failure instanceof ApiError) || failure.status !== 404) throw failure;
+    return request<InventoryItemDto>(`/api/v1/inventory/${id}`, parseInventoryItem, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+  }
+};
 
 export const reviewInventoryItem = (id: string, action: 'approve' | 'reject', note?: string) => request<InventoryItemDto>(
-  `/api/v1/inventory/${id}/${action}`,
+  `/api/v1/inventory/items/${id}/${action}`,
   parseInventoryItem,
   { method: 'POST', body: JSON.stringify(note ? { note } : {}) },
 );
