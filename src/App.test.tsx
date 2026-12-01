@@ -68,14 +68,18 @@ const administrator: AppUser = {
   unidade: 'EB Central',
   telefoneContato: '(11) 98888-8888',
 };
+const locationSgb = {
+  id: 'sgb-001', sgbId: 'sgb-001', ebId: null, sgb: '2º SGB', eb: null,
+  type: 'sgb', identifier: '2º SGB', parentId: null, path: '2º SGB',
+};
+const locationEb = {
+  id: 'eb-001', sgbId: locationSgb.id, ebId: 'eb-001', sgb: '2º SGB', eb: 'PAULÍNIA',
+  type: 'eb', identifier: 'PAULÍNIA', parentId: locationSgb.id, path: '2º SGB → EB PAULÍNIA',
+};
 const locationEntity = {
-  id: 'location-001',
-  sgb: '1º SGB',
-  eb: 'EB Central',
-  type: 'Sala',
-  identifier: 'Sala 1',
-  parentId: null,
-  path: '1º SGB / EB Central / Sala 1',
+  id: 'location-001', sgbId: locationSgb.id, ebId: locationEb.id, sgb: '2º SGB', eb: 'PAULÍNIA',
+  type: 'sala', identifier: 'SALA MATERIAIS DE SALVAMENTO', parentId: locationEb.id,
+  path: '2º SGB → EB PAULÍNIA → SALA MATERIAIS DE SALVAMENTO',
 };
 const activeItem: InventoryItem = {
   uuid: 'item-001',
@@ -91,10 +95,12 @@ const activeItem: InventoryItem = {
   valor: 250,
   nrPatrimonio: 'CBM-001',
   status: 'active',
-  sgb: '1º SGB',
-  eb: 'EB Central',
-  internalLocation: 'Sala 1',
-  locationEntityId: locationEntity.id,
+  sgbId: locationSgb.id,
+  sgb: '2º SGB',
+  ebId: locationEb.id,
+  eb: 'PAULÍNIA',
+  placeId: locationEntity.id,
+  place: locationEntity.identifier,
   quantidade: 1,
   createdAt: '2026-01-01T10:00:00Z',
   updatedAt: '2026-01-02T10:00:00Z',
@@ -169,7 +175,11 @@ beforeEach(() => {
   apiMocks.patchUserPreferences.mockResolvedValue({});
   apiMocks.listAllHistory.mockResolvedValue([]);
   apiMocks.listAllInventory.mockResolvedValue([activeItem]);
-  apiMocks.listAllInventoryLocationEntities.mockResolvedValue([locationEntity]);
+  apiMocks.listAllInventoryLocationEntities.mockImplementation((query) => Promise.resolve(
+    query.level === 'sgb' ? [locationSgb]
+      : query.level === 'eb' ? [locationEb]
+        : [locationEntity],
+  ));
   apiMocks.listInventory.mockResolvedValue(paged([activeItem]));
   apiMocks.listInventoryTypes.mockResolvedValue(paged([]));
   apiMocks.createInventoryMovement.mockResolvedValue({
@@ -364,7 +374,12 @@ test('registers a physical unit through an inventory movement', async () => {
   ));
   await screen.findByText('Tipo selecionado: Motosserra');
   fireEvent.change(screen.getByLabelText(/número de patrimônio/i), { target: { value: 'CBM-002' } });
-  fireEvent.change(screen.getByLabelText(/localização da unidade/i), { target: { value: locationEntity.id } });
+  await screen.findByRole('option', { name: locationSgb.identifier });
+  fireEvent.change(screen.getByLabelText('SGB'), { target: { value: locationSgb.id } });
+  await screen.findByRole('option', { name: 'EB PAULÍNIA' });
+  fireEvent.change(screen.getByLabelText('EB'), { target: { value: locationEb.id } });
+  await screen.findByRole('option', { name: locationEntity.identifier });
+  fireEvent.change(screen.getByLabelText('Local'), { target: { value: locationEntity.id } });
   fireEvent.change(screen.getByLabelText('Situação de uso'), { target: { value: 'operacional' } });
   fireEvent.change(screen.getByLabelText(/condição/i), { target: { value: 'bom' } });
   fireEvent.change(screen.getByLabelText('Observação da movimentação'), { target: { value: 'Entrada inicial' } });
@@ -376,7 +391,9 @@ test('registers a physical unit through an inventory movement', async () => {
       inventoryTypeId: approvedType.id,
       item: expect.objectContaining({
         nrPatrimonio: 'CBM-002',
-        locationEntityId: locationEntity.id,
+        sgbId: locationSgb.id,
+        ebId: locationEb.id,
+        placeId: locationEntity.id,
         operationalStatus: 'operacional',
         state: 'bom',
       }),

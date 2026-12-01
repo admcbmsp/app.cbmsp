@@ -40,7 +40,8 @@ Essas contas são fixtures de desenvolvimento do backend. A sessão do Supabase 
 - A API controla as permissões. O frontend nunca atribui função a partir de metadados ou de uma escolha do usuário.
 - A lista usa filtros aceitos por `GET /api/v1/inventory/items` e páginas de 25 itens. O dashboard e a exportação completa percorrem todas as páginas visíveis para a conta.
 - Tipos aprovados são pesquisados em `GET /api/v1/inventory/types`; solicitações pendentes usam `GET /api/v1/inventory/types/requests/pending`. Entrada, baixa e transferência usam `POST /api/v1/inventory/movements`.
-- A edição envia somente campos aceitos por `PATCH /api/v1/inventory/items/{id}`, incluindo a localização da unidade.
+- Os formulários de entrada e edição usam seletores obrigatórios de SGB, EB e local. As opções de EB dependem do SGB escolhido, e as opções de local dependem da EB.
+- A edição envia somente campos aceitos por `PATCH /api/v1/inventory/items/{id}` e, quando a localização muda, envia `sgbId`, `ebId` e `placeId` juntos.
 - Histórico, aprovação e rejeição usam rotas próprias. Erros de sessão, acesso, validação e conflito são apresentados na interface.
 - A opção “Exportar almoxarifado” percorre todas as páginas permitidas para a conta.
 
@@ -58,7 +59,9 @@ GET    /api/v1/me
 PATCH  /api/v1/me
 PATCH  /api/v1/me/preferences
 GET    /api/v1/inventory/locations/units?q=MOG&page=0&size=10
-GET    /api/v1/inventory/location-entities?sgb=1%C2%BA%20SGB&eb=MOG&page=0&size=100
+GET    /api/v1/inventory/location-entities?level=sgb&page=0&size=100
+GET    /api/v1/inventory/location-entities?level=eb&parentId={sgbId}&page=0&size=100
+GET    /api/v1/inventory/location-entities?level=place&parentId={ebId}&page=0&size=100
 GET    /api/v1/inventory/types?q=mang&page=0&size=25
 POST   /api/v1/inventory/types
 GET    /api/v1/inventory/types/requests/pending?page=0&size=100

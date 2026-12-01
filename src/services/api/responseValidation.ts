@@ -167,8 +167,10 @@ export function parseInventoryLocationEntity(value: unknown, path = 'locationEnt
   const source = objectAt(value, path);
   return {
     id: stringAt(source.id, `${path}.id`),
-    sgb: stringAt(source.sgb, `${path}.sgb`),
-    eb: stringAt(source.eb, `${path}.eb`),
+    sgbId: nullableStringAt(source.sgbId, `${path}.sgbId`),
+    ebId: nullableStringAt(source.ebId, `${path}.ebId`),
+    sgb: nullableStringAt(source.sgb, `${path}.sgb`),
+    eb: nullableStringAt(source.eb, `${path}.eb`),
     type: stringAt(source.type, `${path}.type`),
     identifier: stringAt(source.identifier, `${path}.identifier`),
     parentId: nullableStringAt(source.parentId, `${path}.parentId`),
@@ -193,9 +195,12 @@ export function parseInventoryItem(value: unknown, path = 'inventoryItem'): Inve
     valor: nullableNumberAt(source.valor, `${path}.valor`),
     nrPatrimonio: stringAt(source.nrPatrimonio, `${path}.nrPatrimonio`),
     status: enumAt(source.status, itemStatuses, `${path}.status`),
+    sgbId: stringAt(source.sgbId, `${path}.sgbId`),
     sgb: nullableStringAt(source.sgb, `${path}.sgb`),
+    ebId: stringAt(source.ebId, `${path}.ebId`),
     eb: nullableStringAt(source.eb, `${path}.eb`),
-    internalLocation: nullableStringAt(source.internalLocation, `${path}.internalLocation`),
+    placeId: stringAt(source.placeId, `${path}.placeId`),
+    place: stringAt(source.place, `${path}.place`),
     quantidade: numberAt(source.quantidade, `${path}.quantidade`),
     createdAt: stringAt(source.createdAt, `${path}.createdAt`),
     updatedAt: stringAt(source.updatedAt, `${path}.updatedAt`),
@@ -210,13 +215,6 @@ export function parseInventoryItem(value: unknown, path = 'inventoryItem'): Inve
   if (brand !== undefined) result.brand = brand;
   if (model !== undefined) result.model = model;
 
-  const locationEntityId = optionalNullableStringAt(source, 'locationEntityId', path);
-  if (locationEntityId !== undefined) result.locationEntityId = locationEntityId;
-  if ('locationEntity' in source) {
-    result.locationEntity = source.locationEntity === null
-      ? null
-      : parseInventoryLocationEntity(source.locationEntity, `${path}.locationEntity`);
-  }
   return result;
 }
 

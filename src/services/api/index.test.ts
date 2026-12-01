@@ -66,9 +66,12 @@ function inventoryItem(overrides: Partial<InventoryItemDto> = {}): InventoryItem
     valor: null,
     nrPatrimonio: 'CBM-001',
     status: 'active',
+    sgbId: 'sgb-1',
     sgb: '1º SGB',
+    ebId: 'eb-1',
     eb: 'Central',
-    internalLocation: 'Sala 1',
+    placeId: 'location-1',
+    place: 'Sala 1',
     quantidade: 1,
     createdAt: '2026-01-01T10:00:00Z',
     updatedAt: '2026-01-01T10:00:00Z',
@@ -80,6 +83,8 @@ function inventoryItem(overrides: Partial<InventoryItemDto> = {}): InventoryItem
 function locationEntity(overrides: Partial<InventoryLocationEntityDto> = {}): InventoryLocationEntityDto {
   return {
     id: 'location-1',
+    sgbId: 'sgb-1',
+    ebId: 'eb-1',
     sgb: '1º SGB',
     eb: 'Central',
     type: 'Sala',
@@ -290,16 +295,18 @@ describe('profile API endpoints', () => {
 
 describe('inventory location endpoints', () => {
   test('lists location entities with the requested filters and page', async () => {
-    const location = locationEntity({ eb: 'Holambra' });
+    const location = locationEntity({ eb: 'Holambra', identifier: 'Sala de materiais' });
     const result = { items: [location], page: 2, size: 15, totalItems: 46, totalPages: 4 };
     mockFetch.mockResolvedValueOnce(jsonResponse(result));
 
-    await expect(listInventoryLocationEntities({ sgb: 'SGB 1', eb: 'Holambra', q: 'viatura', page: 2, size: 15 }))
+    await expect(listInventoryLocationEntities({
+      level: 'place', parentId: 'eb-1', q: 'viatura', page: 2, size: 15,
+    }))
       .resolves.toEqual(result);
 
     expect(requestUrl().pathname).toBe('/api/v1/inventory/location-entities');
-    expect(requestUrl().searchParams.get('sgb')).toBe('SGB 1');
-    expect(requestUrl().searchParams.get('eb')).toBe('Holambra');
+    expect(requestUrl().searchParams.get('level')).toBe('place');
+    expect(requestUrl().searchParams.get('parentId')).toBe('eb-1');
     expect(requestUrl().searchParams.get('q')).toBe('viatura');
     expect(requestUrl().searchParams.get('page')).toBe('2');
     expect(requestUrl().searchParams.get('size')).toBe('15');
@@ -310,7 +317,7 @@ describe('inventory location endpoints', () => {
       .mockResolvedValueOnce(pagedResponse([locationEntity({ id: 'location-1' })], 0, 2))
       .mockResolvedValueOnce(pagedResponse([locationEntity({ id: 'location-2' })], 1, 2));
 
-    const locations = await listAllInventoryLocationEntities({ sgb: 'SGB 1', eb: 'Holambra', q: 'sala' });
+    const locations = await listAllInventoryLocationEntities({ level: 'place', parentId: 'eb-1', q: 'sala' });
 
     expect(locations.map((location) => location.id)).toEqual(['location-1', 'location-2']);
     expect(mockFetch).toHaveBeenCalledTimes(2);
@@ -318,8 +325,8 @@ describe('inventory location endpoints', () => {
     expect(requestUrl(1).searchParams.get('page')).toBe('1');
     expect(requestUrl(0).searchParams.get('size')).toBe('100');
     expect(requestUrl(1).searchParams.get('size')).toBe('100');
-    expect(requestUrl(1).searchParams.get('sgb')).toBe('SGB 1');
-    expect(requestUrl(1).searchParams.get('eb')).toBe('Holambra');
+    expect(requestUrl(1).searchParams.get('level')).toBe('place');
+    expect(requestUrl(1).searchParams.get('parentId')).toBe('eb-1');
     expect(requestUrl(1).searchParams.get('q')).toBe('sala');
   });
 });

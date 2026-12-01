@@ -34,7 +34,9 @@ export interface InventoryColumn {
 }
 
 export interface InventoryFormState {
-  locationEntityId: string;
+  sgbId: string;
+  ebId: string;
+  placeId: string;
   description: string;
   origin: string;
   state: ItemState | '';

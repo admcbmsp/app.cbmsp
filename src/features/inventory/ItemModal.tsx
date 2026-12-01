@@ -1,20 +1,14 @@
-import { useEffect, useState } from 'react';
 import { Button, InputField as Input, SelectField as Select } from '../../library';
 import { operationalStatusLabels, stateLabels } from '../../types/domain';
-import { listAllInventoryLocationEntities } from '../../services/api';
 import { inventoryTypeNameOf } from '../../services/api/dto';
-import type { InventoryLocationEntityDto } from '../../services/api/dto';
 import type { InventoryFormState, ItemModalProps } from './inventory.types';
 import { operationalStatuses, states } from './inventory.constants';
 import { useDialogAccessibility } from '../shared/useDialogAccessibility';
 import { useInventoryForm } from './useInventoryForm';
-import { errorText } from '../shared/display';
+import { LocationSelectFields } from './LocationSelectFields';
 
 export function ItemModal({ item, role, close, save, onApiError, onToast }: ItemModalProps) {
   const dialogRef = useDialogAccessibility<HTMLElement>({ active: true, onClose: close });
-  const [locations, setLocations] = useState<InventoryLocationEntityDto[]>([]);
-  const [locationLoading, setLocationLoading] = useState(true);
-  const [locationError, setLocationError] = useState('');
   const {
     admin,
     busy,
@@ -22,24 +16,6 @@ export function ItemModal({ item, role, close, save, onApiError, onToast }: Item
     setField,
     submit,
   } = useInventoryForm({ item, role, close, save, onApiError, onToast });
-
-  useEffect(() => {
-    let active = true;
-    const controller = new AbortController();
-    void listAllInventoryLocationEntities({}, { signal: controller.signal })
-      .then((result) => { if (active) setLocations(result); })
-      .catch((failure: unknown) => {
-        if (active && !(failure instanceof DOMException && failure.name === 'AbortError')) {
-          setLocationError(errorText(failure));
-          onApiError(failure);
-        }
-      })
-      .finally(() => { if (active) setLocationLoading(false); });
-    return () => {
-      active = false;
-      controller.abort();
-    };
-  }, [onApiError]);
 
   const textField = (
     id: string,
@@ -57,8 +33,6 @@ export function ItemModal({ item, role, close, save, onApiError, onToast }: Item
   );
 
   if (!item) return null;
-
-  const locationOptions = locations.map((location) => ({ value: location.id, label: location.path }));
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
@@ -100,17 +74,18 @@ export function ItemModal({ item, role, close, save, onApiError, onToast }: Item
               <div id="item-type" className="flex min-h-11 items-center rounded-xl border bg-slate-50 px-3 text-sm">{inventoryTypeNameOf(item)}</div>
             </div>
 
-            <Select
-              id="item-location"
-              label="Localização"
-              required
-              value={form.locationEntityId}
-              disabled={locationLoading || Boolean(locationError)}
-              onChange={(event) => setField('locationEntityId', event.target.value)}
-              error={locationError || undefined}
-              options={locationOptions}
-              placeholder={locationLoading ? 'Carregando locais…' : 'Selecione uma localização'}
-            />
+            <div className="sm:col-span-2">
+              <LocationSelectFields
+                idPrefix="item-location"
+                value={{ sgbId: form.sgbId, ebId: form.ebId, placeId: form.placeId }}
+                onChange={(selection) => {
+                  setField('sgbId', selection.sgbId);
+                  setField('ebId', selection.ebId);
+                  setField('placeId', selection.placeId);
+                }}
+                onApiError={onApiError}
+              />
+            </div>
 
             {admin && (
               <>

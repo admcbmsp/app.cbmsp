@@ -20,7 +20,9 @@ interface UseInventoryFormOptions {
 }
 
 const createInitialForm = (item: InventoryItem | null): InventoryFormState => ({
-  locationEntityId: item?.locationEntityId ?? item?.locationEntity?.id ?? '',
+  sgbId: item?.sgbId ?? '',
+  ebId: item?.ebId ?? '',
+  placeId: item?.placeId ?? '',
   description: item?.description ?? '',
   origin: item?.origin ?? '',
   state: item?.state ?? '',
@@ -44,11 +46,19 @@ export function useInventoryForm({ item, role, close, save, onApiError, onToast 
     const operationalStatus = form.operationalStatus || null;
     const state = operationalStatus === 'operacional' ? form.state || null : null;
     if (!admin) {
-      return { locationEntityId: form.locationEntityId, operationalStatus, state };
+      return {
+        sgbId: form.sgbId,
+        ebId: form.ebId,
+        placeId: form.placeId,
+        operationalStatus,
+        state,
+      };
     }
 
     return {
-      locationEntityId: form.locationEntityId,
+      sgbId: form.sgbId,
+      ebId: form.ebId,
+      placeId: form.placeId,
       description: form.description.trim() || null,
       origin: form.origin.trim() || null,
       operationalStatus,
@@ -75,10 +85,17 @@ export function useInventoryForm({ item, role, close, save, onApiError, onToast 
 
     let payload = toPayload();
     if (item) {
-      payload = Object.fromEntries(Object.entries(payload).filter(([key, value]) => {
+      const locationChanged = form.sgbId !== item.sgbId
+        || form.ebId !== item.ebId
+        || form.placeId !== item.placeId;
+      const changedFields = Object.fromEntries(Object.entries(payload).filter(([key, value]) => {
+        if (key === 'sgbId' || key === 'ebId' || key === 'placeId') return false;
         const currentValue = (item as unknown as Record<string, unknown>)[key];
         return value !== currentValue;
       })) as InventoryWritePayload;
+      payload = locationChanged
+        ? { ...changedFields, sgbId: form.sgbId, ebId: form.ebId, placeId: form.placeId }
+        : changedFields;
       if (!Object.keys(payload).length) {
         close();
         return;

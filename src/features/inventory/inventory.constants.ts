@@ -23,7 +23,7 @@ export const columns: InventoryColumn[] = [
   { key: 'catalogCategory', label: 'Categoria' },
   { key: 'sgb', label: 'SGB' },
   { key: 'eb', label: 'EB' },
-  { key: 'internalLocation', label: 'Localização' },
+  { key: 'internalLocation', label: 'Local' },
   { key: 'state', label: 'Condição' },
   { key: 'operationalStatus', label: 'Situação de uso' },
   { key: 'quantidade', label: 'Quantidade' },

@@ -450,7 +450,7 @@ export function InventoryPage({
     { key: 'uuid', label: 'Código interno', sortValue: (item) => item.uuid, renderCell: (item) => <span className="font-mono text-[11px]">{item.uuid}</span> },
     { key: 'sgb', label: 'SGB', sortValue: (item) => item.sgb, renderCell: (item) => dash(item.sgb) },
     { key: 'eb', label: 'EB', sortValue: (item) => item.eb, renderCell: (item) => dash(item.eb) },
-    { key: 'internalLocation', label: 'Localização', align: 'start', sortValue: (item) => item.locationEntity?.path ?? item.internalLocation, renderCell: (item) => dash(item.locationEntity?.path ?? item.internalLocation) },
+    { key: 'internalLocation', label: 'Local', align: 'start', sortValue: (item) => item.place, renderCell: (item) => dash(item.place) },
     { key: 'state', label: 'Condição', sortValue: (item) => item.state, renderCell: (item) => <NullableState state={item.state} /> },
     { key: 'operationalStatus', label: 'Situação de uso', sortValue: (item) => item.operationalStatus, mobileChipTone: 'success', renderCell: (item) => <NullableOperational status={item.operationalStatus} /> },
     { key: 'quantidade', label: 'Quantidade', numeric: true, sortValue: (item) => item.quantidade, renderCell: (item) => formatQuantity(item.quantidade) },

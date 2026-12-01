@@ -195,7 +195,7 @@ export const listInventory = async (query: InventoryQueryDto = {}, options: Read
     operationalStatus: query.operationalStatus,
     sgb: query.sgb,
     eb: query.eb,
-    internalLocation: query.internalLocation,
+    place: query.place,
     page: query.page ?? 0,
     size: query.size ?? 25,
     sort: query.sort ?? 'updatedAt',
@@ -213,12 +213,12 @@ export function listAllInventory(query: Omit<InventoryQueryDto, 'page' | 'size'>
 }
 
 export const listInventoryLocationEntities = (
-  query: InventoryLocationEntityQueryDto = {},
+  query: InventoryLocationEntityQueryDto,
   options: ReadOptions = {},
 ) => request<PagedResultDto<InventoryLocationEntityDto>>(
   `/api/v1/inventory/location-entities${queryString({
-    sgb: query.sgb,
-    eb: query.eb,
+    level: query.level,
+    parentId: query.parentId,
     q: query.q,
     page: query.page ?? 0,
     size: query.size ?? 100,
@@ -228,7 +228,7 @@ export const listInventoryLocationEntities = (
 );
 
 export function listAllInventoryLocationEntities(
-  query: Omit<InventoryLocationEntityQueryDto, 'page' | 'size'> = {},
+  query: Omit<InventoryLocationEntityQueryDto, 'page' | 'size'>,
   options: ReadOptions = {},
 ) {
   return fetchAllPages((page) => listInventoryLocationEntities({ ...query, page, size: allPagesPageSize }, options));

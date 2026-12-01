@@ -1,15 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import { AsyncSearchSelect, Button, InputField as Input, SelectField as Select, TextAreaField as TextArea } from '../../library';
-import { listInventory, listAllInventoryLocationEntities } from '../../services/api';
+import { listInventory } from '../../services/api';
 import { inventoryTypeNameOf } from '../../services/api/dto';
-import type { InventoryItemDto, InventoryLocationEntityDto, InventoryTypeDto } from '../../services/api/dto';
+import type { InventoryItemDto, InventoryTypeDto } from '../../services/api/dto';
 import type { ItemState, OperationalStatus } from '../../types/domain';
 import { InventoryOrigin, operationalStatuses, states } from './inventory.constants';
 import { operationalStatusLabels, stateLabels } from '../../types/domain';
 import { errorText } from '../shared/display';
 import type { InventoryMovementPageProps } from './inventory.types';
 import { searchApprovedInventoryTypes } from './inventoryTypeSearch';
+import { LocationSelectFields } from './LocationSelectFields';
 
 type InventoryMovementPageAction = 'entry' | 'exit';
 
@@ -24,7 +25,7 @@ const itemLabel = (item: InventoryItemDto) => [
   inventoryTypeNameOf(item),
   item.description,
   `Patrimônio ${item.nrPatrimonio}`,
-  item.locationEntity?.path || item.internalLocation || item.eb,
+  item.place || item.eb,
 ].filter(Boolean).join(' · ');
 
 export function InventoryMovementPage({ role, onCancel, save, onApiError, onToast }: InventoryMovementPageProps) {
@@ -32,14 +33,11 @@ export function InventoryMovementPage({ role, onCancel, save, onApiError, onToas
   const [typeQuery, setTypeQuery] = useState('');
   const [itemQuery, setItemQuery] = useState('');
   const [selectedItemId, setSelectedItemId] = useState('');
-  const [locations, setLocations] = useState<InventoryLocationEntityDto[]>([]);
-  const [locationLoading, setLocationLoading] = useState(true);
-  const [locationError, setLocationError] = useState('');
   const [items, setItems] = useState<InventoryItemDto[]>([]);
   const [itemsLoading, setItemsLoading] = useState(false);
   const [types, setTypes] = useState<InventoryTypeDto[]>([]);
   const [typesLoading, setTypesLoading] = useState(false);
-  const [selectedLocationId, setSelectedLocationId] = useState('');
+  const [location, setLocation] = useState({ sgbId: '', ebId: '', placeId: '' });
   const [patrimonyNumber, setPatrimonyNumber] = useState('');
   const [valueAmount, setValueAmount] = useState('');
   const [origin, setOrigin] = useState<InventoryOrigin | ''>('');
@@ -48,25 +46,6 @@ export function InventoryMovementPage({ role, onCancel, save, onApiError, onToas
   const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-
-  useEffect(() => {
-    let active = true;
-    const controller = new AbortController();
-    setLocationLoading(true);
-    void listAllInventoryLocationEntities({}, { signal: controller.signal })
-      .then((result) => { if (active) setLocations(result); })
-      .catch((failure: unknown) => {
-        if (active && !(failure instanceof DOMException && failure.name === 'AbortError')) {
-          setLocationError(errorText(failure));
-          onApiError(failure);
-        }
-      })
-      .finally(() => { if (active) setLocationLoading(false); });
-    return () => {
-      active = false;
-      controller.abort();
-    };
-  }, [onApiError]);
 
   useEffect(() => {
     let active = true;
@@ -112,7 +91,7 @@ export function InventoryMovementPage({ role, onCancel, save, onApiError, onToas
       setError('Busque e selecione a unidade concreta.');
       return;
     }
-    if (action === 'entry' && !selectedLocationId) {
+    if (action === 'entry' && (!location.sgbId || !location.ebId || !location.placeId)) {
       setError('Selecione a localização da unidade.');
       return;
     }
@@ -138,7 +117,9 @@ export function InventoryMovementPage({ role, onCancel, save, onApiError, onToas
           inventoryTypeId: selectedType?.id,
           item: {
             nrPatrimonio: patrimonyNumber.trim(),
-            locationEntityId: selectedLocationId,
+            sgbId: location.sgbId,
+            ebId: location.ebId,
+            placeId: location.placeId,
             operationalStatus: operationalStatus as OperationalStatus,
             state: state as ItemState,
             valor: valueAmount === '' ? null : Number(valueAmount),
@@ -164,8 +145,6 @@ export function InventoryMovementPage({ role, onCancel, save, onApiError, onToas
       setBusy(false);
     }
   };
-
-  const locationOptions = locations.map((location) => ({ value: location.id, label: location.path }));
 
   return (
     <section aria-labelledby="inventory-movement-title" aria-describedby="inventory-movement-description" className="mx-auto max-w-4xl space-y-6">
@@ -235,16 +214,11 @@ export function InventoryMovementPage({ role, onCancel, save, onApiError, onToas
           )}
 
           {action === 'entry' && (
-            <Select
-              id="movement-location"
-              label="Localização da unidade"
-              required
-              value={selectedLocationId}
-              disabled={locationLoading || Boolean(locationError)}
-              onChange={(event) => setSelectedLocationId(event.target.value)}
-              error={locationError || undefined}
-              options={locationOptions}
-              placeholder={locationLoading ? 'Carregando locais…' : 'Selecione uma localização'}
+            <LocationSelectFields
+              idPrefix="movement-location"
+              value={location}
+              onChange={(selection) => { setLocation(selection); setError(''); }}
+              onApiError={onApiError}
             />
           )}
 
@@ -272,7 +246,7 @@ export function InventoryMovementPage({ role, onCancel, save, onApiError, onToas
           {role === 'almoxarife' && <p className="text-xs text-slate-500">Esta movimentação será registrada sem aprovação administrativa.</p>}
           <footer className="flex justify-end gap-2 border-t border-slate-100 pt-4">
           <Button type="button" variant="secondary" onClick={onCancel}>Voltar</Button>
-          <Button type="submit" loading={busy} disabled={busy || locationLoading || Boolean(locationError) || typesLoading}>
+          <Button type="submit" loading={busy} disabled={busy || typesLoading}>
             Registrar movimentação
           </Button>
         </footer>

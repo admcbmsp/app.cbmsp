@@ -15,10 +15,12 @@ const existingItem: InventoryItemDto = {
   valor: 100,
   nrPatrimonio: 'CBM-001',
   status: 'active',
+  sgbId: 'sgb-001',
   sgb: '1º SGB',
+  ebId: 'eb-001',
   eb: 'Central',
-  internalLocation: 'Sala 1',
-  locationEntityId: 'location-001',
+  placeId: 'location-001',
+  place: 'Sala 1',
   quantidade: 1,
   createdAt: '2026-01-01T10:00:00Z',
   updatedAt: '2026-01-01T10:00:00Z',
@@ -65,7 +67,7 @@ test('limits inventory manager updates to supported operational fields', async (
 
   const payload = options.save.mock.calls[0][0] as InventoryWritePayloadDto;
   expect(payload).toEqual({ operationalStatus: 'em-manutencao', state: null });
-  expect(payload).not.toHaveProperty('locationEntityId');
+  expect(payload).not.toHaveProperty('placeId');
 });
 
 test('closes an unchanged edit without sending an empty update', async () => {

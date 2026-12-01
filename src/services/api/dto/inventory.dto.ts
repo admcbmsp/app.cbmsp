@@ -23,11 +23,12 @@ export interface InventoryItemDto {
   valor: number | null;
   nrPatrimonio: string;
   status: ItemStatus;
+  sgbId: string;
   sgb: string | null;
+  ebId: string;
   eb: string | null;
-  internalLocation: string | null;
-  locationEntityId?: string | null;
-  locationEntity?: InventoryLocationEntityDto | null;
+  placeId: string;
+  place: string;
   quantidade: number;
   createdAt: string;
   updatedAt: string;
@@ -39,8 +40,10 @@ export const inventoryTypeNameOf = (item: InventoryItemDto) => item.inventoryTyp
 /** Existing physical location option returned by the inventory API. */
 export interface InventoryLocationEntityDto {
   id: string;
-  sgb: string;
-  eb: string;
+  sgbId: string | null;
+  ebId: string | null;
+  sgb: string | null;
+  eb: string | null;
   type: string;
   identifier: string;
   parentId: string | null;
@@ -49,8 +52,8 @@ export interface InventoryLocationEntityDto {
 
 /** Filters supported by the read-only location entity endpoint. */
 export interface InventoryLocationEntityQueryDto {
-  sgb?: string;
-  eb?: string;
+  level: 'sgb' | 'eb' | 'place';
+  parentId?: string;
   q?: string;
   page?: number;
   size?: number;
@@ -83,16 +86,18 @@ export interface InventoryQueryDto {
   operationalStatus?: OperationalStatus | '';
   sgb?: string;
   eb?: string;
-  internalLocation?: string;
+  place?: string;
   page?: number;
   size?: number;
-  sort?: 'updatedAt' | 'nrPatrimonio' | 'description' | 'type' | 'valor' | 'sgb' | 'eb' | 'internalLocation';
+  sort?: 'updatedAt' | 'nrPatrimonio' | 'description' | 'type' | 'valor' | 'sgb' | 'eb' | 'place';
   direction?: 'asc' | 'desc';
 }
 
 /** Request DTO used to create or update an inventory item. */
 export interface InventoryWritePayloadDto {
-  locationEntityId?: string;
+  sgbId?: string;
+  ebId?: string;
+  placeId?: string;
   notes?: string | null;
   description?: string | null;
   origin?: string | null;
@@ -127,7 +132,9 @@ export type InventoryMovementAction = 'entry' | 'exit' | 'transfer';
 /** Physical unit data collected as part of an inventory entry. */
 export interface InventoryEntryItemDto {
   nrPatrimonio: string;
-  locationEntityId: string;
+  sgbId: string;
+  ebId: string;
+  placeId: string;
   operationalStatus: OperationalStatus;
   state: ItemState;
   valor?: number | null;
@@ -140,7 +147,9 @@ export interface InventoryMovementRequestDto {
   inventoryTypeId?: string;
   inventoryItemId?: string;
   item?: InventoryEntryItemDto;
-  destinationLocationEntityId?: string | null;
+  destinationSgbId?: string | null;
+  destinationEbId?: string | null;
+  destinationPlaceId?: string | null;
   notes?: string | null;
 }
 
