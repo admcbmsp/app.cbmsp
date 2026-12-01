@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import { AsyncSearchSelect, Button, InputField as Input, SelectField as Select, TextAreaField as TextArea } from '../../library';
-import { listInventory, listAllInventoryLocationEntities } from '../../services/api';
+import { listInventory, listAllInventoryLocationEntities, searchInventoryOrigins } from '../../services/api';
 import { inventoryTypeNameOf } from '../../services/api/dto';
 import type { InventoryItemDto, InventoryLocationEntityDto, InventoryMovementAction, InventoryTypeDto } from '../../services/api/dto';
 import type { ItemState, OperationalStatus } from '../../types/domain';
@@ -38,17 +38,13 @@ export function InventoryMovementPage({ role, onCancel, save, onApiError, onToas
   const [types, setTypes] = useState<InventoryTypeDto[]>([]);
   const [typesLoading, setTypesLoading] = useState(false);
   const [selectedLocationId, setSelectedLocationId] = useState('');
-  const [description, setDescription] = useState('');
   const [patrimonyNumber, setPatrimonyNumber] = useState('');
   const [valueAmount, setValueAmount] = useState('');
   const [origin, setOrigin] = useState('');
-  const [specification, setSpecification] = useState('');
-  const [acquisitionDate, setAcquisitionDate] = useState('');
-  const [manufactureDate, setManufactureDate] = useState('');
-  const [operationalStatus, setOperationalStatus] = useState('');
-  const [state, setState] = useState('');
-  const [reason, setReason] = useState('');
-  const [documentReference, setDocumentReference] = useState('');
+  const [originSelectionPending, setOriginSelectionPending] = useState(false);
+  const [operationalStatus, setOperationalStatus] = useState<OperationalStatus | ''>('');
+  const [state, setState] = useState<ItemState | ''>('');
+  const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -123,6 +119,18 @@ export function InventoryMovementPage({ role, onCancel, save, onApiError, onToas
       setError('Informe o número de patrimônio da unidade.');
       return;
     }
+    if (action === 'entry' && !operationalStatus) {
+      setError('Selecione a situação de uso.');
+      return;
+    }
+    if (action === 'entry' && !state) {
+      setError('Selecione a condição da unidade.');
+      return;
+    }
+    if (action === 'entry' && originSelectionPending) {
+      setError('Selecione uma origem existente ou limpe o campo.');
+      return;
+    }
     if (action === 'transfer' && !selectedLocationId) {
       setError('Selecione a nova localização.');
       return;
@@ -136,38 +144,25 @@ export function InventoryMovementPage({ role, onCancel, save, onApiError, onToas
       setError('O valor deve ser igual ou maior que zero.');
       return;
     }
-    if (!reason.trim()) {
-      setError('Informe o motivo da movimentação.');
-      return;
-    }
-
-    const normalizedOperationalStatus = operationalStatus || null;
-    const normalizedState = normalizedOperationalStatus === 'operacional' ? state || null : null;
     const payload = action === 'entry'
       ? {
           action,
           inventoryTypeId: selectedType?.id,
           item: {
             nrPatrimonio: patrimonyNumber.trim(),
-            description: description.trim() || null,
             locationEntityId: selectedLocationId,
-            operationalStatus: normalizedOperationalStatus as OperationalStatus | null,
-            state: normalizedState as ItemState | null,
+            operationalStatus: operationalStatus as OperationalStatus,
+            state: state as ItemState,
             valor: valueAmount === '' ? null : Number(valueAmount),
             origin: origin.trim() || null,
-            specification: specification.trim() || null,
-            acquisitionDate: acquisitionDate || null,
-            manufactureDate: manufactureDate || null,
           },
-          reason: reason.trim() || null,
-          documentReference: documentReference.trim() || null,
+          ...(notes.trim() ? { notes: notes.trim() } : {}),
         }
       : {
           action,
           inventoryItemId: selectedItem?.uuid,
           destinationLocationEntityId: action === 'transfer' ? selectedLocationId : null,
-          reason: reason.trim(),
-          documentReference: documentReference.trim() || null,
+          ...(notes.trim() ? { notes: notes.trim() } : {}),
         };
 
     setBusy(true);
@@ -270,25 +265,36 @@ export function InventoryMovementPage({ role, onCancel, save, onApiError, onToas
           {action === 'entry' && (
             <div className="grid gap-4 sm:grid-cols-2">
               <Input id="movement-patrimony" label="Número de patrimônio" required maxLength={120} value={patrimonyNumber} onChange={(event) => setPatrimonyNumber(event.target.value)} />
-              <Input id="movement-description" label="Descrição da unidade" maxLength={4000} value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Marca ou detalhe específico, se necessário" />
               <Input id="movement-value" label="Valor (R$)" type="number" min="0" step="0.01" value={valueAmount} onChange={(event) => setValueAmount(event.target.value)} />
-              <Input id="movement-origin" label="Origem" maxLength={500} value={origin} onChange={(event) => setOrigin(event.target.value)} />
-              <Input id="movement-specification" label="Especificação" maxLength={4000} value={specification} onChange={(event) => setSpecification(event.target.value)} />
-              <Input id="movement-acquisition-date" label="Data de aquisição" type="date" value={acquisitionDate} onChange={(event) => setAcquisitionDate(event.target.value)} />
-              <Input id="movement-manufacture-date" label="Data de fabricação" type="date" value={manufactureDate} onChange={(event) => setManufactureDate(event.target.value)} />
-              <Select id="movement-operational-status" label="Situação de uso" value={operationalStatus} onChange={(event) => { setOperationalStatus(event.target.value); if (event.target.value !== 'operacional') setState(''); }}>
-                <option value="">Não informado</option>
+              <AsyncSearchSelect
+                id="movement-origin"
+                label="Origem"
+                maxLength={500}
+                minLength={1}
+                value={origin}
+                onChange={(value) => { setOrigin(value); setError(''); }}
+                onSelectionPendingChange={setOriginSelectionPending}
+                search={searchInventoryOrigins}
+                getOptionLabel={(value: string) => value}
+                onApiError={onApiError}
+                formatSearchError={errorText}
+                placeholder="Digite para buscar uma origem existente"
+                searchingMessage="Buscando origens…"
+                noResultsMessage="Nenhuma origem existente encontrada."
+                resultsLabel="Origens existentes"
+              />
+              <Select id="movement-operational-status" label="Situação de uso" required value={operationalStatus} onChange={(event) => setOperationalStatus(event.target.value as OperationalStatus | '')}>
+                <option value="">Selecione uma situação</option>
                 {operationalStatuses.map((status) => <option key={status} value={status}>{operationalStatusLabels[status]}</option>)}
               </Select>
-              <Select id="movement-state" label="Condição" value={state} disabled={operationalStatus !== 'operacional'} onChange={(event) => setState(event.target.value)}>
-                <option value="">Não informada</option>
+              <Select id="movement-state" label="Condição" required value={state} onChange={(event) => setState(event.target.value as ItemState | '')}>
+                <option value="">Selecione uma condição</option>
                 {states.map((condition) => <option key={condition} value={condition}>{stateLabels[condition]}</option>)}
               </Select>
             </div>
           )}
 
-          <TextArea id="movement-reason" label="Motivo / observação da movimentação" required maxLength={1000} value={reason} onChange={(event) => setReason(event.target.value)} />
-          <Input id="movement-document" label="Documento de referência" maxLength={250} value={documentReference} onChange={(event) => setDocumentReference(event.target.value)} />
+          <TextArea id="movement-notes" label="Observação da movimentação" maxLength={2000} value={notes} onChange={(event) => setNotes(event.target.value)} />
           {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
           {role === 'almoxarife' && <p className="text-xs text-slate-500">Esta movimentação será registrada sem aprovação administrativa.</p>}
           <footer className="flex justify-end gap-2 border-t border-slate-100 pt-4">

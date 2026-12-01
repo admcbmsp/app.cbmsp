@@ -26,6 +26,7 @@ import {
   parseInventoryItem,
   parseInventoryLocationEntity,
   parseInventoryMovement,
+  parseInventoryOrigins,
   parseInventoryType,
   parsePagedResult,
   parseProfileUnitOption,
@@ -207,6 +208,13 @@ export const listInventory = async (query: InventoryQueryDto = {}, options: Read
     { signal: options.signal },
   );
 };
+
+export const searchInventoryOrigins = (q: string, options: ReadOptions = {}) =>
+  request<string[]>(
+    `/api/v1/inventory/items/origins${queryString({ q })}`,
+    parseInventoryOrigins,
+    { signal: options.signal },
+  );
 
 export function listAllInventory(query: Omit<InventoryQueryDto, 'page' | 'size'> = {}, options: ReadOptions = {}) {
   return fetchAllPages((page) => listInventory({ ...query, page, size: allPagesPageSize }, options));

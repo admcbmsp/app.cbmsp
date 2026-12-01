@@ -132,15 +132,11 @@ export type InventoryMovementAction = 'entry' | 'exit' | 'transfer';
 /** Physical unit data collected as part of an inventory entry. */
 export interface InventoryEntryItemDto {
   nrPatrimonio: string;
-  description?: string | null;
   locationEntityId: string;
-  operationalStatus?: OperationalStatus | null;
-  state?: ItemState | null;
+  operationalStatus: OperationalStatus;
+  state: ItemState;
   valor?: number | null;
   origin?: string | null;
-  acquisitionDate?: string | null;
-  manufactureDate?: string | null;
-  specification?: string | null;
 }
 
 /** A stock operation against one physical item. Entry creates the item. */
@@ -150,8 +146,7 @@ export interface InventoryMovementRequestDto {
   inventoryItemId?: string;
   item?: InventoryEntryItemDto;
   destinationLocationEntityId?: string | null;
-  reason?: string | null;
-  documentReference?: string | null;
+  notes?: string | null;
 }
 
 export interface InventoryMovementDto {

@@ -176,6 +176,11 @@ export function parseInventoryLocationEntity(value: unknown, path = 'locationEnt
   };
 }
 
+export function parseInventoryOrigins(value: unknown, path = 'inventoryOrigins'): string[] {
+  if (!Array.isArray(value)) return invalid(path, 'uma lista de strings');
+  return value.map((origin, index) => stringAt(origin, `${path}[${index}]`));
+}
+
 export function parseInventoryItem(value: unknown, path = 'inventoryItem'): InventoryItemDto {
   const source = objectAt(value, path);
   const inventoryTypeId = stringAt(source.inventoryTypeId ?? source.catalogRecordId, `${path}.inventoryTypeId`);

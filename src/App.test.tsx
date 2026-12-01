@@ -44,6 +44,7 @@ jest.mock('./services/api', () => ({
   listInventoryTypes: jest.fn(),
   requestInventoryType: jest.fn(),
   reviewInventoryType: jest.fn(),
+  searchInventoryOrigins: jest.fn().mockResolvedValue([]),
   searchProfileUnits: jest.fn(),
   updateInventoryItem: jest.fn(),
   updateMyProfile: jest.fn(),
@@ -365,12 +366,11 @@ test('registers a physical unit through an inventory movement', async () => {
     approvedType.name, 0, 25, 'approved', expect.objectContaining({ signal: expect.any(AbortSignal) }),
   ));
   await screen.findByText('Tipo selecionado: Motosserra');
-  fireEvent.change(screen.getByLabelText(/descrição da unidade/i), { target: { value: 'Motosserra de resgate' } });
   fireEvent.change(screen.getByLabelText(/número de patrimônio/i), { target: { value: 'CBM-002' } });
   fireEvent.change(screen.getByLabelText(/localização da unidade/i), { target: { value: locationEntity.id } });
   fireEvent.change(screen.getByLabelText('Situação de uso'), { target: { value: 'operacional' } });
   fireEvent.change(screen.getByLabelText(/condição/i), { target: { value: 'bom' } });
-  fireEvent.change(screen.getByLabelText(/motivo \/ observação da movimentação/i), { target: { value: 'Entrada inicial' } });
+  fireEvent.change(screen.getByLabelText('Observação da movimentação'), { target: { value: 'Entrada inicial' } });
   fireEvent.click(screen.getByRole('button', { name: 'Registrar movimentação' }));
 
   await waitFor(() => {
@@ -378,13 +378,12 @@ test('registers a physical unit through an inventory movement', async () => {
       action: 'entry',
       inventoryTypeId: approvedType.id,
       item: expect.objectContaining({
-        description: 'Motosserra de resgate',
         nrPatrimonio: 'CBM-002',
         locationEntityId: locationEntity.id,
         operationalStatus: 'operacional',
         state: 'bom',
       }),
-      reason: 'Entrada inicial',
+      notes: 'Entrada inicial',
     }));
   });
   expect(await screen.findByText('Unidade adicionada ao estoque.')).toBeInTheDocument();
