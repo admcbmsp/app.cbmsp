@@ -78,19 +78,14 @@ export interface InventoryHistoryEntryDto {
   nextInternalLocation?: string | null;
 }
 
-/** Query parameters supported by GET /api/v1/inventory. */
+/** Query parameters supported by GET /api/v1/inventory/items. */
 export interface InventoryQueryDto {
   inventoryTypeId?: string;
-  /** @deprecated Use inventoryTypeId. */
-  catalogRecordId?: string;
   q?: string;
   status?: ItemStatus | '';
-  operationalStatus?: OperationalStatus | '__null__' | '';
-  state?: ItemState | '__null__' | '';
-  quantidade?: number | '__null__';
-  lastTimeTouched?: string | '__null__';
+  operationalStatus?: OperationalStatus | '';
   sgb?: string;
-  eb?: string | '__null__';
+  eb?: string;
   internalLocation?: string;
   page?: number;
   size?: number;
@@ -100,16 +95,8 @@ export interface InventoryQueryDto {
 
 /** Request DTO used to create or update an inventory item. */
 export interface InventoryWritePayloadDto {
-  inventoryTypeId?: string;
-  /** @deprecated Use inventoryTypeId. */
-  type?: string;
-  /** @deprecated Use inventoryTypeId. */
-  catalogRecordId?: string;
+  notes?: string | null;
   description?: string | null;
-  /** @deprecated Store item-specific brand details in description. */
-  brand?: string | null;
-  /** @deprecated Store item-specific model details in description. */
-  model?: string | null;
   specification?: string | null;
   origin?: string | null;
   valor?: number | null;
@@ -118,11 +105,6 @@ export interface InventoryWritePayloadDto {
   operationalStatus?: OperationalStatus | null;
   state?: ItemState | null;
   nrPatrimonio?: string;
-  status?: ItemStatus;
-  sgb?: string | null;
-  eb?: string | null;
-  internalLocation?: string | null;
-  locationEntityId?: string | null;
 }
 
 export type InventoryTypeApprovalStatus = 'pending' | 'approved' | 'rejected';

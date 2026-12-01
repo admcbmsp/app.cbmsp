@@ -11,9 +11,6 @@ export function ItemModal({ item, role, close, save, onApiError, onToast }: Item
   const {
     admin,
     busy,
-    locationEntities,
-    locationLoading,
-    locationError,
     form,
     setField,
     submit,
@@ -88,36 +85,6 @@ export function ItemModal({ item, role, close, save, onApiError, onToast }: Item
               </>
             )}
 
-            <div className="sm:col-span-2">
-              <Select
-                id="item-location-entity"
-                label="Localização do bem (SGB / EB / local)"
-                required
-                value={form.locationEntityId}
-                disabled={locationLoading || Boolean(locationError)}
-                onChange={(event) => setField('locationEntityId', event.target.value)}
-              >
-                <option value="">
-                  {locationLoading ? 'Carregando locais…' : 'Selecione um local'}
-                </option>
-                {locationEntities.map((entity) => (
-                  <option key={entity.id} value={entity.id}>
-                    {entity.path || `${entity.sgb} / ${entity.eb} / ${entity.type}: ${entity.identifier}`}
-                  </option>
-                ))}
-              </Select>
-              {locationLoading && (
-                <p role="status" className="mt-2 text-xs text-slate-500">
-                  Carregando opções de localização…
-                </p>
-              )}
-              {!locationLoading && !locationError && locationEntities.length === 0 && (
-                <p role="status" className="mt-2 text-xs text-slate-500">
-                  Não há locais disponíveis. Avise o administrador.
-                </p>
-              )}
-            </div>
-
             <Select
               label="Situação de uso"
               id="item-operational"
@@ -152,11 +119,7 @@ export function ItemModal({ item, role, close, save, onApiError, onToast }: Item
           <Button variant="ghost" onClick={close} disabled={busy}>
             Cancelar
           </Button>
-          <Button
-            type="submit"
-            form="inventory-item-form"
-            disabled={busy || locationLoading || Boolean(locationError)}
-          >
+          <Button type="submit" form="inventory-item-form" disabled={busy}>
             {busy ? 'Salvando…' : 'Salvar alterações'}
           </Button>
         </footer>

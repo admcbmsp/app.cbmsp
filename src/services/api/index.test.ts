@@ -2,25 +2,25 @@ import { getSupabaseClient } from '../supabase';
 import {
   ACCESS_RESTRICTION_MESSAGE,
   ApiError,
-  createInventoryItem,
   getAppProfile,
   listAllHistory,
   listAllInventory,
   listAllInventoryLocationEntities,
-  listCatalog,
   listInventory,
   listInventoryLocationEntities,
+  listInventoryTypes,
   patchUserPreferences,
-  reviewInventoryItem,
+  requestInventoryType,
+  reviewInventoryType,
   searchProfileUnits,
   updateInventoryItem,
   updateMyProfile,
 } from './index';
 import type {
-  CatalogRecordDto,
   InventoryHistoryEntryDto,
   InventoryItemDto,
   InventoryLocationEntityDto,
+  InventoryTypeDto,
 } from './dto';
 import { ApiResponseValidationError } from './responseValidation';
 
@@ -54,8 +54,9 @@ function pagedResponse(items: unknown[], page: number, totalPages: number): Resp
 function inventoryItem(overrides: Partial<InventoryItemDto> = {}): InventoryItemDto {
   return {
     uuid: 'inventory-1',
-    catalogRecordId: 'catalog-1',
+    inventoryTypeId: 'type-1',
     type: 'Equipamento',
+    inventoryTypeName: 'Equipamento',
     description: 'Capacete',
     brand: null,
     model: null,
@@ -92,14 +93,14 @@ function locationEntity(overrides: Partial<InventoryLocationEntityDto> = {}): In
   };
 }
 
-function catalogRecord(overrides: Partial<CatalogRecordDto> = {}): CatalogRecordDto {
+function inventoryType(overrides: Partial<InventoryTypeDto> = {}): InventoryTypeDto {
   return {
-    id: 'catalog-1',
+    id: 'type-1',
     name: 'Extintor',
     standardizedCode: 'EXT-001',
     category: 'Segurança',
     subcategory: null,
-    description: null,
+    approvalStatus: 'approved',
     ...overrides,
   };
 }
@@ -152,15 +153,15 @@ afterAll(() => {
 });
 
 describe('API request authentication and headers', () => {
-  test('uses the current Supabase access token and JSON headers for mutations', async () => {
-    const payload = { catalogRecordId: 'catalog-1' };
-    const createdItem = inventoryItem();
-    mockFetch.mockResolvedValueOnce(jsonResponse(createdItem));
+test('uses the current Supabase access token and JSON headers for inventory type requests', async () => {
+    const payload = { name: 'Extintor', standardizedCode: 'EXT-001' };
+    const createdType = inventoryType({ approvalStatus: 'pending' });
+    mockFetch.mockResolvedValueOnce(jsonResponse(createdType));
 
-    await expect(createInventoryItem(payload)).resolves.toEqual(createdItem);
+    await expect(requestInventoryType(payload)).resolves.toEqual(createdType);
 
     expect(mockGetSession).toHaveBeenCalledTimes(1);
-    expect(requestUrl().pathname).toBe('/api/v1/inventory');
+    expect(requestUrl().pathname).toBe('/api/v1/inventory/types');
     expect(requestInit()).toMatchObject({
       method: 'POST',
       body: JSON.stringify(payload),
@@ -201,7 +202,7 @@ describe('API request authentication and headers', () => {
     await listInventory({ q: 'bomba', status: 'active', page: 2, size: 10 });
 
     expect(mockGetSession).toHaveBeenCalledTimes(1);
-    expect(requestUrl().pathname).toBe('/api/v1/inventory');
+    expect(requestUrl().pathname).toBe('/api/v1/inventory/items');
     expect(requestUrl().searchParams.get('q')).toBe('bomba');
     expect(requestUrl().searchParams.get('status')).toBe('active');
     expect(requestUrl().searchParams.get('page')).toBe('2');
@@ -265,7 +266,7 @@ describe('profile API endpoints', () => {
 
     await expect(searchProfileUnits('Holambra')).resolves.toEqual(result);
 
-    expect(requestUrl().pathname).toBe('/api/v1/catalog/units');
+    expect(requestUrl().pathname).toBe('/api/v1/inventory/locations/units');
     expect(requestUrl().searchParams.get('q')).toBe('Holambra');
     expect(requestUrl().searchParams.get('page')).toBe('0');
     expect(requestUrl().searchParams.get('size')).toBe('10');
@@ -326,50 +327,69 @@ describe('inventory location endpoints', () => {
   });
 });
 
-describe('catalog API endpoints', () => {
-  test('searches a catalog page with the requested query and page size', async () => {
-    const result = { items: [catalogRecord()], page: 1, size: 20, totalItems: 51, totalPages: 3 };
+describe('inventory type API endpoints', () => {
+  test('searches approved types with the requested query and page size', async () => {
+    const result = { items: [inventoryType()], page: 1, size: 20, totalItems: 51, totalPages: 3 };
     mockFetch.mockResolvedValueOnce(jsonResponse(result));
 
-    await expect(listCatalog('extintor', 1, 20)).resolves.toEqual(result);
+    await expect(listInventoryTypes('extintor', 1, 20)).resolves.toEqual(result);
 
-    expect(requestUrl().pathname).toBe('/api/v1/catalog');
+    expect(requestUrl().pathname).toBe('/api/v1/inventory/types');
     expect(requestUrl().searchParams.get('q')).toBe('extintor');
     expect(requestUrl().searchParams.get('page')).toBe('1');
     expect(requestUrl().searchParams.get('size')).toBe('20');
+    expect(requestUrl().searchParams.has('approvalStatus')).toBe(false);
+  });
+
+  test('loads pending type requests through the dedicated backend route', async () => {
+    const result = {
+      items: [inventoryType({ approvalStatus: 'pending' })],
+      page: 0,
+      size: 100,
+      totalItems: 1,
+      totalPages: 1,
+    };
+    mockFetch.mockResolvedValueOnce(jsonResponse(result));
+
+    await expect(listInventoryTypes('', 0, 100, 'pending')).resolves.toEqual(result);
+
+    expect(requestUrl().pathname).toBe('/api/v1/inventory/types/requests/pending');
+    expect(requestUrl().searchParams.get('page')).toBe('0');
+    expect(requestUrl().searchParams.get('size')).toBe('100');
+    expect(requestUrl().searchParams.has('approvalStatus')).toBe(false);
   });
 });
 
 describe('inventory mutation endpoints', () => {
   test('patches an inventory item and serializes the update payload', async () => {
-    const payload = { description: 'Extintor revisado', eb: 'Holambra', locationEntityId: 'location-1' };
+    const payload = { description: 'Extintor revisado', specification: 'Carga revisada' };
     const updatedItem = inventoryItem(payload);
     mockFetch.mockResolvedValueOnce(jsonResponse(updatedItem));
 
     await expect(updateInventoryItem('inventory-1', payload)).resolves.toEqual(updatedItem);
 
-    expect(requestUrl().pathname).toBe('/api/v1/inventory/inventory-1');
+    expect(requestUrl().pathname).toBe('/api/v1/inventory/items/inventory-1');
     expect(requestInit()).toMatchObject({ method: 'PATCH', body: JSON.stringify(payload) });
   });
 
-  test('sends an approve action without a rejection note', async () => {
-    const approved = inventoryItem({ status: 'active' });
+  test('approves an inventory type without a rejection note', async () => {
+    const approved = inventoryType({ approvalStatus: 'approved' });
     mockFetch.mockResolvedValueOnce(jsonResponse(approved));
 
-    await expect(reviewInventoryItem('inventory-1', 'approve')).resolves.toEqual(approved);
+    await expect(reviewInventoryType('type-1', 'approve')).resolves.toEqual(approved);
 
-    expect(requestUrl().pathname).toBe('/api/v1/inventory/inventory-1/approve');
+    expect(requestUrl().pathname).toBe('/api/v1/inventory/types/type-1/approve');
     expect(requestInit()).toMatchObject({ method: 'POST', body: '{}' });
   });
 
-  test('sends a rejection note with the reject action', async () => {
+  test('sends a rejection note when rejecting an inventory type', async () => {
     const note = 'Registro duplicado';
-    const rejected = inventoryItem({ status: 'rejected' });
+    const rejected = inventoryType({ approvalStatus: 'rejected' });
     mockFetch.mockResolvedValueOnce(jsonResponse(rejected));
 
-    await expect(reviewInventoryItem('inventory-1', 'reject', note)).resolves.toEqual(rejected);
+    await expect(reviewInventoryType('type-1', 'reject', note)).resolves.toEqual(rejected);
 
-    expect(requestUrl().pathname).toBe('/api/v1/inventory/inventory-1/reject');
+    expect(requestUrl().pathname).toBe('/api/v1/inventory/types/type-1/reject');
     expect(requestInit()).toMatchObject({ method: 'POST', body: JSON.stringify({ note }) });
   });
 });
@@ -380,19 +400,19 @@ describe('API error handling', () => {
       title: 'Validation failed',
       detail: 'Review the submitted data.',
       code: 'VALIDATION_FAILED',
-      errors: [{ field: 'catalogRecordId', message: 'must be selected' }],
+      errors: [{ field: 'name', message: 'must be valid' }],
     }, 400));
 
-    const error = await captureError(createInventoryItem({ catalogRecordId: 'invalid' }));
+    const error = await captureError(requestInventoryType({ name: '' }));
 
     expect(error).toBeInstanceOf(ApiError);
     expect(error).toMatchObject({
       status: 400,
       code: 'VALIDATION_FAILED',
-      fieldErrors: [{ field: 'catalogRecordId', message: 'must be selected' }],
+      fieldErrors: [{ field: 'name', message: 'must be valid' }],
     });
     expect((error as Error).message).toContain('Review the submitted data.');
-    expect((error as Error).message).toContain('catalogRecordId: must be selected');
+    expect((error as Error).message).toContain('name: must be valid');
   });
 
   test('uses a fallback message when an error response is not JSON', async () => {
@@ -471,8 +491,8 @@ describe('API error handling', () => {
     const error = await captureError(listInventory());
 
     expect(error).toBeInstanceOf(ApiResponseValidationError);
-    expect(error).toMatchObject({ endpoint: expect.stringContaining('/api/v1/inventory') });
-    expect((error as Error).message).toContain('items[0].catalogRecordId');
+    expect(error).toMatchObject({ endpoint: expect.stringContaining('/api/v1/inventory/items') });
+    expect((error as Error).message).toContain('items[0].inventoryTypeId');
   });
 
   test('rejects a successful profile response with an unsupported user role', async () => {
@@ -496,7 +516,7 @@ describe('API error handling', () => {
       json: jest.fn().mockRejectedValue(new Error('Invalid JSON response')),
     } as unknown as Response);
 
-    const error = await captureError(listCatalog());
+    const error = await captureError(listInventoryTypes());
 
     expect(error).toBeInstanceOf(ApiResponseValidationError);
     expect((error as Error).message).toContain('JSON válido');
@@ -508,7 +528,7 @@ describe('API error handling', () => {
       errors: [null, { field: 'description', message: 'is required' }, { field: 'invalid' }],
     }, 400));
 
-    const error = await captureError(createInventoryItem({}));
+    const error = await captureError(updateInventoryItem('inventory-1', {}));
 
     expect(error).toBeInstanceOf(ApiError);
     expect(error).toMatchObject({
@@ -559,7 +579,7 @@ describe('paginated API requests', () => {
 
     expect(entries.map((entry) => entry.id)).toEqual(['history-1', 'history-2']);
     expect(mockFetch).toHaveBeenCalledTimes(2);
-    expect(requestUrl(0).pathname).toBe('/api/v1/inventory/inventory-1/history');
+    expect(requestUrl(0).pathname).toBe('/api/v1/inventory/items/inventory-1/history');
     expect(requestUrl(0).searchParams.get('page')).toBe('0');
     expect(requestUrl(1).searchParams.get('page')).toBe('1');
     expect(requestUrl(0).searchParams.get('size')).toBe('100');

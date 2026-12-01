@@ -1,5 +1,4 @@
 export type { ApiAppUserDto } from './auth.dto';
-export type { CatalogRecordDto } from './catalog.dto';
 export { inventoryTypeNameOf } from './inventory.dto';
 export type {
   InventoryEntryItemDto,

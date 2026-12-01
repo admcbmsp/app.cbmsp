@@ -11,7 +11,7 @@ export interface UserProfilePatchDto {
   telefoneContato: string | null;
 }
 
-/** Search result for GET /api/v1/catalog/units. */
+/** Search result for GET /api/v1/inventory/locations/units. */
 export interface ProfileUnitOptionDto {
   name: string;
 }

@@ -300,19 +300,29 @@ export function InventoryPage({
     const eb = detailFilters.eb.trim();
     const operationalStatus = selectedFilterQueryValue(detailFilters.operationalStatus);
     const status = selectedFilterQueryValue(detailFilters.status);
-    const lastTimeTouched = selectedFilterQueryValue(detailFilters.lastTimeTouched);
-    const quantidade = selectedFilterQueryValue(detailFilters.quantidade);
-    const state = selectedFilterQueryValue(detailFilters.state);
 
     if (eb) query.eb = eb;
-    if (operationalStatus !== undefined) query.operationalStatus = operationalStatus as InventoryQueryDto['operationalStatus'];
+    if (operationalStatus !== undefined && operationalStatus !== '__null__') {
+      query.operationalStatus = operationalStatus as InventoryQueryDto['operationalStatus'];
+    }
     if (status !== undefined) query.status = status as InventoryQueryDto['status'];
-    if (lastTimeTouched !== undefined) query.lastTimeTouched = lastTimeTouched;
-    if (quantidade !== undefined) query.quantidade = quantidade === '__null__' ? '__null__' : Number(quantidade);
-    if (state !== undefined) query.state = state as InventoryQueryDto['state'];
     return query;
   }, [detailFilters, activeTypeId]);
-  const detailItems = queriedDetailItems;
+  const detailItems = useMemo(() => queriedDetailItems.filter((item) => {
+    const operationalStatus = selectedFilterQueryValue(detailFilters.operationalStatus);
+    const state = selectedFilterQueryValue(detailFilters.state);
+    const quantidade = selectedFilterQueryValue(detailFilters.quantidade);
+    const lastTimeTouched = selectedFilterQueryValue(detailFilters.lastTimeTouched);
+
+    if (operationalStatus === '__null__' && item.operationalStatus !== null) return false;
+    if (state === '__null__' && item.state !== null) return false;
+    if (state !== undefined && state !== '__null__' && item.state !== state) return false;
+    if (quantidade !== undefined && String(item.quantidade) !== quantidade) return false;
+    const itemLastTimeTouched = lastMovementFilterValue(item.lastTimeTouched);
+    if (lastTimeTouched === '__null__' && itemLastTimeTouched !== null) return false;
+    if (lastTimeTouched !== undefined && lastTimeTouched !== '__null__' && itemLastTimeTouched !== lastTimeTouched) return false;
+    return true;
+  }), [detailFilters, queriedDetailItems]);
   useEffect(() => {
     if (!isDetailView || !detailQuery) {
       setQueriedDetailItems([]);

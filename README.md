@@ -38,10 +38,34 @@ Essas contas são fixtures de desenvolvimento do backend. A sessão do Supabase 
 ## Comportamento integrado
 
 - A API controla as permissões. O frontend nunca atribui função a partir de metadados ou de uma escolha do usuário.
-- A lista usa filtros suportados pelo backend e páginas de 25 itens. O dashboard e a exportação completa percorrem todas as páginas visíveis para a conta.
-- O formulário seleciona um registro aprovado do catálogo. Quantidade, autor, status inicial e timestamps pertencem ao servidor.
+- A lista usa filtros aceitos por `GET /api/v1/inventory/items` e páginas de 25 itens. O dashboard e a exportação completa percorrem todas as páginas visíveis para a conta.
+- Tipos aprovados são pesquisados em `GET /api/v1/inventory/types`; solicitações pendentes usam `GET /api/v1/inventory/types/requests/pending`. Entrada, baixa e transferência usam `POST /api/v1/inventory/movements`.
+- A edição envia somente campos aceitos por `PATCH /api/v1/inventory/items/{id}`. Mudanças de localização são registradas como transferências.
 - Histórico, aprovação e rejeição usam rotas próprias. Erros de sessão, acesso, validação e conflito são apresentados na interface.
 - A opção “Exportar almoxarifado” percorre todas as páginas permitidas para a conta.
+
+## Rotas da API usadas pelo frontend
+
+O backend `cbpmsp.api` define os caminhos e contratos. O frontend usa estas rotas:
+
+```http
+GET    /api/v1/me
+PATCH  /api/v1/me
+PATCH  /api/v1/me/preferences
+GET    /api/v1/inventory/locations/units?q=MOG&page=0&size=10
+GET    /api/v1/inventory/location-entities?sgb=1%C2%BA%20SGB&eb=MOG&page=0&size=100
+GET    /api/v1/inventory/types?q=mang&page=0&size=25
+POST   /api/v1/inventory/types
+GET    /api/v1/inventory/types/requests/pending?page=0&size=100
+POST   /api/v1/inventory/types/{id}/approve
+POST   /api/v1/inventory/types/{id}/reject
+GET    /api/v1/inventory/items
+PATCH  /api/v1/inventory/items/{id}
+GET    /api/v1/inventory/items/{id}/history?page=0&size=100
+POST   /api/v1/inventory/movements
+```
+
+`POST /api/v1/inventory/types/{id}/reject` exige o campo `note`. A API não expõe rotas `/api/v1/catalog` nem `/api/v1/inventory` sem um segmento de recurso.
 
 ## Configuração
 

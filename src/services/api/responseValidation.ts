@@ -3,7 +3,6 @@ import type {
   ApiAppUserDto,
   ApiFieldErrorDto,
   ApiProblemDto,
-  CatalogRecordDto,
   InventoryMovementDto,
   InventoryTypeDto,
   InventoryHistoryEntryDto,
@@ -152,18 +151,6 @@ export function parseProfileUnitOption(value: unknown, path = 'unit'): ProfileUn
   return { name: stringAt(source.name, `${path}.name`) };
 }
 
-export function parseCatalogRecord(value: unknown, path = 'catalogRecord'): CatalogRecordDto {
-  const source = objectAt(value, path);
-  return {
-    id: stringAt(source.id, `${path}.id`),
-    name: stringAt(source.name, `${path}.name`),
-    standardizedCode: nullableStringAt(source.standardizedCode, `${path}.standardizedCode`),
-    category: nullableStringAt(source.category, `${path}.category`),
-    subcategory: nullableStringAt(source.subcategory, `${path}.subcategory`),
-    description: nullableStringAt(source.description, `${path}.description`),
-  };
-}
-
 export function parseInventoryType(value: unknown, path = 'inventoryType'): InventoryTypeDto {
   const source = objectAt(value, path);
   return {
@@ -218,8 +205,8 @@ export function parseInventoryItem(value: unknown, path = 'inventoryItem'): Inve
     lastTimeTouched: stringAt(source.lastTimeTouched, `${path}.lastTimeTouched`),
   };
 
-  const catalogCategory = optionalNullableStringAt(source, 'catalogCategory', path);
-  if (catalogCategory !== undefined) result.catalogCategory = catalogCategory;
+  const category = optionalNullableStringAt(source, 'category', path);
+  if (category !== undefined) result.catalogCategory = category;
 
   const brand = optionalNullableStringAt(source, 'brand', path);
   const model = optionalNullableStringAt(source, 'model', path);

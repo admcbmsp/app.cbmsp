@@ -4,8 +4,9 @@ import * as api from './services/api';
 import { getSupabaseClient } from './services/supabase';
 import type {
   ApiAppUserDto as AppUser,
-  CatalogRecordDto as CatalogRecord,
   InventoryItemDto as InventoryItem,
+  InventoryMovementDto,
+  InventoryTypeDto,
   PagedResultDto as PagedResult,
 } from './services/api/dto';
 
@@ -33,15 +34,16 @@ jest.mock('./services/api', () => ({
       this.status = status;
     }
   },
-  createInventoryItem: jest.fn(),
+  createInventoryMovement: jest.fn(),
   getAppProfile: jest.fn(),
   listAllHistory: jest.fn(),
   listAllInventory: jest.fn(),
   listAllInventoryLocationEntities: jest.fn(),
   patchUserPreferences: jest.fn(),
-  listCatalog: jest.fn(),
   listInventory: jest.fn(),
-  reviewInventoryItem: jest.fn(),
+  listInventoryTypes: jest.fn(),
+  requestInventoryType: jest.fn(),
+  reviewInventoryType: jest.fn(),
   searchProfileUnits: jest.fn(),
   updateInventoryItem: jest.fn(),
   updateMyProfile: jest.fn(),
@@ -77,7 +79,8 @@ const locationEntity = {
 };
 const activeItem: InventoryItem = {
   uuid: 'item-001',
-  catalogRecordId: 'catalog-001',
+  inventoryTypeId: 'type-001',
+  inventoryTypeName: 'Ferramenta',
   type: 'Ferramenta',
   description: 'Chave de impacto',
   brand: 'CBM',
@@ -98,6 +101,15 @@ const activeItem: InventoryItem = {
   createdAt: '2026-01-01T10:00:00Z',
   updatedAt: '2026-01-02T10:00:00Z',
   lastTimeTouched: '2026-01-02T10:00:00Z',
+};
+
+const pendingType: InventoryTypeDto = {
+  id: 'type-pending-001',
+  name: 'Bomba hidráulica',
+  standardizedCode: null,
+  category: null,
+  subcategory: null,
+  approvalStatus: 'pending',
 };
 
 const paged = <T,>(items: T[]): PagedResult<T> => ({
@@ -160,10 +172,16 @@ beforeEach(() => {
   apiMocks.listAllHistory.mockResolvedValue([]);
   apiMocks.listAllInventory.mockResolvedValue([activeItem]);
   apiMocks.listAllInventoryLocationEntities.mockResolvedValue([locationEntity]);
-  apiMocks.listCatalog.mockResolvedValue(paged([]));
   apiMocks.listInventory.mockResolvedValue(paged([activeItem]));
-  apiMocks.createInventoryItem.mockResolvedValue(activeItem);
-  apiMocks.reviewInventoryItem.mockResolvedValue(activeItem);
+  apiMocks.listInventoryTypes.mockResolvedValue(paged([]));
+  apiMocks.createInventoryMovement.mockResolvedValue({
+    id: 'movement-001',
+    inventoryItemId: activeItem.uuid,
+    action: 'entry',
+    occurredAt: '2026-01-02T10:00:00Z',
+  } satisfies InventoryMovementDto);
+  apiMocks.requestInventoryType.mockResolvedValue(pendingType);
+  apiMocks.reviewInventoryType.mockResolvedValue({ ...pendingType, approvalStatus: 'approved' });
   apiMocks.updateInventoryItem.mockResolvedValue(activeItem);
 });
 
@@ -328,57 +346,60 @@ test('logs out from the side navigation and returns to the integrated login scre
   expect(await screen.findByRole('heading', { name: /entrar no almoxarifado/i })).toBeInTheDocument();
 });
 
-test('creates an inventory record with the typed type in the API payload', async () => {
-  const catalogRecord: CatalogRecord = {
-    id: 'catalog-chainsaw',
+test('registers a physical unit through an inventory movement', async () => {
+  const approvedType: InventoryTypeDto = {
+    id: 'type-chainsaw',
     name: 'Motosserra',
     standardizedCode: 'FERR-001',
     category: 'Ferramenta',
     subcategory: null,
-    description: null,
+    approvalStatus: 'approved',
   };
-  apiMocks.listCatalog.mockResolvedValue(paged([catalogRecord]));
+  apiMocks.listInventoryTypes.mockImplementation((_query, _page, _size, approvalStatus = 'approved') =>
+    Promise.resolve(paged(approvalStatus === 'approved' ? [approvedType] : [])));
   await loginAs(administrator);
 
   fireEvent.click(screen.getByRole('button', { name: /novo item/i }));
-  fireEvent.change(screen.getByLabelText('Tipo de bem'), { target: { value: catalogRecord.name } });
-  await waitFor(() => expect(apiMocks.listCatalog).toHaveBeenCalledWith(
-    catalogRecord.name, 0, 25, expect.objectContaining({ signal: expect.any(AbortSignal) }),
+  fireEvent.change(screen.getByLabelText('Tipo de bem'), { target: { value: approvedType.name } });
+  await waitFor(() => expect(apiMocks.listInventoryTypes).toHaveBeenCalledWith(
+    approvedType.name, 0, 25, 'approved', expect.objectContaining({ signal: expect.any(AbortSignal) }),
   ));
-  fireEvent.change(screen.getByLabelText(/descrição do bem/i), { target: { value: 'Motosserra de resgate' } });
+  await screen.findByText('Tipo selecionado: Motosserra');
+  fireEvent.change(screen.getByLabelText(/descrição da unidade/i), { target: { value: 'Motosserra de resgate' } });
   fireEvent.change(screen.getByLabelText(/número de patrimônio/i), { target: { value: 'CBM-002' } });
-  fireEvent.change(screen.getByLabelText(/localização do bem/i), { target: { value: locationEntity.id } });
+  fireEvent.change(screen.getByLabelText(/localização da unidade/i), { target: { value: locationEntity.id } });
   fireEvent.change(screen.getByLabelText('Situação de uso'), { target: { value: 'operacional' } });
   fireEvent.change(screen.getByLabelText(/condição/i), { target: { value: 'bom' } });
-  fireEvent.click(screen.getByRole('button', { name: /salvar cadastro/i }));
+  fireEvent.change(screen.getByLabelText(/motivo \/ observação da movimentação/i), { target: { value: 'Entrada inicial' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Registrar movimentação' }));
 
   await waitFor(() => {
-    expect(apiMocks.createInventoryItem).toHaveBeenCalledWith(expect.objectContaining({
-      type: 'Motosserra',
-      description: 'Motosserra de resgate',
-      nrPatrimonio: 'CBM-002',
-      locationEntityId: locationEntity.id,
+    expect(apiMocks.createInventoryMovement).toHaveBeenCalledWith(expect.objectContaining({
+      action: 'entry',
+      inventoryTypeId: approvedType.id,
+      item: expect.objectContaining({
+        description: 'Motosserra de resgate',
+        nrPatrimonio: 'CBM-002',
+        locationEntityId: locationEntity.id,
+        operationalStatus: 'operacional',
+        state: 'bom',
+      }),
+      reason: 'Entrada inicial',
     }));
   });
-  expect(await screen.findByText(/item cadastrado como ativo/i)).toBeInTheDocument();
+  expect(await screen.findByText('Unidade adicionada ao estoque.')).toBeInTheDocument();
 });
 
-test('allows an administrator to approve a pending inventory item through the API', async () => {
-  const pendingItem: InventoryItem = {
-    ...activeItem,
-    uuid: 'item-pending-001',
-    description: 'Bomba aguardando aprovação',
-    status: 'pending',
-  };
-  apiMocks.listAllInventory.mockResolvedValue([pendingItem]);
+test('allows an administrator to approve a pending inventory type through the API', async () => {
+  apiMocks.listInventoryTypes.mockResolvedValue(paged([pendingType]));
   await loginAs(administrator);
 
-  fireEvent.click(screen.getByRole('button', { name: 'Aprovar item' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Aprovar tipo' }));
 
   await waitFor(() => {
-    expect(apiMocks.reviewInventoryItem).toHaveBeenCalledWith('item-pending-001', 'approve');
+    expect(apiMocks.reviewInventoryType).toHaveBeenCalledWith('type-pending-001', 'approve');
   });
-  expect(await screen.findByText(/patrimônio aprovado/i)).toBeInTheDocument();
+  expect(await screen.findByText(/tipo aprovado e disponível para movimentações/i)).toBeInTheDocument();
 });
 
 test('opens inventory history, toggles the UUID column, and switches the theme', async () => {

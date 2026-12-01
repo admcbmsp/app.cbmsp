@@ -34,10 +34,7 @@ export interface InventoryColumn {
 }
 
 export interface InventoryFormState {
-  type: string;
   description: string;
-  brand: string;
-  model: string;
   specification: string;
   origin: string;
   acquisitionDate: string;
@@ -46,8 +43,6 @@ export interface InventoryFormState {
   operationalStatus: OperationalStatus | '';
   valor: string;
   nrPatrimonio: string;
-  locationEntityId: string;
-  status: ItemStatus;
 }
 
 export interface InventoryMovementModalState {

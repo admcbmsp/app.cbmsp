@@ -316,7 +316,17 @@ function App() {
   };
 
   const reviewInventoryTypeRequest = async (type: InventoryTypeDto, action: 'approve' | 'reject') => {
-    await reviewInventoryType(type.id, action);
+    if (action === 'reject') {
+      const note = window.prompt('Informe o motivo da rejeição do tipo:');
+      if (note === null) return;
+      if (!note.trim()) {
+        setToast({ message: 'Informe o motivo da rejeição do tipo.', tone: 'error' });
+        return;
+      }
+      await reviewInventoryType(type.id, action, note);
+    } else {
+      await reviewInventoryType(type.id, action);
+    }
     changed();
     setToast({
       message: action === 'approve' ? 'Tipo aprovado e disponível para movimentações.' : 'Solicitação de tipo rejeitada.',
