@@ -4,6 +4,10 @@ import type { ItemState, ItemStatus, OperationalStatus } from '../../types/domai
 export const statuses: ItemStatus[] = ['active', 'pending', 'rejected', 'deactivated'];
 export const states: ItemState[] = ['novo', 'bom', 'regular'];
 export const operationalStatuses: OperationalStatus[] = ['operacional', 'em-manutencao', 'inservivel', 'em-transito'];
+export enum InventoryOrigin {
+  Estado = 'Estado',
+  Prefeitura = 'Prefeitura',
+}
 
 export const defaultGroupColumns: InventoryGroupColumnKey[] = [
   'description',

@@ -44,7 +44,6 @@ jest.mock('./services/api', () => ({
   listInventoryTypes: jest.fn(),
   requestInventoryType: jest.fn(),
   reviewInventoryType: jest.fn(),
-  searchInventoryOrigins: jest.fn().mockResolvedValue([]),
   searchProfileUnits: jest.fn(),
   updateInventoryItem: jest.fn(),
   updateMyProfile: jest.fn(),

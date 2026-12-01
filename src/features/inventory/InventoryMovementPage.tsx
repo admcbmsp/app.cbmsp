@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import { AsyncSearchSelect, Button, InputField as Input, SelectField as Select, TextAreaField as TextArea } from '../../library';
-import { listInventory, listAllInventoryLocationEntities, searchInventoryOrigins } from '../../services/api';
+import { listInventory, listAllInventoryLocationEntities } from '../../services/api';
 import { inventoryTypeNameOf } from '../../services/api/dto';
 import type { InventoryItemDto, InventoryLocationEntityDto, InventoryMovementAction, InventoryTypeDto } from '../../services/api/dto';
 import type { ItemState, OperationalStatus } from '../../types/domain';
-import { operationalStatuses, states } from './inventory.constants';
+import { InventoryOrigin, operationalStatuses, states } from './inventory.constants';
 import { operationalStatusLabels, stateLabels } from '../../types/domain';
 import { errorText } from '../shared/display';
 import type { InventoryMovementPageProps } from './inventory.types';
@@ -40,8 +40,7 @@ export function InventoryMovementPage({ role, onCancel, save, onApiError, onToas
   const [selectedLocationId, setSelectedLocationId] = useState('');
   const [patrimonyNumber, setPatrimonyNumber] = useState('');
   const [valueAmount, setValueAmount] = useState('');
-  const [origin, setOrigin] = useState('');
-  const [originSelectionPending, setOriginSelectionPending] = useState(false);
+  const [origin, setOrigin] = useState<InventoryOrigin | ''>('');
   const [operationalStatus, setOperationalStatus] = useState<OperationalStatus | ''>('');
   const [state, setState] = useState<ItemState | ''>('');
   const [notes, setNotes] = useState('');
@@ -125,10 +124,6 @@ export function InventoryMovementPage({ role, onCancel, save, onApiError, onToas
     }
     if (action === 'entry' && !state) {
       setError('Selecione a condição da unidade.');
-      return;
-    }
-    if (action === 'entry' && originSelectionPending) {
-      setError('Selecione uma origem existente ou limpe o campo.');
       return;
     }
     if (action === 'transfer' && !selectedLocationId) {
@@ -266,23 +261,10 @@ export function InventoryMovementPage({ role, onCancel, save, onApiError, onToas
             <div className="grid gap-4 sm:grid-cols-2">
               <Input id="movement-patrimony" label="Número de patrimônio" required maxLength={120} value={patrimonyNumber} onChange={(event) => setPatrimonyNumber(event.target.value)} />
               <Input id="movement-value" label="Valor (R$)" type="number" min="0" step="0.01" value={valueAmount} onChange={(event) => setValueAmount(event.target.value)} />
-              <AsyncSearchSelect
-                id="movement-origin"
-                label="Origem"
-                maxLength={500}
-                minLength={1}
-                value={origin}
-                onChange={(value) => { setOrigin(value); setError(''); }}
-                onSelectionPendingChange={setOriginSelectionPending}
-                search={searchInventoryOrigins}
-                getOptionLabel={(value: string) => value}
-                onApiError={onApiError}
-                formatSearchError={errorText}
-                placeholder="Digite para buscar uma origem existente"
-                searchingMessage="Buscando origens…"
-                noResultsMessage="Nenhuma origem existente encontrada."
-                resultsLabel="Origens existentes"
-              />
+              <Select id="movement-origin" label="Origem" value={origin} onChange={(event) => setOrigin(event.target.value as InventoryOrigin | '')}>
+                <option value="">Selecione uma origem</option>
+                {Object.values(InventoryOrigin).map((value) => <option key={value} value={value}>{value}</option>)}
+              </Select>
               <Select id="movement-operational-status" label="Situação de uso" required value={operationalStatus} onChange={(event) => setOperationalStatus(event.target.value as OperationalStatus | '')}>
                 <option value="">Selecione uma situação</option>
                 {operationalStatuses.map((status) => <option key={status} value={status}>{operationalStatusLabels[status]}</option>)}
