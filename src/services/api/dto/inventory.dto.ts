@@ -17,10 +17,7 @@ export interface InventoryItemDto {
   brand?: string | null;
   /** @deprecated Store item-specific model details in description. */
   model?: string | null;
-  specification: string | null;
   origin: string | null;
-  acquisitionDate: string | null;
-  manufactureDate: string | null;
   state: ItemState | null;
   operationalStatus: OperationalStatus | null;
   valor: number | null;
@@ -95,13 +92,11 @@ export interface InventoryQueryDto {
 
 /** Request DTO used to create or update an inventory item. */
 export interface InventoryWritePayloadDto {
+  locationEntityId?: string;
   notes?: string | null;
   description?: string | null;
-  specification?: string | null;
   origin?: string | null;
   valor?: number | null;
-  acquisitionDate?: string | null;
-  manufactureDate?: string | null;
   operationalStatus?: OperationalStatus | null;
   state?: ItemState | null;
   nrPatrimonio?: string;

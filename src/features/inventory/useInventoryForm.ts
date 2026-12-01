@@ -20,11 +20,9 @@ interface UseInventoryFormOptions {
 }
 
 const createInitialForm = (item: InventoryItem | null): InventoryFormState => ({
+  locationEntityId: item?.locationEntityId ?? item?.locationEntity?.id ?? '',
   description: item?.description ?? '',
-  specification: item?.specification ?? '',
   origin: item?.origin ?? '',
-  acquisitionDate: item?.acquisitionDate ?? '',
-  manufactureDate: item?.manufactureDate ?? '',
   state: item?.state ?? '',
   operationalStatus: item?.operationalStatus ?? '',
   valor: item?.valor == null ? '' : String(item.valor),
@@ -46,15 +44,13 @@ export function useInventoryForm({ item, role, close, save, onApiError, onToast 
     const operationalStatus = form.operationalStatus || null;
     const state = operationalStatus === 'operacional' ? form.state || null : null;
     if (!admin) {
-      return { operationalStatus, state };
+      return { locationEntityId: form.locationEntityId, operationalStatus, state };
     }
 
     return {
+      locationEntityId: form.locationEntityId,
       description: form.description.trim() || null,
-      specification: form.specification.trim() || null,
       origin: form.origin.trim() || null,
-      acquisitionDate: form.acquisitionDate || null,
-      manufactureDate: form.manufactureDate || null,
       operationalStatus,
       state,
       valor: form.valor === '' ? null : Number(form.valor),

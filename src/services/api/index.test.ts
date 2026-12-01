@@ -60,10 +60,7 @@ function inventoryItem(overrides: Partial<InventoryItemDto> = {}): InventoryItem
     description: 'Capacete',
     brand: null,
     model: null,
-    specification: null,
     origin: null,
-    acquisitionDate: null,
-    manufactureDate: null,
     state: 'bom',
     operationalStatus: 'operacional',
     valor: null,
@@ -362,7 +359,7 @@ describe('inventory type API endpoints', () => {
 
 describe('inventory mutation endpoints', () => {
   test('patches an inventory item and serializes the update payload', async () => {
-    const payload = { description: 'Extintor revisado', specification: 'Carga revisada' };
+    const payload = { description: 'Extintor revisado' };
     const updatedItem = inventoryItem(payload);
     mockFetch.mockResolvedValueOnce(jsonResponse(updatedItem));
 

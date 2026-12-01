@@ -34,11 +34,9 @@ export interface InventoryColumn {
 }
 
 export interface InventoryFormState {
+  locationEntityId: string;
   description: string;
-  specification: string;
   origin: string;
-  acquisitionDate: string;
-  manufactureDate: string;
   state: ItemState | '';
   operationalStatus: OperationalStatus | '';
   valor: string;
@@ -64,7 +62,7 @@ export interface InventoryPageProps {
   approve?: (item: InventoryItem) => void;
   /** @deprecated Unit approvals moved to master type requests. */
   reject?: (item: InventoryItem) => void;
-  /** Navigates to the stock movement page (entry, exit, transfer). */
+  /** Navigates to the stock movement page (entry or exit). */
   create: () => void;
   /** Navigates to the master inventory type request page. */
   createType?: () => void;

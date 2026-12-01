@@ -28,7 +28,7 @@ const pageDetails: Record<AppPage, PageDetails> = {
   },
   'inventory/movements/new': {
     label: 'Movimentação de estoque',
-    description: 'Registre entrada, baixa ou transferência de uma unidade.',
+    description: 'Registre entrada ou baixa de uma unidade.',
   },
 };
 

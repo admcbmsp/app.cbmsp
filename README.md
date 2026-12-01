@@ -40,14 +40,14 @@ Essas contas são fixtures de desenvolvimento do backend. A sessão do Supabase 
 - A API controla as permissões. O frontend nunca atribui função a partir de metadados ou de uma escolha do usuário.
 - A lista usa filtros aceitos por `GET /api/v1/inventory/items` e páginas de 25 itens. O dashboard e a exportação completa percorrem todas as páginas visíveis para a conta.
 - Tipos aprovados são pesquisados em `GET /api/v1/inventory/types`; solicitações pendentes usam `GET /api/v1/inventory/types/requests/pending`. Entrada, baixa e transferência usam `POST /api/v1/inventory/movements`.
-- A edição envia somente campos aceitos por `PATCH /api/v1/inventory/items/{id}`. Mudanças de localização são registradas como transferências.
+- A edição envia somente campos aceitos por `PATCH /api/v1/inventory/items/{id}`, incluindo a localização da unidade.
 - Histórico, aprovação e rejeição usam rotas próprias. Erros de sessão, acesso, validação e conflito são apresentados na interface.
 - A opção “Exportar almoxarifado” percorre todas as páginas permitidas para a conta.
 
 ## Rotas da aplicaÃ§Ã£o
 
 - `#/inventory/types/new`: solicitar o cadastro de um novo tipo de bem.
-- `#/inventory/movements/new`: registrar entrada, baixa ou transferÃªncia de uma unidade.
+- `#/inventory/movements/new`: registrar entrada ou baixa de uma unidade.
 
 ## Rotas da API usadas pelo frontend
 

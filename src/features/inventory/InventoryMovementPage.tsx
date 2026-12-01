@@ -3,13 +3,15 @@ import type { FormEvent } from 'react';
 import { AsyncSearchSelect, Button, InputField as Input, SelectField as Select, TextAreaField as TextArea } from '../../library';
 import { listInventory, listAllInventoryLocationEntities } from '../../services/api';
 import { inventoryTypeNameOf } from '../../services/api/dto';
-import type { InventoryItemDto, InventoryLocationEntityDto, InventoryMovementAction, InventoryTypeDto } from '../../services/api/dto';
+import type { InventoryItemDto, InventoryLocationEntityDto, InventoryTypeDto } from '../../services/api/dto';
 import type { ItemState, OperationalStatus } from '../../types/domain';
 import { InventoryOrigin, operationalStatuses, states } from './inventory.constants';
 import { operationalStatusLabels, stateLabels } from '../../types/domain';
 import { errorText } from '../shared/display';
 import type { InventoryMovementPageProps } from './inventory.types';
 import { searchApprovedInventoryTypes } from './inventoryTypeSearch';
+
+type InventoryMovementPageAction = 'entry' | 'exit';
 
 const normalizeTypeName = (value: string) => value
   .normalize('NFD')
@@ -26,7 +28,7 @@ const itemLabel = (item: InventoryItemDto) => [
 ].filter(Boolean).join(' · ');
 
 export function InventoryMovementPage({ role, onCancel, save, onApiError, onToast }: InventoryMovementPageProps) {
-  const [action, setAction] = useState<InventoryMovementAction>('entry');
+  const [action, setAction] = useState<InventoryMovementPageAction>('entry');
   const [typeQuery, setTypeQuery] = useState('');
   const [itemQuery, setItemQuery] = useState('');
   const [selectedItemId, setSelectedItemId] = useState('');
@@ -72,7 +74,7 @@ export function InventoryMovementPage({ role, onCancel, save, onApiError, onToas
     const query = itemQuery.trim();
     setSelectedItemId('');
 
-    if ((action !== 'exit' && action !== 'transfer') || query.length < 3) {
+    if (action !== 'exit' || query.length < 3) {
       setItems([]);
       setItemsLoading(false);
       return () => controller.abort();
@@ -106,7 +108,7 @@ export function InventoryMovementPage({ role, onCancel, save, onApiError, onToas
       setError('Selecione um tipo aprovado. Se for um tipo novo, solicite o cadastro mestre primeiro.');
       return;
     }
-    if (action !== 'entry' && !selectedItem) {
+    if (action === 'exit' && !selectedItem) {
       setError('Busque e selecione a unidade concreta.');
       return;
     }
@@ -124,15 +126,6 @@ export function InventoryMovementPage({ role, onCancel, save, onApiError, onToas
     }
     if (action === 'entry' && !state) {
       setError('Selecione a condição da unidade.');
-      return;
-    }
-    if (action === 'transfer' && !selectedLocationId) {
-      setError('Selecione a nova localização.');
-      return;
-    }
-    if (action === 'transfer'
-      && (selectedItem?.locationEntityId ?? selectedItem?.locationEntity?.id) === selectedLocationId) {
-      setError('A unidade já está nesta localização.');
       return;
     }
     if (valueAmount && (!Number.isFinite(Number(valueAmount)) || Number(valueAmount) < 0)) {
@@ -156,7 +149,6 @@ export function InventoryMovementPage({ role, onCancel, save, onApiError, onToas
       : {
           action,
           inventoryItemId: selectedItem?.uuid,
-          destinationLocationEntityId: action === 'transfer' ? selectedLocationId : null,
           ...(notes.trim() ? { notes: notes.trim() } : {}),
         };
 
@@ -181,20 +173,19 @@ export function InventoryMovementPage({ role, onCancel, save, onApiError, onToas
           <p className="text-xs font-bold uppercase text-primary">Unidade concreta</p>
           <h1 id="inventory-movement-title" className="mt-2 text-2xl font-semibold text-slate-950">Movimentação de estoque</h1>
           <p id="inventory-movement-description" className="mt-1 text-sm text-slate-500">
-            Entrada, baixa e transferência de unidades não precisam de aprovação.
+            Entrada e baixa de unidades não precisam de aprovação.
           </p>
         </header>
 
         <form id="inventory-movement-form" onSubmit={submit} className="space-y-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
           <Select id="inventory-movement-action" label="Operação" value={action} onChange={(event) => {
-            setAction(event.target.value as InventoryMovementAction);
+            setAction(event.target.value as InventoryMovementPageAction);
             setItemQuery('');
             setSelectedItemId('');
             setError('');
           }}>
             <option value="entry">Adicionar unidade ao estoque</option>
             <option value="exit">Dar baixa em unidade</option>
-            <option value="transfer">Transferir unidade</option>
           </Select>
 
           {action === 'entry' ? (
@@ -243,10 +234,10 @@ export function InventoryMovementPage({ role, onCancel, save, onApiError, onToas
             </div>
           )}
 
-          {(action === 'entry' || action === 'transfer') && (
+          {action === 'entry' && (
             <Select
               id="movement-location"
-              label={action === 'entry' ? 'Localização da unidade' : 'Nova localização'}
+              label="Localização da unidade"
               required
               value={selectedLocationId}
               disabled={locationLoading || Boolean(locationError)}
