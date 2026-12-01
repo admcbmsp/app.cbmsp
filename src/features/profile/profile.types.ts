@@ -27,5 +27,4 @@ export interface ProfileUnitSelectProps {
   className?: string;
   required?: boolean;
   placeholder?: string;
-  description?: string;
 }

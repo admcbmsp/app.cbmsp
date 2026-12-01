@@ -643,7 +643,6 @@ export function InventoryPage({
               disabled={false}
               required={false}
               placeholder="Todas as EBs"
-              description="Digite pelo menos 3 letras para localizar uma EB."
               className="relative"
               onChange={(value) => updateDetailFilter('eb', value)}
               onSelectionPendingChange={() => undefined}
