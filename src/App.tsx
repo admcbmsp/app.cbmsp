@@ -34,8 +34,8 @@ import { HistoryDrawer } from './features/history/HistoryDrawer';
 import { useHistoryEntries } from './features/history/useHistoryEntries';
 import { InventoryPage } from './features/inventory/InventoryPage';
 import { ItemModal } from './features/inventory/ItemModal';
-import { InventoryMovementDialog } from './features/inventory/InventoryMovementDialog';
-import { InventoryTypeDialog } from './features/inventory/InventoryTypeDialog';
+import { InventoryMovementPage } from './features/inventory/InventoryMovementPage';
+import { InventoryTypeRequestPage } from './features/inventory/InventoryTypeRequestPage';
 import { errorText } from './features/shared/display';
 import { ToastViewport } from './features/shared/ToastViewport';
 import { isAppProfileReady } from './features/profile/profile.utils';
@@ -43,6 +43,13 @@ import { canAccessDashboard } from './utils/inventory';
 import { ProfilePage } from './features/profile/ProfilePage';
 import type { ProfileFormValues } from './features/profile/profile.types';
 import { getAppRouteDetails, getAppRouteHash, isValidAppRouteHash, parseAppRoute, updateAppRouteUrl } from './utils/appRouting';
+
+type InventoryWorkflowPage = Extract<AppPage, 'inventory/types/new' | 'inventory/movements/new'>;
+type InventoryReturnPage = Extract<AppPage, 'dashboard' | 'inventory'>;
+
+const isInventoryWorkflowPage = (route: AppPage) => (
+  route === 'inventory/types/new' || route === 'inventory/movements/new'
+);
 
 function App() {
   const [theme, setTheme] = useState<ThemeMode>(() => getInitialTheme());
@@ -52,6 +59,7 @@ function App() {
   });
   const pendingRoutePage = useRef<AppPage | null>(null);
   const [selectedInventoryType, setSelectedInventoryType] = useState(() => getAppRouteDetails(window.location.hash));
+  const [workflowReturnPage, setWorkflowReturnPage] = useState<InventoryReturnPage | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
   const [historyItem, setHistoryItem] = useState<InventoryItem | null>(null);
   const [pendingInventoryTypes, setPendingInventoryTypes] = useState<InventoryTypeDto[]>([]);
@@ -60,7 +68,8 @@ function App() {
   const { session, authReady, authBusy, authMessage, login, signUp, logout: logoutAuth, invalidateSession, updateSessionProfile } = useAuth();
   const currentPage = session && !isAppProfileReady(session)
     ? 'profile'
-    : session && !canAccessDashboard(session.role) && page === 'dashboard'
+    : session && !canAccessDashboard(session.role)
+      && (page === 'dashboard' || isInventoryWorkflowPage(page))
       ? 'inventory'
       : page;
   const [preferenceOverride, setPreferenceOverride] = useState<{ userId: string; preferences: UserPreferencesDto } | null>(null);
@@ -106,7 +115,8 @@ function App() {
 
       const profileReady = isAppProfileReady(session);
       if (!profileReady) nextPage = 'profile';
-      else if (!canAccessDashboard(session.role) && nextPage === 'dashboard') nextPage = 'inventory';
+      else if (!canAccessDashboard(session.role)
+        && (nextPage === 'dashboard' || isInventoryWorkflowPage(nextPage))) nextPage = 'inventory';
 
       const nextInventoryType = requestedRoute === 'details'
         ? requestedDetails
@@ -272,16 +282,27 @@ function App() {
     setToast(null);
   };
   const changed = () => setRefreshKey((value) => value + 1);
-  const navigate = useCallback((requestedPage: AppPage) => {
+  const navigate = useCallback((requestedPage: AppPage, replace = false) => {
     const nextPage = session && !isAppProfileReady(session)
       ? 'profile'
-      : requestedPage === 'dashboard' && session && !canAccessDashboard(session.role)
+      : session && !canAccessDashboard(session.role)
+        && (requestedPage === 'dashboard' || isInventoryWorkflowPage(requestedPage))
         ? 'inventory'
         : requestedPage;
     setPage(nextPage);
     setSelectedInventoryType(null);
-    updateAppRouteUrl(nextPage);
+    updateAppRouteUrl(nextPage, replace);
   }, [session]);
+  const openInventoryWorkflow = useCallback((route: InventoryWorkflowPage) => {
+    setWorkflowReturnPage(currentPage === 'dashboard' ? 'dashboard' : 'inventory');
+    navigate(route);
+  }, [currentPage, navigate]);
+  const returnFromInventoryWorkflow = useCallback(() => {
+    const destination = workflowReturnPage
+      ?? (session && canAccessDashboard(session.role) ? 'dashboard' : 'inventory');
+    setWorkflowReturnPage(null);
+    navigate(destination, true);
+  }, [navigate, session, workflowReturnPage]);
   const openInventoryType = useCallback((inventoryTypeId: string, description: string) => {
     const nextInventoryType = { inventoryTypeId, description };
     setSelectedInventoryType(nextInventoryType);
@@ -310,9 +331,9 @@ function App() {
 
   const saveInventoryTypeRequest = async (payload: InventoryTypeRequestDto) => {
     await requestInventoryType(payload);
-    setModal(null);
     changed();
     setToast({ message: 'Solicitação de novo tipo enviada para aprovação.', tone: 'success' });
+    returnFromInventoryWorkflow();
   };
 
   const reviewInventoryTypeRequest = async (type: InventoryTypeDto, action: 'approve' | 'reject') => {
@@ -336,7 +357,6 @@ function App() {
 
   const saveInventoryMovement = async (payload: InventoryMovementRequestDto) => {
     await createInventoryMovement(payload);
-    setModal(null);
     setHistoryItem(null);
     changed();
     const messages = {
@@ -345,11 +365,11 @@ function App() {
       transfer: 'Transferência registrada.',
     };
     setToast({ message: messages[payload.action], tone: 'success' });
+    returnFromInventoryWorkflow();
   };
 
   const saveProfile = async (values: ProfileFormValues) => {
     if (!session) throw new Error('Entre novamente para atualizar seu perfil.');
-    const completingInitialProfile = !isAppProfileReady(session);
     setProfileSaving(true);
     try {
       const updatedProfile = await updateMyProfile({
@@ -363,9 +383,10 @@ function App() {
         ...updatedProfile,
         preferences: updatedProfile.preferences ?? session.preferences,
       });
-      if (completingInitialProfile && isAppProfileReady(updatedProfile)) {
+      if (isAppProfileReady(updatedProfile)) {
         const destination = canAccessDashboard(updatedProfile.role) ? 'dashboard' : 'inventory';
         setPage(destination);
+        setSelectedInventoryType(null);
         updateAppRouteUrl(destination, true);
       }
       setToast({ message: 'Seus dados foram atualizados.', tone: 'success' });
@@ -407,11 +428,24 @@ function App() {
             openHistory={setHistoryItem}
             approveType={(type) => { void reviewInventoryTypeRequest(type, 'approve'); }}
             rejectType={(type) => { void reviewInventoryTypeRequest(type, 'reject'); }}
-            create={() => setModal({ mode: 'movement' })}
-            createType={() => setModal({ mode: 'type' })}
           />
         : currentPage === 'profile'
           ? <ProfilePage user={session} saving={profileSaving} onSave={saveProfile} onApiError={reportError} />
+          : currentPage === 'inventory/types/new'
+            ? <InventoryTypeRequestPage
+                onCancel={returnFromInventoryWorkflow}
+                onRequest={saveInventoryTypeRequest}
+                onApiError={reportError}
+                onToast={showToast}
+              />
+            : currentPage === 'inventory/movements/new'
+              ? <InventoryMovementPage
+                  role={session.role}
+                  onCancel={returnFromInventoryWorkflow}
+                  save={saveInventoryMovement}
+                  onApiError={reportError}
+                  onToast={showToast}
+                />
           : <InventoryPage
             user={session}
             preferences={preferences}
@@ -420,8 +454,8 @@ function App() {
             onError={reportError}
             openHistory={setHistoryItem}
             edit={(item) => setModal({ mode: 'edit', item })}
-            create={() => setModal({ mode: 'movement' })}
-            createType={() => setModal({ mode: 'type' })}
+            create={() => openInventoryWorkflow('inventory/movements/new')}
+            createType={() => openInventoryWorkflow('inventory/types/new')}
             selectedInventoryTypeId={selectedInventoryType?.inventoryTypeId ?? null}
             selectedInventoryTypeName={selectedInventoryType?.description || null}
             openInventoryType={openInventoryType}
@@ -435,19 +469,6 @@ function App() {
       role={session.role}
       close={() => setModal(null)}
       save={save}
-      onApiError={reportError}
-      onToast={showToast}
-    />}
-    {modal?.mode === 'type' && <InventoryTypeDialog
-      close={() => setModal(null)}
-      onRequest={saveInventoryTypeRequest}
-      onApiError={reportError}
-      onToast={showToast}
-    />}
-    {modal?.mode === 'movement' && <InventoryMovementDialog
-      role={session.role}
-      close={() => setModal(null)}
-      save={saveInventoryMovement}
       onApiError={reportError}
       onToast={showToast}
     />}

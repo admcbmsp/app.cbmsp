@@ -7,10 +7,6 @@ export interface DashboardProps {
   loading: boolean;
   pendingTypes?: InventoryTypeDto[];
   openHistory: (item: InventoryItem) => void;
-  /** Opens the stock movement flow. */
-  create: () => void;
-  /** Opens the master type registration and approval flow. */
-  createType?: () => void;
   approveType?: (type: InventoryTypeDto) => void;
   rejectType?: (type: InventoryTypeDto) => void;
 }

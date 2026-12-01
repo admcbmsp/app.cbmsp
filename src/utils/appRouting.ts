@@ -9,7 +9,15 @@ export interface AppRouteDetails {
   description: string;
 }
 
-const routablePages: AppRoute[] = ['login', 'dashboard', 'inventory', 'details', 'profile'];
+const routablePages: AppRoute[] = [
+  'login',
+  'dashboard',
+  'inventory',
+  'details',
+  'profile',
+  'inventory/types/new',
+  'inventory/movements/new',
+];
 
 const hashParts = (hash: string) => {
   const [rawPath = '', rawQuery = ''] = hash.replace(/^#/, '').split('?');

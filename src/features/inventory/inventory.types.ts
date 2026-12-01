@@ -45,20 +45,12 @@ export interface InventoryFormState {
   nrPatrimonio: string;
 }
 
-export interface InventoryMovementModalState {
-  mode: 'movement';
-}
-
-export interface InventoryTypeModalState {
-  mode: 'type';
-}
-
 export interface EditInventoryModalState {
   mode: 'edit';
   item: InventoryItem;
 }
 
-export type InventoryModalState = InventoryMovementModalState | InventoryTypeModalState | EditInventoryModalState | null;
+export type InventoryModalState = EditInventoryModalState | null;
 
 export interface InventoryPageProps {
   user: AppUser;
@@ -72,9 +64,9 @@ export interface InventoryPageProps {
   approve?: (item: InventoryItem) => void;
   /** @deprecated Unit approvals moved to master type requests. */
   reject?: (item: InventoryItem) => void;
-  /** Opens the stock movement dialog (add, write off, transfer). */
+  /** Navigates to the stock movement page (entry, exit, transfer). */
   create: () => void;
-  /** Opens the master inventory type dialog. */
+  /** Navigates to the master inventory type request page. */
   createType?: () => void;
   selectedInventoryTypeId?: string | null;
   selectedInventoryTypeName?: string | null;
@@ -97,16 +89,16 @@ export interface ItemModalProps {
   onToast?: (toast: ToastMessage) => void;
 }
 
-export interface InventoryTypeDialogProps {
-  close: () => void;
+export interface InventoryTypeRequestPageProps {
+  onCancel: () => void;
   onRequest: (payload: InventoryTypeRequest) => Promise<void>;
   onApiError: (error: unknown) => void;
   onToast?: (toast: ToastMessage) => void;
 }
 
-export interface InventoryMovementDialogProps {
+export interface InventoryMovementPageProps {
   role: UserRole;
-  close: () => void;
+  onCancel: () => void;
   save: (payload: InventoryMovementRequest) => Promise<void>;
   onApiError: (error: unknown) => void;
   onToast?: (toast: ToastMessage) => void;

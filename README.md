@@ -44,6 +44,11 @@ Essas contas são fixtures de desenvolvimento do backend. A sessão do Supabase 
 - Histórico, aprovação e rejeição usam rotas próprias. Erros de sessão, acesso, validação e conflito são apresentados na interface.
 - A opção “Exportar almoxarifado” percorre todas as páginas permitidas para a conta.
 
+## Rotas da aplicaÃ§Ã£o
+
+- `#/inventory/types/new`: solicitar o cadastro de um novo tipo de bem.
+- `#/inventory/movements/new`: registrar entrada, baixa ou transferÃªncia de uma unidade.
+
 ## Rotas da API usadas pelo frontend
 
 O backend `cbpmsp.api` define os caminhos e contratos. O frontend usa estas rotas:

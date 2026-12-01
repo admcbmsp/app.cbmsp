@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { Icon, IconButton } from '../library';
 import type { AppPage } from '../types/app';
-import { canAccessDashboard, getInitials, getRoleLabel } from '../utils/inventory';
+import { canAccessDashboard, canCreateItems, getInitials, getRoleLabel } from '../utils/inventory';
 import { SideNav } from './SideNav';
 import type { InventoryShellProps, PageDetails } from './InventoryShell.types';
 
@@ -22,12 +22,25 @@ const pageDetails: Record<AppPage, PageDetails> = {
     label: 'Meu perfil',
     description: 'Atualize seus dados de identificação e contato.',
   },
+  'inventory/types/new': {
+    label: 'Solicitar novo tipo de bem',
+    description: 'Peça o cadastro de um tipo para uso no estoque.',
+  },
+  'inventory/movements/new': {
+    label: 'Movimentação de estoque',
+    description: 'Registre entrada, baixa ou transferência de uma unidade.',
+  },
 };
 
 const navigation = [
   { id: 'dashboard', href: '#/dashboard', icon: 'dashboard', label: 'Resumo' },
   { id: 'inventory', href: '#/inventory', icon: 'archive', label: 'Inventário' },
   { id: 'profile', href: '#/profile', icon: 'user', label: 'Meu perfil' },
+] as const;
+
+const inventoryActionNavigation = [
+  { id: 'inventory/types/new', href: '#/inventory/types/new', icon: 'plus', label: 'Novo tipo' },
+  { id: 'inventory/movements/new', href: '#/inventory/movements/new', icon: 'truck', label: 'Movimentar inventário' },
 ] as const;
 
 export function InventoryShell({ user, page, onNavigate, onLogout, onExportAll, theme, onToggleTheme, children }: InventoryShellProps) {
@@ -61,9 +74,12 @@ export function InventoryShell({ user, page, onNavigate, onLogout, onExportAll, 
     }
   };
 
-  const visibleNavigation = canAccessDashboard(user.role)
-    ? navigation
-    : navigation.filter((item) => item.id !== 'dashboard');
+  const visibleNavigation = [
+    ...(canAccessDashboard(user.role) ? [navigation[0]] : []),
+    navigation[1],
+    ...(canCreateItems(user.role) ? inventoryActionNavigation : []),
+    navigation[2],
+  ];
 
   return (
     <div className="min-h-screen bg-slate-100 text-slate-900">

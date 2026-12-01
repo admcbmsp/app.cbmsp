@@ -1,6 +1,5 @@
 import { Icon } from '../../components/Icon';
-import { Button } from '../../library';
-import { canCreateItems, formatQuantity, getTypeIcon } from '../../utils/inventory';
+import { formatQuantity, getTypeIcon } from '../../utils/inventory';
 import type { DashboardProps } from './dashboard.types';
 import { StatusBadge } from '../inventory/InventoryStatusBadges';
 import { AppIconButton } from '../shared/AppIconButton';
@@ -15,8 +14,6 @@ export function Dashboard({
   openHistory,
   approveType,
   rejectType,
-  create,
-  createType,
 }: DashboardProps) {
   const active = items.filter((item) => item.status === 'active');
   const categories = Object.entries(
@@ -64,15 +61,6 @@ export function Dashboard({
             Acompanhe os bens cadastrados, as aprovações pendentes e a situação de uso.
           </p>
         </div>
-        {canCreateItems(user.role) && (
-          <div className="flex flex-wrap gap-2">
-            {createType && <Button variant="secondary" onClick={createType}>Cadastrar tipo</Button>}
-            <Button onClick={create}>
-              <Icon name="plus" className="h-4 w-4" />
-              Movimentar estoque
-            </Button>
-          </div>
-        )}
       </section>
 
       {loading ? (

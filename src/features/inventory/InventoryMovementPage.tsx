@@ -1,16 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
-import { Button, InputField as Input, SelectField as Select, TextAreaField as TextArea } from '../../library';
+import { AsyncSearchSelect, Button, InputField as Input, SelectField as Select, TextAreaField as TextArea } from '../../library';
 import { listInventory, listAllInventoryLocationEntities } from '../../services/api';
 import { inventoryTypeNameOf } from '../../services/api/dto';
-import type { InventoryItemDto, InventoryLocationEntityDto, InventoryMovementAction } from '../../services/api/dto';
+import type { InventoryItemDto, InventoryLocationEntityDto, InventoryMovementAction, InventoryTypeDto } from '../../services/api/dto';
 import type { ItemState, OperationalStatus } from '../../types/domain';
 import { operationalStatuses, states } from './inventory.constants';
 import { operationalStatusLabels, stateLabels } from '../../types/domain';
 import { errorText } from '../shared/display';
-import { useDialogAccessibility } from '../shared/useDialogAccessibility';
-import type { InventoryMovementDialogProps } from './inventory.types';
-import { useInventoryTypes } from './useInventoryTypes';
+import type { InventoryMovementPageProps } from './inventory.types';
+import { searchApprovedInventoryTypes } from './inventoryTypeSearch';
 
 const normalizeTypeName = (value: string) => value
   .normalize('NFD')
@@ -26,8 +25,7 @@ const itemLabel = (item: InventoryItemDto) => [
   item.locationEntity?.path || item.internalLocation || item.eb,
 ].filter(Boolean).join(' · ');
 
-export function InventoryMovementDialog({ role, close, save, onApiError, onToast }: InventoryMovementDialogProps) {
-  const dialogRef = useDialogAccessibility<HTMLElement>({ active: true, onClose: close });
+export function InventoryMovementPage({ role, onCancel, save, onApiError, onToast }: InventoryMovementPageProps) {
   const [action, setAction] = useState<InventoryMovementAction>('entry');
   const [typeQuery, setTypeQuery] = useState('');
   const [itemQuery, setItemQuery] = useState('');
@@ -37,6 +35,8 @@ export function InventoryMovementDialog({ role, close, save, onApiError, onToast
   const [locationError, setLocationError] = useState('');
   const [items, setItems] = useState<InventoryItemDto[]>([]);
   const [itemsLoading, setItemsLoading] = useState(false);
+  const [types, setTypes] = useState<InventoryTypeDto[]>([]);
+  const [typesLoading, setTypesLoading] = useState(false);
   const [selectedLocationId, setSelectedLocationId] = useState('');
   const [description, setDescription] = useState('');
   const [patrimonyNumber, setPatrimonyNumber] = useState('');
@@ -51,7 +51,6 @@ export function InventoryMovementDialog({ role, close, save, onApiError, onToast
   const [documentReference, setDocumentReference] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const { types, loading: typesLoading } = useInventoryTypes(typeQuery, onApiError);
 
   useEffect(() => {
     let active = true;
@@ -187,26 +186,16 @@ export function InventoryMovementDialog({ role, close, save, onApiError, onToast
   const locationOptions = locations.map((location) => ({ value: location.id, label: location.path }));
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <button type="button" aria-label="Fechar movimentação" onClick={close} className="absolute inset-0 bg-slate-950/50" />
-      <section
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="inventory-movement-title"
-        aria-describedby="inventory-movement-description"
-        tabIndex={-1}
-        className="relative flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl"
-      >
-        <header className="border-b border-slate-100 px-6 py-5">
+    <section aria-labelledby="inventory-movement-title" aria-describedby="inventory-movement-description" className="mx-auto max-w-4xl space-y-6">
+        <header>
           <p className="text-xs font-bold uppercase text-primary">Unidade concreta</p>
-          <h2 id="inventory-movement-title" className="mt-2 text-xl font-semibold">Movimentação de estoque</h2>
+          <h1 id="inventory-movement-title" className="mt-2 text-2xl font-semibold text-slate-950">Movimentação de estoque</h1>
           <p id="inventory-movement-description" className="mt-1 text-sm text-slate-500">
             Entrada, baixa e transferência de unidades não precisam de aprovação.
           </p>
         </header>
 
-        <form id="inventory-movement-form" onSubmit={submit} className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
+        <form id="inventory-movement-form" onSubmit={submit} className="space-y-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
           <Select id="inventory-movement-action" label="Operação" value={action} onChange={(event) => {
             setAction(event.target.value as InventoryMovementAction);
             setItemQuery('');
@@ -220,24 +209,24 @@ export function InventoryMovementDialog({ role, close, save, onApiError, onToast
 
           {action === 'entry' ? (
             <div>
-              <Input
+              <AsyncSearchSelect
                 id="movement-type"
                 label="Tipo de bem"
                 required
                 maxLength={250}
-                list="movement-type-suggestions"
                 value={typeQuery}
-                onChange={(event) => setTypeQuery(event.target.value)}
+                onChange={(value) => { setTypeQuery(value); setError(''); }}
+                search={searchApprovedInventoryTypes}
+                getOptionLabel={(type: InventoryTypeDto) => type.name}
+                onOptionsChange={setTypes}
+                onLoadingChange={setTypesLoading}
+                onApiError={onApiError}
+                formatSearchError={errorText}
                 placeholder="Digite o tipo de bem"
+                searchingMessage="Buscando tipos…"
+                noResultsMessage="Tipo não encontrado. Solicite um novo cadastro mestre."
+                resultsLabel="Tipos aprovados"
               />
-              <datalist id="movement-type-suggestions">
-                {types.map((type) => <option key={type.id} value={type.name} />)}
-              </datalist>
-              <p className="mt-1 text-xs text-slate-500">As sugestões mostram tipos aprovados; não exibem quantidade em estoque.</p>
-              {typesLoading && <p role="status" className="mt-1 text-xs text-slate-500">Buscando tipos…</p>}
-              {typeQuery.trim().length >= 3 && !typesLoading && types.length === 0 && (
-                <p role="status" className="mt-1 text-xs text-slate-500">Tipo não encontrado. Solicite um novo cadastro mestre.</p>
-              )}
               {selectedType && <p className="mt-1 text-sm text-emerald-700">Tipo selecionado: {selectedType.name}</p>}
             </div>
           ) : (
@@ -250,7 +239,6 @@ export function InventoryMovementDialog({ role, close, save, onApiError, onToast
                 onChange={(event) => { setItemQuery(event.target.value); setSelectedItemId(''); }}
                 placeholder="Patrimônio, descrição ou tipo"
               />
-              <p className="text-xs text-slate-500">Digite pelo menos 3 caracteres e selecione a unidade exata.</p>
               {itemsLoading && <p role="status" className="text-xs text-slate-500">Buscando unidades…</p>}
               {!itemsLoading && itemQuery.trim().length >= 3 && items.length === 0 && (
                 <p role="status" className="text-xs text-slate-500">Nenhuma unidade ativa encontrada.</p>
@@ -303,15 +291,13 @@ export function InventoryMovementDialog({ role, close, save, onApiError, onToast
           <Input id="movement-document" label="Documento de referência" maxLength={250} value={documentReference} onChange={(event) => setDocumentReference(event.target.value)} />
           {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
           {role === 'almoxarife' && <p className="text-xs text-slate-500">Esta movimentação será registrada sem aprovação administrativa.</p>}
-        </form>
-
-        <footer className="flex justify-end gap-2 border-t border-slate-100 px-6 py-4">
-          <Button type="button" variant="secondary" onClick={close}>Cancelar</Button>
-          <Button type="submit" form="inventory-movement-form" loading={busy} disabled={busy || locationLoading || Boolean(locationError) || typesLoading}>
+          <footer className="flex justify-end gap-2 border-t border-slate-100 pt-4">
+          <Button type="button" variant="secondary" onClick={onCancel}>Voltar</Button>
+          <Button type="submit" loading={busy} disabled={busy || locationLoading || Boolean(locationError) || typesLoading}>
             Registrar movimentação
           </Button>
         </footer>
-      </section>
-    </div>
+        </form>
+    </section>
   );
 }
