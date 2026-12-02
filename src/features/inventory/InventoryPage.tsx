@@ -707,13 +707,6 @@ export function InventoryPage({
             getRowKey={(group) => group.inventoryTypeId}
             getRowLabel={(group) => `Ver bens do tipo ${group.name}`}
             onRowClick={openGroup}
-            getActionMenuLabel={(group) => `Ações para ${group.name}`}
-            getActions={(group): TableAction[] => [{
-              key: 'open',
-              label: 'Ver bens',
-              icon: 'eye',
-              onSelect: () => openGroup(group),
-            }]}
             emptyState={loading
               ? <p className="p-8 text-center text-sm text-slate-500">Carregando inventário…</p>
               : <p className="p-8 text-center text-sm text-slate-500">Nenhum bem encontrado. Tente mudar a busca ou os filtros.</p>}
