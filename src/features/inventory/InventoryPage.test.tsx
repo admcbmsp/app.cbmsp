@@ -30,7 +30,6 @@ test('searches only catalog registrations and leaves physical fields for the det
       edit={jest.fn()}
       approve={jest.fn()}
       reject={jest.fn()}
-      create={jest.fn()}
       selectedCatalogRecordId={null}
       selectedCatalogDescription={null}
       openCatalogItem={jest.fn()}

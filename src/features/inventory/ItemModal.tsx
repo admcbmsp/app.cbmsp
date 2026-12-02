@@ -35,7 +35,7 @@ export function ItemModal({ item, role, close, save, onApiError, onToast }: Item
   if (!item) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4">
       <button
         type="button"
         aria-label="Fechar formulário"
@@ -49,7 +49,7 @@ export function ItemModal({ item, role, close, save, onApiError, onToast }: Item
         aria-labelledby="inventory-dialog-title"
         aria-describedby="inventory-dialog-description"
         tabIndex={-1}
-        className="relative flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl"
+        className="relative flex max-h-[92dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl bg-white pb-[env(safe-area-inset-bottom)] shadow-2xl sm:max-h-[90vh] sm:rounded-3xl sm:pb-0"
       >
         <header className="border-b border-slate-100 px-6 py-5">
           <p className="text-xs font-bold uppercase text-primary">

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { Icon } from '../../components/Icon';
+import { BrandLogo } from '../../components/BrandLogo';
 import { ACCESS_RESTRICTION_MESSAGE } from '../../services/api';
 import { isSupabaseConfigured } from '../../services/supabase';
 import { Button, InputField as Input } from '../../library';
@@ -24,9 +25,7 @@ export function LoginScreen({ onLogin, onSignUp, busy }: LoginScreenProps) {
         <section className="relative hidden flex-col justify-between overflow-hidden px-12 py-12 lg:flex xl:px-20">
           <div className="absolute -left-28 top-20 h-80 w-80 rounded-full bg-[var(--color-focus)] blur-3xl" />
           <div className="relative flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary">
-              <Icon name="flame" className="h-6 w-6" />
-            </div>
+            <BrandLogo className="h-11 w-11" />
             <div>
               <p className="text-sm font-bold tracking-[0.18em]">CBM SP</p>
               <p className="text-xs text-slate-400">Gestão patrimonial</p>
@@ -65,9 +64,7 @@ export function LoginScreen({ onLogin, onSignUp, busy }: LoginScreenProps) {
         <section className="flex min-h-screen items-center justify-center bg-slate-50 px-5 py-8 text-slate-900 sm:px-8 lg:rounded-l lg:px-16">
           <div className="w-full max-w-md">
             <div className="mb-10 flex items-center gap-3 lg:hidden">
-              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary text-white">
-                <Icon name="flame" className="h-6 w-6" />
-              </div>
+              <BrandLogo className="h-11 w-11" />
               <div>
                 <p className="text-sm font-bold tracking-[0.18em]">CBM SP</p>
                 <p className="text-xs text-slate-500">Gestão patrimonial</p>

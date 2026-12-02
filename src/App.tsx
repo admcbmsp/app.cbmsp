@@ -3,10 +3,12 @@ import { InventoryShell } from './layouts/InventoryShell';
 import {
   ApiError,
   createInventoryMovement,
+  listManagedUsers,
   listInventoryTypes,
   patchUserPreferences,
   requestInventoryType,
   reviewInventoryType,
+  updateManagedUserRole as updateManagedUserRoleApi,
   updateInventoryItem,
   updateMyProfile,
 } from './services/api';
@@ -17,7 +19,9 @@ import type {
   InventoryTypeDto,
   InventoryTypeRequestDto,
   InventoryWritePayloadDto as InventoryWritePayload,
+  ManagedUserDto,
 } from './services/api/dto';
+import type { UserRole } from './types/domain';
 import type { AppPage } from './types/app';
 import type { InventoryModalState } from './features/inventory/inventory.types';
 import type { Toast, ToastMessage } from './features/shared/shared.types';
@@ -42,14 +46,23 @@ import { isAppProfileReady } from './features/profile/profile.utils';
 import { canAccessDashboard } from './utils/inventory';
 import { ProfilePage } from './features/profile/ProfilePage';
 import type { ProfileFormValues } from './features/profile/profile.types';
+import { UserManagementPage } from './features/users/UserManagementPage';
 import { getAppRouteDetails, getAppRouteHash, isValidAppRouteHash, parseAppRoute, updateAppRouteUrl } from './utils/appRouting';
-
-type InventoryWorkflowPage = Extract<AppPage, 'inventory/types/new' | 'inventory/movements/new'>;
-type InventoryReturnPage = Extract<AppPage, 'dashboard' | 'inventory'>;
 
 const isInventoryWorkflowPage = (route: AppPage) => (
   route === 'inventory/types/new' || route === 'inventory/movements/new'
 );
+
+const pageForRole = (requestedPage: AppPage, role: UserRole): AppPage => {
+  if (requestedPage === 'users' && role !== 'adm') {
+    return canAccessDashboard(role) ? 'dashboard' : 'inventory';
+  }
+  if (!canAccessDashboard(role)
+    && (requestedPage === 'dashboard' || isInventoryWorkflowPage(requestedPage))) {
+    return 'inventory';
+  }
+  return requestedPage;
+};
 
 function App() {
   const [theme, setTheme] = useState<ThemeMode>(() => getInitialTheme());
@@ -59,18 +72,19 @@ function App() {
   });
   const pendingRoutePage = useRef<AppPage | null>(null);
   const [selectedInventoryType, setSelectedInventoryType] = useState(() => getAppRouteDetails(window.location.hash));
-  const [workflowReturnPage, setWorkflowReturnPage] = useState<InventoryReturnPage | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
   const [historyItem, setHistoryItem] = useState<InventoryItem | null>(null);
   const [pendingInventoryTypes, setPendingInventoryTypes] = useState<InventoryTypeDto[]>([]);
+  const [managedUsers, setManagedUsers] = useState<ManagedUserDto[]>([]);
+  const [managedUsersLoading, setManagedUsersLoading] = useState(false);
+  const [managedUsersError, setManagedUsersError] = useState('');
   const [modal, setModal] = useState<InventoryModalState>(null);
   const [toast, setToast] = useState<Toast>(null);
   const { session, authReady, authBusy, authMessage, login, signUp, logout: logoutAuth, invalidateSession, updateSessionProfile } = useAuth();
   const currentPage = session && !isAppProfileReady(session)
     ? 'profile'
-    : session && !canAccessDashboard(session.role)
-      && (page === 'dashboard' || isInventoryWorkflowPage(page))
-      ? 'inventory'
+    : session
+      ? pageForRole(page, session.role)
       : page;
   const [preferenceOverride, setPreferenceOverride] = useState<{ userId: string; preferences: UserPreferencesDto } | null>(null);
   const [profileSaving, setProfileSaving] = useState(false);
@@ -78,6 +92,7 @@ function App() {
     ? (preferenceOverride?.userId === session.id ? preferenceOverride.preferences : session.preferences ?? {})
     : {};
   const themeMigrationUserId = useRef<string | null>(null);
+  const sessionId = session?.id;
 
   useEffect(() => {
     applyTheme(theme);
@@ -115,8 +130,7 @@ function App() {
 
       const profileReady = isAppProfileReady(session);
       if (!profileReady) nextPage = 'profile';
-      else if (!canAccessDashboard(session.role)
-        && (nextPage === 'dashboard' || isInventoryWorkflowPage(nextPage))) nextPage = 'inventory';
+      else nextPage = pageForRole(nextPage, session.role);
 
       const nextInventoryType = requestedRoute === 'details'
         ? requestedDetails
@@ -191,6 +205,31 @@ function App() {
     };
   }, [refreshKey, reportError, session]);
 
+  useEffect(() => {
+    if (!session || session.role !== 'adm' || currentPage !== 'users') {
+      if (session?.role !== 'adm') setManagedUsers([]);
+      return undefined;
+    }
+
+    let active = true;
+    const controller = new AbortController();
+    setManagedUsersLoading(true);
+    setManagedUsersError('');
+    void listManagedUsers({ signal: controller.signal })
+      .then((users) => { if (active) setManagedUsers(users); })
+      .catch((failure: unknown) => {
+        if (active && !(failure instanceof DOMException && failure.name === 'AbortError')) {
+          setManagedUsersError(errorText(failure));
+          handleApiError(failure);
+        }
+      })
+      .finally(() => { if (active) setManagedUsersLoading(false); });
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [currentPage, handleApiError, refreshKey, session]);
+
   const showToast = useCallback((notification: ToastMessage) => {
     setToast(notification);
   }, []);
@@ -214,14 +253,14 @@ function App() {
   }, [handleApiError, session?.id]);
 
   useEffect(() => {
-    if (!session) {
+    if (!sessionId) {
       themeMigrationUserId.current = null;
       setPreferenceOverride(null);
       setTheme(getInitialTheme());
       return;
     }
-    if (themeMigrationUserId.current === session.id) return;
-    themeMigrationUserId.current = session.id;
+    if (themeMigrationUserId.current === sessionId) return;
+    themeMigrationUserId.current = sessionId;
 
     if (preferences.theme === 'dark' || preferences.theme === 'light') {
       setTheme(preferences.theme);
@@ -238,7 +277,7 @@ function App() {
     } else {
       clearLegacyThemePreference();
     }
-  }, [session?.id, preferences.theme, savePreferences]);
+  }, [sessionId, preferences.theme, savePreferences]);
 
   const { items: dashboardItems, role: dashboardRole, loading: dashboardLoading } = useDashboardInventory({
     active: currentPage === 'dashboard' && Boolean(session && canAccessDashboard(session.role)),
@@ -285,24 +324,17 @@ function App() {
   const navigate = useCallback((requestedPage: AppPage, replace = false) => {
     const nextPage = session && !isAppProfileReady(session)
       ? 'profile'
-      : session && !canAccessDashboard(session.role)
-        && (requestedPage === 'dashboard' || isInventoryWorkflowPage(requestedPage))
-        ? 'inventory'
+      : session
+        ? pageForRole(requestedPage, session.role)
         : requestedPage;
     setPage(nextPage);
     setSelectedInventoryType(null);
     updateAppRouteUrl(nextPage, replace);
   }, [session]);
-  const openInventoryWorkflow = useCallback((route: InventoryWorkflowPage) => {
-    setWorkflowReturnPage(currentPage === 'dashboard' ? 'dashboard' : 'inventory');
-    navigate(route);
-  }, [currentPage, navigate]);
   const returnFromInventoryWorkflow = useCallback(() => {
-    const destination = workflowReturnPage
-      ?? (session && canAccessDashboard(session.role) ? 'dashboard' : 'inventory');
-    setWorkflowReturnPage(null);
+    const destination = session && canAccessDashboard(session.role) ? 'dashboard' : 'inventory';
     navigate(destination, true);
-  }, [navigate, session, workflowReturnPage]);
+  }, [navigate, session]);
   const openInventoryType = useCallback((inventoryTypeId: string, description: string) => {
     const nextInventoryType = { inventoryTypeId, description };
     setSelectedInventoryType(nextInventoryType);
@@ -395,6 +427,19 @@ function App() {
     }
   };
 
+  const saveManagedUserRole = useCallback(async (email: string, role: UserRole) => {
+    try {
+      const updatedUser = await updateManagedUserRoleApi({ email, role });
+      setManagedUsers((current) => current.map((user) => (
+        user.email.trim().toLowerCase() === updatedUser.email.trim().toLowerCase() ? updatedUser : user
+      )));
+      setToast({ message: `Perfil de ${updatedUser.name} atualizado.`, tone: 'success' });
+    } catch (failure) {
+      handleApiError(failure);
+      throw failure;
+    }
+  }, [handleApiError]);
+
   if (!authReady) {
     return <>
       <main className="flex min-h-screen items-center justify-center bg-slate-100 text-sm text-slate-500">Verificando sessão…</main>
@@ -429,6 +474,15 @@ function App() {
             approveType={(type) => { void reviewInventoryTypeRequest(type, 'approve'); }}
             rejectType={(type) => { void reviewInventoryTypeRequest(type, 'reject'); }}
           />
+        : currentPage === 'users'
+          ? <UserManagementPage
+              users={managedUsers}
+              currentUserEmail={session.email}
+              loading={managedUsersLoading}
+              error={managedUsersError}
+              onRetry={() => setRefreshKey((value) => value + 1)}
+              onUpdateRole={saveManagedUserRole}
+            />
         : currentPage === 'profile'
           ? <ProfilePage user={session} saving={profileSaving} onSave={saveProfile} onApiError={reportError} />
           : currentPage === 'inventory/types/new'
@@ -454,8 +508,6 @@ function App() {
             onError={reportError}
             openHistory={setHistoryItem}
             edit={(item) => setModal({ mode: 'edit', item })}
-            create={() => openInventoryWorkflow('inventory/movements/new')}
-            createType={() => openInventoryWorkflow('inventory/types/new')}
             selectedInventoryTypeId={selectedInventoryType?.inventoryTypeId ?? null}
             selectedInventoryTypeName={selectedInventoryType?.description || null}
             openInventoryType={openInventoryType}

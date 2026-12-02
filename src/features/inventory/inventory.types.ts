@@ -64,10 +64,6 @@ export interface InventoryPageProps {
   approve?: (item: InventoryItem) => void;
   /** @deprecated Unit approvals moved to master type requests. */
   reject?: (item: InventoryItem) => void;
-  /** Navigates to the stock movement page (entry or exit). */
-  create: () => void;
-  /** Navigates to the master inventory type request page. */
-  createType?: () => void;
   selectedInventoryTypeId?: string | null;
   selectedInventoryTypeName?: string | null;
   openInventoryType?: (inventoryTypeId: string, name: string) => void;

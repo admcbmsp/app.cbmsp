@@ -11,6 +11,8 @@ import type {
   InventoryTypeDto,
   InventoryTypeRequestDto,
   InventoryWritePayloadDto,
+  ManagedUserDto,
+  ManagedUserRolePatchDto,
   PagedResultDto,
   ProfileUnitOptionDto,
   UserPreferencesDto,
@@ -27,6 +29,8 @@ import {
   parseInventoryLocationEntity,
   parseInventoryMovement,
   parseInventoryType,
+  parseManagedUser,
+  parseManagedUsers,
   parsePagedResult,
   parseProfileUnitOption,
   parseUserPreferences,
@@ -168,6 +172,18 @@ async function fetchAllPages<TItem>(
 }
 
 export const getAppProfile = (accessToken: string) => request<ApiAppUserDto>('/api/v1/me', parseApiAppUser, {}, accessToken);
+
+export const listManagedUsers = (options: ReadOptions = {}) => request<ManagedUserDto[]>(
+  '/api/v1/admin/users',
+  parseManagedUsers,
+  { signal: options.signal },
+);
+
+export const updateManagedUserRole = (patch: ManagedUserRolePatchDto) => request<ManagedUserDto>(
+  '/api/v1/admin/users/role',
+  parseManagedUser,
+  { method: 'PATCH', body: JSON.stringify(patch) },
+);
 
 export const updateMyProfile = (profile: UserProfilePatchDto) => request<ApiAppUserDto>('/api/v1/me', parseApiAppUser, {
   method: 'PATCH',

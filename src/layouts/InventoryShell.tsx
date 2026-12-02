@@ -1,7 +1,8 @@
 import { useCallback, useState } from 'react';
 import { Icon, IconButton } from '../library';
+import { BrandLogo } from '../components/BrandLogo';
 import type { AppPage } from '../types/app';
-import { canAccessDashboard, canCreateItems, getInitials, getRoleLabel } from '../utils/inventory';
+import { canAccessDashboard, canCreateItems, getRoleLabel } from '../utils/inventory';
 import { SideNav } from './SideNav';
 import type { InventoryShellProps, PageDetails } from './InventoryShell.types';
 
@@ -17,6 +18,10 @@ const pageDetails: Record<AppPage, PageDetails> = {
   details: {
     label: 'Inventário de bens',
     description: 'Consulte os bens deste tipo e suas informações.',
+  },
+  users: {
+    label: 'Usuários',
+    description: 'Gerencie os perfis de acesso das contas autorizadas.',
   },
   profile: {
     label: 'Meu perfil',
@@ -37,6 +42,13 @@ const navigation = [
   { id: 'inventory', href: '#/inventory', icon: 'archive', label: 'Inventário' },
   { id: 'profile', href: '#/profile', icon: 'user', label: 'Meu perfil' },
 ] as const;
+
+const userManagementNavigation = {
+  id: 'users',
+  href: '#/users',
+  icon: 'users',
+  label: 'Usuários',
+} as const;
 
 const inventoryActionNavigation = [
   { id: 'inventory/types/new', href: '#/inventory/types/new', icon: 'plus', label: 'Novo tipo' },
@@ -77,6 +89,7 @@ export function InventoryShell({ user, page, onNavigate, onLogout, onExportAll, 
   const visibleNavigation = [
     ...(canAccessDashboard(user.role) ? [navigation[0]] : []),
     navigation[1],
+    ...(user.role === 'adm' ? [userManagementNavigation] : []),
     ...(canCreateItems(user.role) ? inventoryActionNavigation : []),
     navigation[2],
   ];
@@ -99,9 +112,9 @@ export function InventoryShell({ user, page, onNavigate, onLogout, onExportAll, 
               type="button"
               aria-label={homePage === 'dashboard' ? 'Ir para o resumo' : 'Ir para o inventário'}
               onClick={() => handleNavigate(homePage)}
-              className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-white hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:hidden"
+              className="flex h-10 w-10 items-center justify-center rounded-full hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:hidden"
             >
-              <Icon name="flame" className="h-4 w-4" />
+              <BrandLogo className="h-10 w-10" />
             </button>
             <button
               type="button"
@@ -109,9 +122,7 @@ export function InventoryShell({ user, page, onNavigate, onLogout, onExportAll, 
               onClick={() => handleNavigate(homePage)}
               className="hidden items-center gap-3 rounded-lg text-left hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:flex"
             >
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-white">
-                <Icon name="flame" className="h-4 w-4" />
-              </div>
+              <BrandLogo className="h-9 w-9" />
               <div>
                 <p className="text-xs font-bold tracking-[0.18em] text-white">CBM SP</p>
                 <p className="text-[10px] text-slate-500">Gestão patrimonial</p>

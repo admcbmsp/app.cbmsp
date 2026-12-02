@@ -8,7 +8,7 @@ export function ExportModal({ count, close, exportAs }: ExportModalProps) {
   const dialogRef = useDialogAccessibility<HTMLElement>({ active: true, onClose: close });
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4">
       <button
         type="button"
         aria-label="Fechar exportação"
@@ -21,7 +21,7 @@ export function ExportModal({ count, close, exportAs }: ExportModalProps) {
         aria-modal="true"
         aria-labelledby="export-dialog-title"
         tabIndex={-1}
-        className="relative w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl"
+        className="relative max-h-[92dvh] w-full overflow-y-auto rounded-t-3xl bg-white px-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-6 shadow-2xl sm:max-h-none sm:max-w-lg sm:rounded-3xl sm:p-6"
       >
         <p className="text-xs font-bold uppercase text-primary">Exportar inventário</p>
         <h2 id="export-dialog-title" className="mt-2 text-xl font-semibold">

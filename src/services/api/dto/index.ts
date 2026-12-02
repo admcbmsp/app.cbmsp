@@ -1,4 +1,5 @@
 export type { ApiAppUserDto } from './auth.dto';
+export type { ManagedUserDto, ManagedUserRolePatchDto } from './adminUser.dto';
 export { inventoryTypeNameOf } from './inventory.dto';
 export type {
   InventoryEntryItemDto,

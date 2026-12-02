@@ -8,6 +8,7 @@ import type {
   InventoryHistoryEntryDto,
   InventoryItemDto,
   InventoryLocationEntityDto,
+  ManagedUserDto,
   PagedResultDto,
   ProfileUnitOptionDto,
   UserPreferencesDto,
@@ -56,6 +57,16 @@ function optionalNullableStringAt(value: JsonObject, key: string, path: string):
 function numberAt(value: unknown, path: string): number {
   if (typeof value !== 'number' || !Number.isFinite(value)) return invalid(path, 'um número finito');
   return value;
+}
+
+function booleanAt(value: unknown, path: string): boolean {
+  if (typeof value !== 'boolean') return invalid(path, 'um booleano');
+  return value;
+}
+
+function nullableBooleanAt(value: unknown, path: string): boolean | null {
+  if (value === null) return null;
+  return booleanAt(value, path);
 }
 
 function nullableNumberAt(value: unknown, path: string): number | null {
@@ -144,6 +155,23 @@ export function parseApiAppUser(value: unknown, path = 'profile'): ApiAppUserDto
   if ('preferences' in source) result.preferences = parseUserPreferences(source.preferences, `${path}.preferences`);
 
   return result;
+}
+
+export function parseManagedUser(value: unknown, path = 'managedUser'): ManagedUserDto {
+  const source = objectAt(value, path);
+  return {
+    id: nullableStringAt(source.id, `${path}.id`),
+    name: stringAt(source.name, `${path}.name`),
+    email: stringAt(source.email, `${path}.email`),
+    role: enumAt(source.role, roles, `${path}.role`),
+    active: booleanAt(source.active, `${path}.active`),
+    profileEnabled: nullableBooleanAt(source.profileEnabled, `${path}.profileEnabled`),
+  };
+}
+
+export function parseManagedUsers(value: unknown, path = 'managedUsers'): ManagedUserDto[] {
+  if (!Array.isArray(value)) return invalid(path, 'uma lista');
+  return value.map((user, index) => parseManagedUser(user, `${path}[${index}]`));
 }
 
 export function parseProfileUnitOption(value: unknown, path = 'unit'): ProfileUnitOptionDto {

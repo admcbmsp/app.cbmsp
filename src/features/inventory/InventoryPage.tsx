@@ -11,7 +11,7 @@ import type { InventoryItemDto as InventoryItem, InventoryQueryDto } from '../..
 import { operationalStatusLabels, stateLabels, statusLabels } from '../../types/domain';
 import type { ItemState, ItemStatus, OperationalStatus } from '../../types/domain';
 import {
-  canCreateItems, canEditItem, formatCurrency, formatQuantity,
+  canEditItem, formatCurrency, formatQuantity,
 } from '../../utils/inventory';
 import { dash, errorText, formatDate } from '../shared/display';
 import { columns, defaultColumns, defaultGroupColumns, operationalStatuses, states, statuses } from './inventory.constants';
@@ -180,8 +180,6 @@ export function InventoryPage({
   onError,
   openHistory,
   edit,
-  create,
-  createType,
   selectedInventoryTypeId,
   selectedInventoryTypeName,
   openInventoryType,
@@ -536,15 +534,6 @@ export function InventoryPage({
             onApply={applyLayout}
             autoApplyDefault={!isDetailView && isDefaultFilterState}
           />
-          {canCreateItems(user.role) && (
-            <div className="flex flex-wrap gap-2">
-              {createType && <Button variant="secondary" onClick={createType} className="min-h-10">Cadastrar tipo</Button>}
-              <Button onClick={create} className="min-h-10">
-                <Icon name="plus" className="h-4 w-4" />
-                Movimentar estoque
-              </Button>
-            </div>
-          )}
         </div>
       </section>
 
