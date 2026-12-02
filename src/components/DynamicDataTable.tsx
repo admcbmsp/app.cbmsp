@@ -301,7 +301,7 @@ export function DynamicDataTable<T, Key extends string = string>({
         </div>
       )}
 
-      <div className="data-table-scroll max-w-full overflow-x-auto rounded-md border border-line bg-card">
+      <div className="data-table-scroll max-w-full overflow-x-auto rounded border border-line bg-card">
         <table role="table" aria-label={ariaLabel} className={`data-table ${mobileCardLayout !== 'list' ? 'data-table--grid' : ''} ${mobileCardLayout === 'detail-grid' ? 'data-table--detail-grid' : ''} ${mobileCardLayout === 'summary-chips' ? 'data-table--summary-chips' : ''} w-max min-w-full text-center text-body text-foreground`}>
           <thead className="bg-muted/50 text-label font-medium text-foreground">
             <tr role="row">
@@ -334,7 +334,7 @@ export function DynamicDataTable<T, Key extends string = string>({
                   if (onRowClick && !isRowControl(event.target)) onRowClick(row);
                 }}
                 onKeyDown={(event) => handleRowKeyDown(row, event)}
-                className={`group ${COLOR_TRANSITION_CLASS} even:bg-muted/60 hover:bg-muted ${onRowClick ? 'cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary' : ''}`}
+                className={`group rounded ${COLOR_TRANSITION_CLASS} even:bg-muted/60 hover:bg-muted ${onRowClick ? 'cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary' : ''}`}
               >
                 {visibleColumns.map((column) => (
                   <td key={column.key} role="cell" data-label={column.label} data-align={column.align ?? 'center'} data-mobile-chip-tone={mobileCardLayout === 'summary-chips' ? (column.mobileChipTone ?? 'neutral') : undefined} className="px-4 py-4 first:pl-5 sm:first:pl-6">

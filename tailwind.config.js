@@ -4,6 +4,15 @@ module.exports = {
   content: ['./src/**/*.{js,jsx,ts,tsx}'],
   theme: {
     extend: {
+      borderRadius: {
+        DEFAULT: '0.25rem',
+        sm: '0.25rem',
+        md: '0.25rem',
+        lg: '0.25rem',
+        xl: '0.25rem',
+        '2xl': '0.25rem',
+        '3xl': '0.25rem',
+      },
       colors: {
         background: 'var(--color-background)',
         foreground: 'var(--color-foreground)',
