@@ -50,24 +50,25 @@ const emptyMultiFilters: MultiFilters = {
   operationalStatuses: [],
 };
 
-type DetailFilterKey = 'eb' | 'operationalStatus' | 'status' | 'lastTimeTouched' | 'quantidade' | 'state';
+type DetailFilterKey = 'eb' | 'lastTimeTouched' | 'quantidade';
+type DetailMultiFilterKey = 'operationalStatuses' | 'statuses' | 'states';
 
 interface DetailFilters {
   eb: string;
-  operationalStatus: string;
-  status: string;
+  operationalStatuses: string[];
+  statuses: string[];
   lastTimeTouched: string;
   quantidade: string;
-  state: string;
+  states: string[];
 }
 
 const emptyDetailFilters: DetailFilters = {
   eb: '',
-  operationalStatus: '',
-  status: '',
+  operationalStatuses: [],
+  statuses: [],
   lastTimeTouched: '',
   quantidade: '',
-  state: '',
+  states: [],
 };
 
 const noValueFilter = '__not_informed__';
@@ -80,6 +81,9 @@ const selectedFilterQueryValue = (selected: string) => {
   if (selected === noValueFilter) return '__null__';
   return selected.startsWith('value:') ? selected.slice('value:'.length) : selected;
 };
+
+const selectedFilterQueryValues = (selected: string[]) =>
+  selected.map(selectedFilterQueryValue).filter((value): value is string => value !== undefined);
 
 const makeFilterOptions = (
   values: readonly (string | number | null | undefined)[],
@@ -100,6 +104,13 @@ const makeFilterOptions = (
       if (right.value === noValueFilter) return -1;
       return left.label.localeCompare(right.label, 'pt-BR', { numeric: true, sensitivity: 'base' });
     });
+};
+
+const filterOptionLabel = (options: readonly { value: string; label: string }[], selected: string) => {
+  const option = options.find(({ value }) => value === selected);
+  if (option) return option.label;
+  if (selected === noValueFilter) return 'Não informado';
+  return selectedFilterQueryValue(selected) ?? selected;
 };
 
 const lastMovementFilterValue = (value: string | null | undefined) => {
@@ -225,7 +236,7 @@ export function InventoryPage({
   const [detailColumnControlTarget, setDetailColumnControlTarget] = useState<HTMLDivElement | null>(null);
   const [detailFilters, setDetailFilters] = useState<DetailFilters>(() => ({
     ...emptyDetailFilters,
-    status: initialRouteStatus ?? '',
+    statuses: initialRouteStatus ? [filterOptionValue(initialRouteStatus)] : [],
   }));
   const [queriedDetailItems, setQueriedDetailItems] = useState<InventoryItem[]>([]);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -233,12 +244,12 @@ export function InventoryPage({
   const filterToggleId = 'inventory-filter-options';
 
   useEffect(() => {
-    const status = getAppRouteStatus(window.location.hash) ?? '';
+    const status = getAppRouteStatus(window.location.hash);
     setDetailFilters((current) => {
-      const next = { ...emptyDetailFilters, status };
-      return Object.keys(next).every((key) => current[key as keyof DetailFilters] === next[key as keyof DetailFilters])
-        ? current
-        : next;
+      return {
+        ...emptyDetailFilters,
+        statuses: status ? [filterOptionValue(status)] : [],
+      };
     });
   }, [activeTypeId]);
 
@@ -302,25 +313,20 @@ export function InventoryPage({
 
     const query: InventoryQueryDto = { inventoryTypeId: activeTypeId };
     const eb = detailFilters.eb.trim();
-    const operationalStatus = selectedFilterQueryValue(detailFilters.operationalStatus);
-    const status = selectedFilterQueryValue(detailFilters.status);
 
     if (eb) query.eb = eb;
-    if (operationalStatus !== undefined && operationalStatus !== '__null__') {
-      query.operationalStatus = operationalStatus as InventoryQueryDto['operationalStatus'];
-    }
-    if (status !== undefined) query.status = status as InventoryQueryDto['status'];
     return query;
-  }, [detailFilters, activeTypeId]);
+  }, [detailFilters.eb, activeTypeId]);
   const detailItems = useMemo(() => queriedDetailItems.filter((item) => {
-    const operationalStatus = selectedFilterQueryValue(detailFilters.operationalStatus);
-    const state = selectedFilterQueryValue(detailFilters.state);
+    const operationalStatuses = selectedFilterQueryValues(detailFilters.operationalStatuses);
+    const statuses = selectedFilterQueryValues(detailFilters.statuses);
+    const states = selectedFilterQueryValues(detailFilters.states);
     const quantidade = selectedFilterQueryValue(detailFilters.quantidade);
     const lastTimeTouched = selectedFilterQueryValue(detailFilters.lastTimeTouched);
 
-    if (operationalStatus === '__null__' && item.operationalStatus !== null) return false;
-    if (state === '__null__' && item.state !== null) return false;
-    if (state !== undefined && state !== '__null__' && item.state !== state) return false;
+    if (operationalStatuses.length > 0 && !operationalStatuses.includes(item.operationalStatus ?? '__null__')) return false;
+    if (statuses.length > 0 && !statuses.includes(item.status)) return false;
+    if (states.length > 0 && !states.includes(item.state ?? '__null__')) return false;
     if (quantidade !== undefined && String(item.quantidade) !== quantidade) return false;
     const itemLastTimeTouched = lastMovementFilterValue(item.lastTimeTouched);
     if (lastTimeTouched === '__null__' && itemLastTimeTouched !== null) return false;
@@ -361,11 +367,11 @@ export function InventoryPage({
     };
   }, [detailQuery, isDetailView, onError, refreshKey, user.id, user.role]);
   const detailFilterOptions = useMemo(() => ({
-    operationalStatus: makeFilterOptions(baseDetailItems.map((item) => item.operationalStatus), (value) => operationalStatusLabels[value as OperationalStatus]),
-    status: makeFilterOptions(baseDetailItems.map((item) => item.status), (value) => statusLabels[value as ItemStatus]),
+    operationalStatuses: makeFilterOptions(baseDetailItems.map((item) => item.operationalStatus), (value) => operationalStatusLabels[value as OperationalStatus]),
+    statuses: makeFilterOptions(baseDetailItems.map((item) => item.status), (value) => statusLabels[value as ItemStatus]),
     lastTimeTouched: makeFilterOptions(baseDetailItems.map((item) => lastMovementFilterValue(item.lastTimeTouched)), (value) => formatDate(String(value))),
     quantidade: makeFilterOptions(baseDetailItems.map((item) => item.quantidade), (value) => formatQuantity(Number(value))),
-    state: makeFilterOptions(baseDetailItems.map((item) => item.state), (value) => stateLabels[value as ItemState]),
+    states: makeFilterOptions(baseDetailItems.map((item) => item.state), (value) => stateLabels[value as ItemState]),
   }), [baseDetailItems]);
   const pageLoading = isDetailView ? detailLoading : loading;
   const pageError = isDetailView ? detailError : error;
@@ -415,7 +421,57 @@ export function InventoryPage({
     setDetailFilters((current) => ({ ...current, [key]: value }));
   };
 
-  const hasDetailFilters = Object.values(detailFilters).some(Boolean);
+  const updateDetailMultiFilter = (key: DetailMultiFilterKey, values: string[]) => {
+    setDetailFilters((current) => ({ ...current, [key]: values }));
+  };
+
+  const hasDetailFilters = Boolean(
+    detailFilters.eb || detailFilters.operationalStatuses.length || detailFilters.statuses.length
+    || detailFilters.lastTimeTouched || detailFilters.quantidade || detailFilters.states.length,
+  );
+  const detailActiveFilterChips: ActiveFilterChip[] = [
+    ...(detailFilters.eb
+      ? [{ key: 'eb', label: `EB: ${detailFilters.eb}`, remove: () => updateDetailFilter('eb', '') }]
+      : []),
+    ...detailFilters.operationalStatuses.map((value) => ({
+      key: `operational:${value}`,
+      label: `Situação de uso: ${filterOptionLabel(detailFilterOptions.operationalStatuses, value)}`,
+      remove: () => updateDetailMultiFilter(
+        'operationalStatuses',
+        detailFilters.operationalStatuses.filter((selected) => selected !== value),
+      ),
+    })),
+    ...detailFilters.statuses.map((value) => ({
+      key: `status:${value}`,
+      label: `Situação do cadastro: ${filterOptionLabel(detailFilterOptions.statuses, value)}`,
+      remove: () => updateDetailMultiFilter(
+        'statuses',
+        detailFilters.statuses.filter((selected) => selected !== value),
+      ),
+    })),
+    ...(detailFilters.lastTimeTouched
+      ? [{
+          key: 'lastTimeTouched',
+          label: `Última movimentação: ${filterOptionLabel(detailFilterOptions.lastTimeTouched, detailFilters.lastTimeTouched)}`,
+          remove: () => updateDetailFilter('lastTimeTouched', ''),
+        }]
+      : []),
+    ...(detailFilters.quantidade
+      ? [{
+          key: 'quantidade',
+          label: `Quantidade: ${filterOptionLabel(detailFilterOptions.quantidade, detailFilters.quantidade)}`,
+          remove: () => updateDetailFilter('quantidade', ''),
+        }]
+      : []),
+    ...detailFilters.states.map((value) => ({
+      key: `state:${value}`,
+      label: `Condição: ${filterOptionLabel(detailFilterOptions.states, value)}`,
+      remove: () => updateDetailMultiFilter(
+        'states',
+        detailFilters.states.filter((selected) => selected !== value),
+      ),
+    })),
+  ];
 
   const change = (key: keyof typeof filters, value: string) => changeFilter(key, value);
 
@@ -683,7 +739,8 @@ export function InventoryPage({
         </div>
 
         {isDetailView && (
-          <div className="mb-4 grid grid-cols-1 gap-3 rounded-md border border-line bg-card p-3 sm:grid-cols-2 xl:grid-cols-3">
+          <>
+          <div className="flex flex-wrap items-end gap-2">
             <ProfileUnitSelect
               id="inventory-details-eb"
               label="EB"
@@ -691,55 +748,83 @@ export function InventoryPage({
               disabled={false}
               required={false}
               placeholder="Todas as EBs"
-              className="relative"
+              className="relative min-w-[16rem] flex-1"
               onChange={(value) => updateDetailFilter('eb', value)}
               onSelectionPendingChange={() => undefined}
               onApiError={onError}
             />
-            <SelectField
+            <FilterDropdown
+              id="inventory-details-operational-filter"
               label="Situação de uso"
-              value={detailFilters.operationalStatus}
-              onChange={(event) => updateDetailFilter('operationalStatus', event.target.value)}
-              placeholder="Todas as situações"
-              options={detailFilterOptions.operationalStatus}
+              options={detailFilterOptions.operationalStatuses}
+              selectedValues={detailFilters.operationalStatuses}
+              onChange={(values) => updateDetailMultiFilter('operationalStatuses', values)}
             />
-            <SelectField
+            <FilterDropdown
+              id="inventory-details-status-filter"
               label="Situação do cadastro"
-              value={detailFilters.status}
-              onChange={(event) => updateDetailFilter('status', event.target.value)}
-              placeholder="Todas as situações"
-              options={detailFilterOptions.status}
+              options={detailFilterOptions.statuses}
+              selectedValues={detailFilters.statuses}
+              onChange={(values) => updateDetailMultiFilter('statuses', values)}
             />
-            <SelectField
-              label="Última movimentação"
-              value={detailFilters.lastTimeTouched}
-              onChange={(event) => updateDetailFilter('lastTimeTouched', event.target.value)}
-              placeholder="Todas as datas"
-              options={detailFilterOptions.lastTimeTouched}
-            />
-            <SelectField
-              label="Quantidade"
-              value={detailFilters.quantidade}
-              onChange={(event) => updateDetailFilter('quantidade', event.target.value)}
-              placeholder="Todas as quantidades"
-              options={detailFilterOptions.quantidade}
-            />
-            <SelectField
+            <FilterDropdown
+              id="inventory-details-state-filter"
               label="Condição"
-              value={detailFilters.state}
-              onChange={(event) => updateDetailFilter('state', event.target.value)}
-              placeholder="Todas as condições"
-              options={detailFilterOptions.state}
+              options={detailFilterOptions.states}
+              selectedValues={detailFilters.states}
+              onChange={(values) => updateDetailMultiFilter('states', values)}
             />
-            <div className="flex flex-wrap items-center justify-end gap-2 sm:col-span-2 xl:col-span-3">
-              {hasDetailFilters && (
-                <Button variant="ghost" onClick={() => setDetailFilters(emptyDetailFilters)} className="min-h-9 px-3 text-sm">
-                  Limpar filtros
-                </Button>
-              )}
+            <div className="min-w-[14rem] flex-1">
+              <SelectField
+                label="Última movimentação"
+                value={detailFilters.lastTimeTouched}
+                onChange={(event) => updateDetailFilter('lastTimeTouched', event.target.value)}
+                placeholder="Todas as datas"
+                options={detailFilterOptions.lastTimeTouched}
+              />
+            </div>
+            <div className="min-w-[12rem] flex-1">
+              <SelectField
+                label="Quantidade"
+                value={detailFilters.quantidade}
+                onChange={(event) => updateDetailFilter('quantidade', event.target.value)}
+                placeholder="Todas as quantidades"
+                options={detailFilterOptions.quantidade}
+              />
+            </div>
+            <div className="ml-auto flex items-center gap-2">
               <div ref={setDetailColumnControlTarget} className="relative" />
             </div>
           </div>
+          <div className="mt-3 min-h-11">
+            {hasDetailFilters && (
+              <div role="group" aria-label="Filtros ativos e ações" className="flex min-h-11 flex-wrap items-center gap-2">
+                <Button variant="ghost" onClick={() => setDetailFilters(emptyDetailFilters)} className="min-h-9 px-3 text-sm">
+                  Limpar
+                </Button>
+                {detailActiveFilterChips.length > 0 && (
+                  <ul aria-label="Filtros ativos" className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                    {detailActiveFilterChips.map((filter) => (
+                      <li key={filter.key} className="min-w-0 max-w-full">
+                        <Badge variant="info" title={filter.label} className="max-w-full gap-1.5 pr-1">
+                          <span className="truncate">{filter.label}</span>
+                          <button
+                            type="button"
+                            aria-label={`Remover filtro ${filter.label}`}
+                            onClick={filter.remove}
+                            className="ml-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-sm text-current hover:bg-black/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-current"
+                          >
+                            <Icon name="close" className="h-3.5 w-3.5" />
+                          </button>
+                        </Badge>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+          </div>
+          </>
         )}
 
         {!isDetailView ? (
