@@ -84,6 +84,8 @@ export interface InventoryQueryDto {
   q?: string;
   status?: ItemStatus | '';
   operationalStatus?: OperationalStatus | '';
+  lastTimeTouchedFrom?: string;
+  lastTimeTouchedTo?: string;
   sgb?: string;
   eb?: string;
   place?: string;

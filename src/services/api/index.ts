@@ -209,6 +209,8 @@ export const listInventory = async (query: InventoryQueryDto = {}, options: Read
     q: query.q,
     status: query.status,
     operationalStatus: query.operationalStatus,
+    lastTimeTouchedFrom: query.lastTimeTouchedFrom,
+    lastTimeTouchedTo: query.lastTimeTouchedTo,
     sgb: query.sgb,
     eb: query.eb,
     place: query.place,

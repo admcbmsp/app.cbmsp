@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { DynamicDataTable } from '../../components/DynamicDataTable';
 import type { DynamicDataTableColumn, MobileChipTone } from '../../components/DynamicDataTable';
+import { DateRangeFilter } from '../../components/DateRangeFilter';
 import { FilterDropdown } from '../../components/FilterDropdown';
 import type { TableAction } from '../../components/TableActionMenu';
 import { Icon } from '../../components/Icon';
-import { Badge, Button, SelectField } from '../../library';
+import { Badge, Button } from '../../library';
 import { listAllInventory } from '../../services/api';
 import { inventoryTypeNameOf } from '../../services/api/dto';
 import type { InventoryItemDto as InventoryItem, InventoryQueryDto } from '../../services/api/dto';
@@ -51,14 +52,15 @@ const emptyMultiFilters: MultiFilters = {
   operationalStatuses: [],
 };
 
-type DetailFilterKey = 'eb' | 'lastTimeTouched';
+type DetailFilterKey = 'eb';
 type DetailMultiFilterKey = 'operationalStatuses' | 'statuses' | 'states';
 
 interface DetailFilters {
   eb: string;
   operationalStatuses: string[];
   statuses: string[];
-  lastTimeTouched: string;
+  lastTimeTouchedFrom: string;
+  lastTimeTouchedTo: string;
   states: string[];
 }
 
@@ -66,7 +68,8 @@ const emptyDetailFilters: DetailFilters = {
   eb: '',
   operationalStatuses: [],
   statuses: [],
-  lastTimeTouched: '',
+  lastTimeTouchedFrom: '',
+  lastTimeTouchedTo: '',
   states: [],
 };
 
@@ -114,10 +117,8 @@ const filterOptionLabel = (options: readonly { value: string; label: string }[],
   return selectedFilterQueryValue(selected) ?? selected;
 };
 
-const lastMovementFilterValue = (value: string | null | undefined) => {
-  if (!value || Number.isNaN(new Date(value).getTime())) return null;
-  return value;
-};
+const formatCalendarDate = (value: string) => new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short' })
+  .format(new Date(`${value}T12:00:00`));
 
 const resolveVisibleColumns = (saved: string[] | undefined): ColumnKey[] => {
   if (saved === undefined) return [...defaultColumns];
@@ -315,20 +316,18 @@ export function InventoryPage({
     const eb = detailFilters.eb.trim();
 
     if (eb) query.eb = eb;
+    if (detailFilters.lastTimeTouchedFrom) query.lastTimeTouchedFrom = detailFilters.lastTimeTouchedFrom;
+    if (detailFilters.lastTimeTouchedTo) query.lastTimeTouchedTo = detailFilters.lastTimeTouchedTo;
     return query;
-  }, [detailFilters.eb, activeTypeId]);
+  }, [detailFilters.eb, detailFilters.lastTimeTouchedFrom, detailFilters.lastTimeTouchedTo, activeTypeId]);
   const detailItems = useMemo(() => queriedDetailItems.filter((item) => {
     const operationalStatuses = selectedFilterQueryValues(detailFilters.operationalStatuses);
     const statuses = selectedFilterQueryValues(detailFilters.statuses);
     const states = selectedFilterQueryValues(detailFilters.states);
-    const lastTimeTouched = selectedFilterQueryValue(detailFilters.lastTimeTouched);
 
     if (operationalStatuses.length > 0 && !operationalStatuses.includes(item.operationalStatus ?? '__null__')) return false;
     if (statuses.length > 0 && !statuses.includes(item.status)) return false;
     if (states.length > 0 && !states.includes(item.state ?? '__null__')) return false;
-    const itemLastTimeTouched = lastMovementFilterValue(item.lastTimeTouched);
-    if (lastTimeTouched === '__null__' && itemLastTimeTouched !== null) return false;
-    if (lastTimeTouched !== undefined && lastTimeTouched !== '__null__' && itemLastTimeTouched !== lastTimeTouched) return false;
     return true;
   }), [detailFilters, queriedDetailItems]);
   useEffect(() => {
@@ -367,7 +366,6 @@ export function InventoryPage({
   const detailFilterOptions = useMemo(() => ({
     operationalStatuses: makeFilterOptions(baseDetailItems.map((item) => item.operationalStatus), (value) => operationalStatusLabels[value as OperationalStatus]),
     statuses: makeFilterOptions(baseDetailItems.map((item) => item.status), (value) => statusLabels[value as ItemStatus]),
-    lastTimeTouched: makeFilterOptions(baseDetailItems.map((item) => lastMovementFilterValue(item.lastTimeTouched)), (value) => formatDate(String(value))),
     states: makeFilterOptions(baseDetailItems.map((item) => item.state), (value) => stateLabels[value as ItemState]),
   }), [baseDetailItems]);
   const pageError = isDetailView ? detailError : error;
@@ -417,13 +415,21 @@ export function InventoryPage({
     setDetailFilters((current) => ({ ...current, [key]: value }));
   };
 
+  const updateDetailTimeRange = (from: string, to: string) => {
+    setDetailFilters((current) => ({
+      ...current,
+      lastTimeTouchedFrom: from,
+      lastTimeTouchedTo: to,
+    }));
+  };
+
   const updateDetailMultiFilter = (key: DetailMultiFilterKey, values: string[]) => {
     setDetailFilters((current) => ({ ...current, [key]: values }));
   };
 
   const hasDetailFilters = Boolean(
     detailFilters.eb || detailFilters.operationalStatuses.length || detailFilters.statuses.length
-    || detailFilters.lastTimeTouched || detailFilters.states.length,
+    || detailFilters.lastTimeTouchedFrom || detailFilters.lastTimeTouchedTo || detailFilters.states.length,
   );
   const detailActiveFilterChips: ActiveFilterChip[] = [
     ...(detailFilters.eb
@@ -445,11 +451,11 @@ export function InventoryPage({
         detailFilters.statuses.filter((selected) => selected !== value),
       ),
     })),
-    ...(detailFilters.lastTimeTouched
+    ...(detailFilters.lastTimeTouchedFrom && detailFilters.lastTimeTouchedTo
       ? [{
           key: 'lastTimeTouched',
-          label: `Última movimentação: ${filterOptionLabel(detailFilterOptions.lastTimeTouched, detailFilters.lastTimeTouched)}`,
-          remove: () => updateDetailFilter('lastTimeTouched', ''),
+          label: `Última movimentação: ${formatCalendarDate(detailFilters.lastTimeTouchedFrom)} – ${formatCalendarDate(detailFilters.lastTimeTouchedTo)}`,
+          remove: () => updateDetailTimeRange('', ''),
         }]
       : []),
     ...detailFilters.states.map((value) => ({
@@ -749,16 +755,13 @@ export function InventoryPage({
               selectedValues={detailFilters.states}
               onChange={(values) => updateDetailMultiFilter('states', values)}
             />
-            <div className="min-w-[14rem] flex-1">
-              <SelectField
-                label=""
-                aria-label="Última movimentação"
-                value={detailFilters.lastTimeTouched}
-                onChange={(event) => updateDetailFilter('lastTimeTouched', event.target.value)}
-                placeholder="Todas as datas"
-                options={detailFilterOptions.lastTimeTouched}
-              />
-            </div>
+            <DateRangeFilter
+              id="inventory-details-last-movement-filter"
+              label="Última movimentação"
+              from={detailFilters.lastTimeTouchedFrom}
+              to={detailFilters.lastTimeTouchedTo}
+              onChange={updateDetailTimeRange}
+            />
             <div className="ml-auto flex items-center gap-2">
               <div ref={setDetailColumnControlTarget} className="relative" />
             </div>
