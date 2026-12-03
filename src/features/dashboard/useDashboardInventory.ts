@@ -7,12 +7,12 @@ interface UseDashboardInventoryOptions {
   active: boolean;
   userId?: string;
   userRole: AppUser['role'] | null;
-  eb?: string | null;
+  ebs?: readonly string[] | null;
   refreshKey: number;
   onApiError: (error: unknown) => void;
 }
 
-export function useDashboardInventory({ active, userId, userRole, eb, refreshKey, onApiError }: UseDashboardInventoryOptions) {
+export function useDashboardInventory({ active, userId, userRole, ebs, refreshKey, onApiError }: UseDashboardInventoryOptions) {
   const [items, setItems] = useState<InventoryItem[]>([]);
   const [loadedRole, setLoadedRole] = useState<AppUser['role'] | null>(null);
   const [loading, setLoading] = useState(false);
@@ -34,7 +34,8 @@ export function useDashboardInventory({ active, userId, userRole, eb, refreshKey
     setItems([]);
     setLoadedRole(null);
 
-    listAllInventory(eb?.trim() ? { eb: eb.trim() } : {}, { signal: controller.signal })
+    const selectedEbs = ebs?.map((eb) => eb.trim()).filter(Boolean) ?? [];
+    listAllInventory(selectedEbs.length > 0 ? { eb: selectedEbs } : {}, { signal: controller.signal })
       .then((result) => {
         if (current) {
           setItems(result);
@@ -56,7 +57,7 @@ export function useDashboardInventory({ active, userId, userRole, eb, refreshKey
       current = false;
       controller.abort();
     };
-  }, [active, userId, userRole, eb, refreshKey, onApiError]);
+  }, [active, userId, userRole, ebs, refreshKey, onApiError]);
 
   return { items, role: loadedRole, loading, error };
 }

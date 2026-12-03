@@ -124,7 +124,22 @@ function parseDashboardPreferences(value: unknown, path: string): DashboardPrefe
     ids.add(id);
     const snapshot = objectAt(view.snapshot, `${viewPath}.snapshot`);
     const filters = objectAt(snapshot.filters, `${viewPath}.snapshot.filters`);
-    const eb = nullableStringAt(filters.eb, `${viewPath}.snapshot.filters.eb`);
+    let ebs: string[];
+    if ('ebs' in filters) {
+      if (!Array.isArray(filters.ebs) || 'eb' in filters) {
+        return invalid(`${viewPath}.snapshot.filters.ebs`, 'uma lista de EBs');
+      }
+      ebs = filters.ebs.map((eb, ebIndex) => stringAt(eb, `${viewPath}.snapshot.filters.ebs[${ebIndex}]`));
+    } else if ('eb' in filters) {
+      const legacyEb = nullableStringAt(filters.eb, `${viewPath}.snapshot.filters.eb`);
+      ebs = legacyEb ? [legacyEb] : [];
+    } else {
+      return invalid(`${viewPath}.snapshot.filters.ebs`, 'uma lista de EBs');
+    }
+    if (ebs.some((eb) => !eb.trim()) || new Set(ebs).size !== ebs.length) {
+      return invalid(`${viewPath}.snapshot.filters.ebs`, 'uma lista de EBs sem valores vazios ou repetidos');
+    }
+    if (ebs.length > 20) return invalid(`${viewPath}.snapshot.filters.ebs`, 'uma lista de até 20 EBs');
     if (!Array.isArray(snapshot.cards)) return invalid(`${viewPath}.snapshot.cards`, 'uma lista');
     const cardIds = snapshot.cards.map((card, cardIndex) => enumAt(
       card,
@@ -137,7 +152,7 @@ function parseDashboardPreferences(value: unknown, path: string): DashboardPrefe
     return {
       id,
       name: stringAt(view.name, `${viewPath}.name`),
-      snapshot: { filters: { eb }, cards: cardIds },
+      snapshot: { filters: { ebs }, cards: cardIds },
       createdAt: stringAt(view.createdAt, `${viewPath}.createdAt`),
       updatedAt: stringAt(view.updatedAt, `${viewPath}.updatedAt`),
     };

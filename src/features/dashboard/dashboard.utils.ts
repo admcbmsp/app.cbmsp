@@ -5,7 +5,7 @@ import type {
 import { defaultDashboardCards } from './dashboard.constants';
 
 export const cloneDashboardSnapshot = (snapshot: DashboardViewSnapshotDto): DashboardViewSnapshotDto => ({
-  filters: { ...snapshot.filters },
+  filters: { ebs: [...snapshot.filters.ebs] },
   cards: [...snapshot.cards],
 });
 
@@ -17,7 +17,7 @@ export const createDefaultDashboardSnapshot = (
   if (defaultView) return cloneDashboardSnapshot(defaultView.snapshot);
 
   return {
-    filters: { eb: profileUnit?.trim() || null },
+    filters: { ebs: profileUnit?.trim() ? [profileUnit.trim()] : [] },
     cards: [...defaultDashboardCards],
   };
 };

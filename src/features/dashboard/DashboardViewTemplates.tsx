@@ -113,13 +113,6 @@ export function DashboardViewTemplates({
     setDeleteId(null);
   };
 
-  const toggleCard = (cardId: DashboardCardDefinition['id'], checked: boolean) => {
-    const nextCards = checked
-      ? [...snapshot.cards, cardId]
-      : snapshot.cards.filter((selected) => selected !== cardId);
-    onApply({ ...cloneDashboardSnapshot(snapshot), cards: nextCards });
-  };
-
   const moveCard = (cardId: DashboardCardDefinition['id'], delta: number) => {
     const index = snapshot.cards.indexOf(cardId);
     const target = index + delta;
@@ -157,7 +150,7 @@ export function DashboardViewTemplates({
           <header className="flex items-start justify-between gap-3 border-b border-slate-100 px-4 py-3">
             <div>
               <h2 className="text-sm font-semibold text-slate-900">Visualizações do dashboard</h2>
-              <p className="mt-0.5 text-xs text-slate-500">EB, cards e ordem salvos na sua conta</p>
+              <p className="mt-0.5 text-xs text-slate-500">EBs, cards e ordem salvos na sua conta</p>
             </div>
             <button type="button" aria-label="Fechar visualizações" onClick={() => setIsOpen(false)} className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700">
               <Icon name="close" className="h-4 w-4" />
@@ -181,33 +174,28 @@ export function DashboardViewTemplates({
             </button>
 
             <fieldset className="rounded border border-slate-200 p-3">
-              <legend className="px-1 text-xs font-semibold text-slate-700">Cards desta visualização</legend>
+              <legend className="px-1 text-xs font-semibold text-slate-700">Ordem dos cards</legend>
+              <p className="mb-2 px-1 text-xs text-slate-500">Use o botão Cards para escolher quais aparecem.</p>
               <div className="space-y-1">
-                {cards.map((card) => {
+                {snapshot.cards.map((cardId) => {
+                  const card = cards.find((entry) => entry.id === cardId);
+                  if (!card) return null;
                   const selectedIndex = snapshot.cards.indexOf(card.id);
-                  const selected = selectedIndex >= 0;
                   return (
                     <div key={card.id} className="flex min-h-10 items-center gap-2 rounded px-1 hover:bg-slate-50">
-                      <label className="flex min-w-0 flex-1 items-center gap-2 text-sm text-slate-700">
-                        <input
-                          type="checkbox"
-                          checked={selected}
-                          onChange={(event) => toggleCard(card.id, event.target.checked)}
-                          className="h-4 w-4 shrink-0 accent-[var(--color-primary)]"
-                        />
-                        <span className="min-w-0 break-words">{card.label}</span>
-                      </label>
+                      <span className="min-w-0 flex-1 break-words text-sm text-slate-700">{card.label}</span>
                       <span className="flex shrink-0 flex-col items-center">
-                        <button type="button" aria-label={`Mover ${card.label} para cima`} disabled={!selected || selectedIndex === 0} onClick={() => moveCard(card.id, -1)} className="flex h-4 w-5 items-center justify-center rounded-sm text-slate-500 hover:bg-slate-100 disabled:opacity-30">
+                        <button type="button" aria-label={`Mover ${card.label} para cima`} disabled={selectedIndex === 0} onClick={() => moveCard(card.id, -1)} className="flex h-4 w-5 items-center justify-center rounded text-slate-500 hover:bg-slate-100 disabled:opacity-30">
                           <Icon name="chevron-up" className="h-3 w-3" />
                         </button>
-                        <button type="button" aria-label={`Mover ${card.label} para baixo`} disabled={!selected || selectedIndex === snapshot.cards.length - 1} onClick={() => moveCard(card.id, 1)} className="flex h-4 w-5 items-center justify-center rounded-sm text-slate-500 hover:bg-slate-100 disabled:opacity-30">
+                        <button type="button" aria-label={`Mover ${card.label} para baixo`} disabled={selectedIndex === snapshot.cards.length - 1} onClick={() => moveCard(card.id, 1)} className="flex h-4 w-5 items-center justify-center rounded text-slate-500 hover:bg-slate-100 disabled:opacity-30">
                           <Icon name="chevron-down" className="h-3 w-3" />
                         </button>
                       </span>
                     </div>
                   );
                 })}
+                {snapshot.cards.length === 0 && <p className="px-1 py-2 text-xs text-slate-500">Nenhum card selecionado.</p>}
               </div>
             </fieldset>
 

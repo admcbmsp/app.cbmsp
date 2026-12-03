@@ -18,3 +18,4 @@ export const dashboardCardDefinitions: DashboardCardDefinition[] = [
 ];
 
 export const maximumSavedDashboardViews = 20;
+export const maximumDashboardEbFilters = 20;

@@ -3,14 +3,15 @@ import { Icon } from '../../components/Icon';
 import { ProfileUnitSelect } from '../profile/ProfileUnitSelect';
 import { StatusBadge } from '../inventory/InventoryStatusBadges';
 import { AppIconButton } from '../shared/AppIconButton';
-import { Button } from '../../library';
+import { Badge, Button } from '../../library';
 import { formatQuantity, getTypeIcon } from '../../utils/inventory';
 import { inventoryTypeNameOf } from '../../services/api/dto';
 import { dash } from '../shared/display';
 import { useDashboardInventory } from './useDashboardInventory';
-import { dashboardCardDefinitions } from './dashboard.constants';
+import { dashboardCardDefinitions, maximumDashboardEbFilters } from './dashboard.constants';
 import { createDefaultDashboardSnapshot } from './dashboard.utils';
 import { DashboardViewTemplates } from './DashboardViewTemplates';
+import { DashboardCardPicker } from './DashboardCardPicker';
 import type { DashboardPreferencesDto } from '../../services/api/dto';
 import type { DashboardProps, DashboardViewSnapshotDto } from './dashboard.types';
 
@@ -49,7 +50,7 @@ export function Dashboard({
     active: !isUsingSuppliedItems,
     userId: user.id,
     userRole: user.role,
-    eb: snapshot.filters.eb,
+    ebs: snapshot.filters.ebs,
     refreshKey,
     onApiError,
   });
@@ -73,13 +74,23 @@ export function Dashboard({
   const recent = useMemo(() => [...items]
     .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))
     .slice(0, 5), [items]);
+  const ebSummary = snapshot.filters.ebs.length === 1
+    ? `na EB ${snapshot.filters.ebs[0]}`
+    : snapshot.filters.ebs.length > 1
+      ? `nas ${snapshot.filters.ebs.length} EBs selecionadas`
+      : 'em todas as EBs';
+  const noItemsMessage = snapshot.filters.ebs.length > 0
+    ? 'Nenhum bem encontrado nas EBs selecionadas.'
+    : 'Nenhum bem encontrado.';
 
-  const changeEb = (value: string) => {
+  const addEb = (value: string) => {
     if (ebSelectionPending.current) return;
-    setSnapshot((current) => ({
-      ...current,
-      filters: { eb: value.trim() || null },
-    }));
+    const eb = value.trim();
+    if (!eb) return;
+    setSnapshot((current) => current.filters.ebs.length >= maximumDashboardEbFilters
+      || current.filters.ebs.some((selected) => selected.toLocaleLowerCase('pt-BR') === eb.toLocaleLowerCase('pt-BR'))
+      ? current
+      : { ...current, filters: { ebs: [...current.filters.ebs, eb] } });
   };
 
   const applySnapshot = (nextSnapshot: DashboardViewSnapshotDto) => {
@@ -97,10 +108,18 @@ export function Dashboard({
   };
 
   const clearEb = () => {
+    applySnapshot({ ...snapshot, filters: { ebs: [] } });
+  };
+
+  const removeEb = (eb: string) => {
     applySnapshot({
       ...snapshot,
-      filters: { eb: null },
+      filters: { ebs: snapshot.filters.ebs.filter((selected) => selected !== eb) },
     });
+  };
+
+  const updateCards = (cards: DashboardViewSnapshotDto['cards']) => {
+    applySnapshot({ ...snapshot, cards });
   };
 
   const saveDashboard = async (dashboard: DashboardPreferencesDto) => {
@@ -129,7 +148,7 @@ export function Dashboard({
         'active-items',
         'Bens ativos',
         formatQuantity(activeItems.length),
-        'Bens aprovados na EB selecionada.',
+        `Bens aprovados ${ebSummary}.`,
         'shield',
       );
     }
@@ -197,7 +216,7 @@ export function Dashboard({
         <article className={`min-w-0 rounded border border-slate-200 bg-white p-5 shadow-sm sm:p-6 ${cardLayouts[cardId]}`}>
           <h2 className="text-lg font-semibold text-slate-950">Bens por tipo</h2>
           <p className="mt-1 text-sm text-slate-500">
-            Quantidade de bens{snapshot.filters.eb ? ` na EB ${snapshot.filters.eb}` : ''} em cada tipo.
+            Quantidade de bens${snapshot.filters.ebs.length ? ` ${ebSummary}` : ''} em cada tipo.
           </p>
           {categories.length > 0 ? (
             <div className="mt-6 space-y-5">
@@ -214,7 +233,7 @@ export function Dashboard({
               ))}
             </div>
           ) : (
-            <p className="mt-5 text-sm text-slate-500">Nenhum bem encontrado para esta EB.</p>
+            <p className="mt-5 text-sm text-slate-500">{noItemsMessage}</p>
           )}
         </article>
       );
@@ -224,7 +243,7 @@ export function Dashboard({
       <article className={`min-w-0 rounded border border-slate-200 bg-white p-5 shadow-sm sm:p-6 ${cardLayouts['recent-items']}`}>
         <h2 className="break-words text-lg font-semibold text-slate-950">Bens atualizados recentemente</h2>
         <p className="mt-1 text-sm text-slate-500">
-          Os cinco bens com alterações mais recentes{snapshot.filters.eb ? ` na EB ${snapshot.filters.eb}` : ''}.
+          Os cinco bens com alterações mais recentes{snapshot.filters.ebs.length ? ` ${ebSummary}` : ''}.
         </p>
         {recent.length > 0 ? (
           <div className="mt-4 grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-5">
@@ -249,7 +268,7 @@ export function Dashboard({
             ))}
           </div>
         ) : (
-          <p className="mt-4 text-sm text-slate-500">Nenhum bem encontrado para esta EB.</p>
+          <p className="mt-4 text-sm text-slate-500">{noItemsMessage}</p>
         )}
       </article>
     );
@@ -257,44 +276,72 @@ export function Dashboard({
 
   return (
     <>
-      <section className="mb-8 flex min-w-0 flex-col justify-between gap-5 md:flex-row md:items-end">
-        <div className="min-w-0">
-          <p className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-primary">Olá, {user.name.split(' ')[0]}</p>
-          <h1 className="break-words text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl">Resumo do inventário</h1>
-          <p className="mt-3 max-w-2xl text-sm text-slate-500">
-            Acompanhe os bens cadastrados, as aprovações pendentes e a situação de uso.
-          </p>
-        </div>
-        <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-end md:w-[min(100%,36rem)] md:shrink-0">
-          <ProfileUnitSelect
-            key={`${snapshot.filters.eb ?? 'all'}:${ebControlRevision}`}
-            id="dashboard-eb-filter"
-            label=""
-            value={snapshot.filters.eb ?? ''}
-            disabled={false}
-            required={false}
-            placeholder="Filtrar por EB..."
-            className="relative min-w-0 flex-1"
-            showSearchIcon
-            onChange={changeEb}
-            onSelectionPendingChange={setEbSelectionPending}
-            onApiError={onApiError}
-          />
-          <div className="flex shrink-0 items-center gap-2">
-            {snapshot.filters.eb && (
-              <Button variant="ghost" onClick={clearEb} className="px-3 text-sm">
-                Todas as EB
-              </Button>
-            )}
-            <DashboardViewTemplates
-              preferences={preferences?.dashboard}
-              snapshot={snapshot}
-              cards={dashboardCardDefinitions}
-              onApply={applySnapshot}
-              onApplyDefault={applyDefault}
-              onSave={saveDashboard}
-            />
+      <section className="mb-3 min-w-0">
+        <div className="flex min-w-0 flex-col justify-between gap-5 md:flex-row md:items-end">
+          <div className="min-w-0">
+            <p className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-primary">Olá, {user.name.split(' ')[0]}</p>
+            <h1 className="break-words text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl">Resumo do inventário</h1>
+            <p className="mt-3 max-w-2xl text-sm text-slate-500">
+              Acompanhe os bens cadastrados, as aprovações pendentes e a situação de uso.
+            </p>
           </div>
+          <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-end md:w-[min(100%,42rem)] md:shrink-0">
+            <ProfileUnitSelect
+              key={`${JSON.stringify(snapshot.filters.ebs)}:${ebControlRevision}`}
+              id="dashboard-eb-filter"
+              label=""
+              value=""
+              disabled={snapshot.filters.ebs.length >= maximumDashboardEbFilters}
+              required={false}
+              placeholder={snapshot.filters.ebs.length >= maximumDashboardEbFilters ? 'Limite de EBs atingido' : 'Buscar por EB...'}
+              className="relative min-w-0 flex-1"
+              showSearchIcon
+              onChange={addEb}
+              onSelectionPendingChange={setEbSelectionPending}
+              onApiError={onApiError}
+            />
+            <div className="flex shrink-0 items-center gap-2">
+              <DashboardCardPicker
+                cards={dashboardCardDefinitions}
+                selectedCards={snapshot.cards}
+                onChange={updateCards}
+              />
+              <DashboardViewTemplates
+                preferences={preferences?.dashboard}
+                snapshot={snapshot}
+                cards={dashboardCardDefinitions}
+                onApply={applySnapshot}
+                onApplyDefault={applyDefault}
+                onSave={saveDashboard}
+              />
+            </div>
+          </div>
+        </div>
+        <div className="mt-3 min-h-11">
+          {snapshot.filters.ebs.length > 0 && (
+            <div role="group" aria-label="Filtros ativos e ações" className="flex min-h-11 flex-wrap items-center gap-2">
+              <Button variant="ghost" onClick={clearEb} className="min-h-9 px-3 text-sm">
+                Limpar
+              </Button>
+              <ul aria-label="EBs selecionadas" className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                {snapshot.filters.ebs.map((eb) => (
+                  <li key={eb} className="min-w-0 max-w-full">
+                    <Badge variant="info" title={`EB: ${eb}`} className="max-w-full gap-1.5 pr-1">
+                      <span className="truncate">EB: {eb}</span>
+                      <button
+                        type="button"
+                        aria-label={`Remover filtro EB ${eb}`}
+                        onClick={() => removeEb(eb)}
+                        className="ml-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-current hover:bg-black/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-current"
+                      >
+                        <Icon name="close" className="h-3.5 w-3.5" />
+                      </button>
+                    </Badge>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
       </section>
 

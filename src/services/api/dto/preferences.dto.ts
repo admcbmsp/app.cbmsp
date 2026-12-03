@@ -9,7 +9,7 @@ export type DashboardCardId =
 
 export interface DashboardViewSnapshotDto {
   filters: {
-    eb: string | null;
+    ebs: string[];
   };
   cards: DashboardCardId[];
 }

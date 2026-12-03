@@ -148,10 +148,16 @@ async function request<T>(path: string, parseResponse: DtoParser<T>, init: Reque
   }
 }
 
-function queryString(values: Record<string, string | number | undefined>) {
+function queryString(values: Record<string, string | number | readonly string[] | undefined>) {
   const params = new URLSearchParams();
   Object.entries(values).forEach(([key, value]) => {
-    if (value !== undefined && value !== '') params.set(key, String(value));
+    if (Array.isArray(value)) {
+      value.forEach((entry) => {
+        if (entry !== '') params.append(key, entry);
+      });
+    } else if (value !== undefined && value !== '') {
+      params.set(key, String(value));
+    }
   });
   const query = params.toString();
   return query ? `?${query}` : '';

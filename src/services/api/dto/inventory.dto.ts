@@ -87,7 +87,7 @@ export interface InventoryQueryDto {
   lastTimeTouchedFrom?: string;
   lastTimeTouchedTo?: string;
   sgb?: string;
-  eb?: string;
+  eb?: string | string[];
   place?: string;
   page?: number;
   size?: number;
