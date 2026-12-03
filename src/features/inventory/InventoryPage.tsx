@@ -4,7 +4,7 @@ import type { DynamicDataTableColumn, MobileChipTone } from '../../components/Dy
 import { FilterDropdown } from '../../components/FilterDropdown';
 import type { TableAction } from '../../components/TableActionMenu';
 import { Icon } from '../../components/Icon';
-import { Button, SelectField } from '../../library';
+import { Badge, Button, SelectField } from '../../library';
 import { listAllInventory } from '../../services/api';
 import { inventoryTypeNameOf } from '../../services/api/dto';
 import type { InventoryItemDto as InventoryItem, InventoryQueryDto } from '../../services/api/dto';
@@ -35,6 +35,12 @@ interface MultiFilters {
   statuses: ItemStatus[];
   states: ItemState[];
   operationalStatuses: OperationalStatus[];
+}
+
+interface ActiveFilterChip {
+  key: string;
+  label: string;
+  remove: () => void;
 }
 
 const emptyMultiFilters: MultiFilters = {
@@ -425,6 +431,34 @@ export function InventoryPage({
     multiFilters.operationalStatuses.length > 0,
   ].filter(Boolean).length;
   const hasAnyFilters = hasFilters || activeFilterGroups > 0;
+  const activeFilterChips: ActiveFilterChip[] = [
+    ...(filters.q.trim()
+      ? [{ key: 'query', label: `Busca: ${filters.q.trim()}`, remove: () => change('q', '') }]
+      : []),
+    ...multiFilters.types.map((value) => ({
+      key: `type:${value}`,
+      label: `Categoria: ${value}`,
+      remove: () => updateMultiFilter('types', multiFilters.types.filter((selected) => selected !== value)),
+    })),
+    ...multiFilters.statuses.map((value) => ({
+      key: `status:${value}`,
+      label: `Situação do cadastro: ${statusLabels[value]}`,
+      remove: () => updateMultiFilter('statuses', multiFilters.statuses.filter((selected) => selected !== value)),
+    })),
+    ...multiFilters.states.map((value) => ({
+      key: `state:${value}`,
+      label: `Condição: ${stateLabels[value]}`,
+      remove: () => updateMultiFilter('states', multiFilters.states.filter((selected) => selected !== value)),
+    })),
+    ...multiFilters.operationalStatuses.map((value) => ({
+      key: `operational:${value}`,
+      label: `Situação de uso: ${operationalStatusLabels[value]}`,
+      remove: () => updateMultiFilter(
+        'operationalStatuses',
+        multiFilters.operationalStatuses.filter((selected) => selected !== value),
+      ),
+    })),
+  ];
 
   const openGroup = (group: InventoryGroup) => openType(group.inventoryTypeId, group.name);
 
@@ -538,7 +572,7 @@ export function InventoryPage({
       </section>
 
       {!isDetailView && (
-        <section aria-label="Filtros do inventário" className="mb-5">
+        <section aria-label="Filtros do inventário">
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative min-w-[16rem] flex-1">
               <Icon name="search" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -599,15 +633,40 @@ export function InventoryPage({
                 selectedValues={multiFilters.operationalStatuses}
                 onChange={(values) => updateMultiFilter('operationalStatuses', values)}
               />
-              {clearButton}
             </div>
+          </div>
+          <div className="mt-3 min-h-11">
+            {hasAnyFilters && (
+              <div role="group" aria-label="Filtros ativos e ações" className="flex min-h-11 flex-wrap items-center gap-2">
+                {clearButton}
+                {activeFilterChips.length > 0 && (
+                  <ul aria-label="Filtros ativos" className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                    {activeFilterChips.map((filter) => (
+                      <li key={filter.key} className="min-w-0 max-w-full">
+                        <Badge variant="info" title={filter.label} className="max-w-full gap-1.5 pr-1">
+                          <span className="truncate">{filter.label}</span>
+                          <button
+                            type="button"
+                            aria-label={`Remover filtro ${filter.label}`}
+                            onClick={filter.remove}
+                            className="ml-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-sm text-current hover:bg-black/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-current"
+                          >
+                            <Icon name="close" className="h-3.5 w-3.5" />
+                          </button>
+                        </Badge>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
           </div>
         </section>
       )}
 
       {pageError && <p role="alert" className="mb-4 text-sm text-rose-700">{pageError}</p>}
 
-      <section aria-label={isDetailView ? 'Bens do tipo selecionado' : 'Bens cadastrados'} className="mt-3 min-w-0 sm:mt-5">
+      <section aria-label={isDetailView ? 'Bens do tipo selecionado' : 'Bens cadastrados'} className="mt-1 min-w-0">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2 sm:mb-3 sm:gap-3">
           {!isDetailView && (
             <div>
