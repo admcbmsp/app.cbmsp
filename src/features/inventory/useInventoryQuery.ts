@@ -6,6 +6,7 @@ import type {
 } from '../../services/api/dto';
 import type { ItemStatus, OperationalStatus } from '../../types/domain';
 import { errorText } from '../shared/display';
+import { visibleItemsForRole } from '../../utils/inventory';
 
 export interface InventoryFilters {
   q: string;
@@ -40,7 +41,7 @@ export function useInventoryQuery({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const visibleItems = loadedRole === userRole ? items : [];
+  const visibleItems = loadedRole === userRole ? visibleItemsForRole(items, userRole) : [];
   const hasFilters = Object.values(filters).some(Boolean);
 
   useEffect(() => {

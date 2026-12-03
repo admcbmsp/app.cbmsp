@@ -5,6 +5,7 @@ import {
   roleLabels,
   stateLabels,
   statusLabels,
+  visibleItemStatusesByRole,
 } from '../types/domain';
 
 export const currencyFormatter = new Intl.NumberFormat('pt-BR', {
@@ -20,17 +21,7 @@ export const formatQuantity = (value: number) =>
 export const visibleItemsForRole = (
   items: InventoryItem[],
   role: UserRole,
-) => {
-  if (role === 'reader') {
-    return items.filter((item) => item.status === 'active');
-  }
-
-  if (role === 'almoxarife') {
-    return items.filter((item) => item.status !== 'deactivated' && item.status !== 'rejected');
-  }
-
-  return items;
-};
+) => items.filter((item) => visibleItemStatusesByRole[role].includes(item.status));
 
 export const canCreateItems = (role: UserRole) =>
   role === 'almoxarife' || role === 'adm';

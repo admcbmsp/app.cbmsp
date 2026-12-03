@@ -9,7 +9,7 @@ import { Badge, Button } from '../../library';
 import { listAllInventory } from '../../services/api';
 import { inventoryTypeNameOf } from '../../services/api/dto';
 import type { InventoryItemDto as InventoryItem, InventoryQueryDto } from '../../services/api/dto';
-import { operationalStatusLabels, stateLabels, statusLabels } from '../../types/domain';
+import { operationalStatusLabels, stateLabels, statusLabels, visibleItemStatusesByRole } from '../../types/domain';
 import type { ItemState, ItemStatus, OperationalStatus } from '../../types/domain';
 import {
   canEditItem, formatCurrency, formatQuantity,
@@ -229,7 +229,12 @@ export function InventoryPage({
     refreshKey,
     onError,
   });
-  const initialRouteStatus = getAppRouteStatus(window.location.hash);
+  const visibleStatuses = statuses.filter((status) => visibleItemStatusesByRole[user.role].includes(status));
+  const requestedRouteStatus = getAppRouteStatus(window.location.hash);
+  const initialRouteStatus = requestedRouteStatus
+    && visibleItemStatusesByRole[user.role].includes(requestedRouteStatus)
+    ? requestedRouteStatus
+    : null;
   const [multiFilters, setMultiFilters] = useState<MultiFilters>(() => ({
     ...emptyMultiFilters,
     statuses: initialRouteStatus ? [initialRouteStatus] : [],
@@ -252,12 +257,19 @@ export function InventoryPage({
   const filterToggleId = 'inventory-filter-options';
 
   useEffect(() => {
-    const status = getAppRouteStatus(window.location.hash);
+    const requestedStatus = getAppRouteStatus(window.location.hash);
+    const status = requestedStatus && visibleItemStatusesByRole[user.role].includes(requestedStatus)
+      ? requestedStatus
+      : null;
+    setMultiFilters((current) => ({
+      ...current,
+      statuses: current.statuses.filter((selected) => visibleItemStatusesByRole[user.role].includes(selected)),
+    }));
     setDetailFilters({
       ...defaultDetailFilters(user.unidade),
       statuses: status ? [filterOptionValue(status)] : [],
     });
-  }, [activeTypeId, user.unidade]);
+  }, [activeTypeId, user.role, user.unidade]);
 
   const groups = useMemo(() => {
     const grouped = new Map<string, InventoryGroup>();
@@ -616,9 +628,6 @@ export function InventoryPage({
       Limpar
     </Button>
   ) : null;
-
-  const isReader = user.role === 'reader';
-  const visibleStatuses = statuses.filter((status) => !isReader || status === 'active');
 
   return (
     <>

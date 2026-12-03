@@ -44,4 +44,10 @@ export const operationalStatuses: OperationalStatus[] = [
   'em-transito',
 ];
 
-export const itemStatuses: ItemStatus[] = ['active', 'pending', 'rejected', 'deactivated'];
+export const itemStatuses: ItemStatus[] = ['active', 'rejected', 'deactivated'];
+
+export const visibleItemStatusesByRole: Record<UserRole, readonly ItemStatus[]> = {
+  reader: ['active'],
+  almoxarife: ['active', 'rejected'],
+  adm: ['active', 'deactivated', 'rejected'],
+};
