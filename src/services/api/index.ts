@@ -270,6 +270,13 @@ export const listInventoryTypes = (
   );
 };
 
+export const listMyPendingInventoryTypes = (page = 0, size = 25, options: ReadOptions = {}) =>
+  request<PagedResultDto<InventoryTypeDto>>(
+    `/api/v1/inventory/types/requests/mine/pending${queryString({ page, size })}`,
+    parsePagedResult(parseInventoryType),
+    { signal: options.signal },
+  );
+
 export const requestInventoryType = (payload: InventoryTypeRequestDto) => request<InventoryTypeDto>(
   '/api/v1/inventory/types',
   parseInventoryType,

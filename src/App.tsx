@@ -5,6 +5,7 @@ import {
   createInventoryMovement,
   listManagedUsers,
   listInventoryTypes,
+  listMyPendingInventoryTypes,
   patchUserPreferences,
   requestInventoryType,
   reviewInventoryType,
@@ -188,13 +189,16 @@ function App() {
   }, [handleApiError]);
 
   useEffect(() => {
-    if (!session || session.role !== 'adm') {
-      setPendingInventoryTypes([]);
+    setPendingInventoryTypes([]);
+    if (!session || !['adm', 'almoxarife'].includes(session.role)) {
       return undefined;
     }
     let active = true;
     const controller = new AbortController();
-    void listInventoryTypes('', 0, 100, 'pending', { signal: controller.signal })
+    const pendingRequest = session.role === 'adm'
+      ? listInventoryTypes('', 0, 100, 'pending', { signal: controller.signal })
+      : listMyPendingInventoryTypes(0, 100, { signal: controller.signal });
+    void pendingRequest
       .then((result) => { if (active) setPendingInventoryTypes(result.items); })
       .catch((failure: unknown) => {
         if (active && !(failure instanceof DOMException && failure.name === 'AbortError')) reportError(failure);

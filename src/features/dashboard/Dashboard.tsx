@@ -15,6 +15,7 @@ export function Dashboard({
   approveType,
   rejectType,
 }: DashboardProps) {
+  const isInventoryManager = user.role === 'almoxarife';
   const active = items.filter((item) => item.status === 'active');
   const categories = Object.entries(
     items.reduce<Record<string, number>>((result, item) => {
@@ -71,15 +72,24 @@ export function Dashboard({
         <>
           <section className="grid gap-4 sm:grid-cols-2">
             {stat('Bens ativos', formatQuantity(active.length), 'Aprovados; situação de uso exibida separadamente', 'shield')}
-            {stat('Tipos aguardando aprovação', formatQuantity(pendingTypes.length), 'Novos tipos mestre que precisam de revisão', 'clock')}
+            {stat(
+              isInventoryManager ? 'Seus pedidos pendentes' : 'Tipos aguardando aprovação',
+              formatQuantity(pendingTypes.length),
+              isInventoryManager ? 'Tipos que você enviou e aguardam análise' : 'Novos tipos mestre que precisam de revisão',
+              'clock',
+            )}
           </section>
 
           <section className="mt-6 grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
             <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
               <div>
-                <h2 className="text-lg font-semibold text-slate-950">Tipos aguardando aprovação</h2>
+                <h2 className="text-lg font-semibold text-slate-950">
+                  {isInventoryManager ? 'Seus tipos aguardando aprovação' : 'Tipos aguardando aprovação'}
+                </h2>
                 <p className="mt-1 text-sm text-slate-500">
-                  A aprovação libera o tipo para movimentações de estoque.
+                  {isInventoryManager
+                    ? 'Acompanhe os pedidos de tipo que você enviou para análise.'
+                    : 'A aprovação libera o tipo para movimentações de estoque.'}
                 </p>
               </div>
 
@@ -113,7 +123,11 @@ export function Dashboard({
                   </div>
                 ))}
                 {pendingTypes.length === 0 && (
-                  <p className="py-5 text-sm text-slate-500">Nenhum tipo aguardando aprovação.</p>
+                  <p className="py-5 text-sm text-slate-500">
+                    {isInventoryManager
+                      ? 'Você não tem tipos aguardando aprovação.'
+                      : 'Nenhum tipo aguardando aprovação.'}
+                  </p>
                 )}
               </div>
 

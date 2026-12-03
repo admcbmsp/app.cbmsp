@@ -42,6 +42,7 @@ jest.mock('./services/api', () => ({
   patchUserPreferences: jest.fn(),
   listInventory: jest.fn(),
   listInventoryTypes: jest.fn(),
+  listMyPendingInventoryTypes: jest.fn(),
   requestInventoryType: jest.fn(),
   reviewInventoryType: jest.fn(),
   searchProfileUnits: jest.fn(),
@@ -182,6 +183,7 @@ beforeEach(() => {
   ));
   apiMocks.listInventory.mockResolvedValue(paged([activeItem]));
   apiMocks.listInventoryTypes.mockResolvedValue(paged([]));
+  apiMocks.listMyPendingInventoryTypes.mockResolvedValue(paged([]));
   apiMocks.createInventoryMovement.mockResolvedValue({
     id: 'movement-001',
     inventoryItemId: activeItem.uuid,
