@@ -7,11 +7,12 @@ interface UseDashboardInventoryOptions {
   active: boolean;
   userId?: string;
   userRole: AppUser['role'] | null;
+  eb?: string | null;
   refreshKey: number;
   onApiError: (error: unknown) => void;
 }
 
-export function useDashboardInventory({ active, userId, userRole, refreshKey, onApiError }: UseDashboardInventoryOptions) {
+export function useDashboardInventory({ active, userId, userRole, eb, refreshKey, onApiError }: UseDashboardInventoryOptions) {
   const [items, setItems] = useState<InventoryItem[]>([]);
   const [loadedRole, setLoadedRole] = useState<AppUser['role'] | null>(null);
   const [loading, setLoading] = useState(false);
@@ -33,7 +34,7 @@ export function useDashboardInventory({ active, userId, userRole, refreshKey, on
     setItems([]);
     setLoadedRole(null);
 
-    listAllInventory({}, { signal: controller.signal })
+    listAllInventory(eb?.trim() ? { eb: eb.trim() } : {}, { signal: controller.signal })
       .then((result) => {
         if (current) {
           setItems(result);
@@ -55,7 +56,7 @@ export function useDashboardInventory({ active, userId, userRole, refreshKey, on
       current = false;
       controller.abort();
     };
-  }, [active, userId, userRole, refreshKey, onApiError]);
+  }, [active, userId, userRole, eb, refreshKey, onApiError]);
 
   return { items, role: loadedRole, loading, error };
 }

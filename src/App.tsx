@@ -31,7 +31,6 @@ import { applyTheme, clearLegacyThemePreference, getInitialTheme, getLegacyTheme
 import type { ThemeMode } from './theme/theme';
 import { useAuth } from './features/auth/useAuth';
 import { LoginScreen } from './features/auth/LoginScreen';
-import { useDashboardInventory } from './features/dashboard/useDashboardInventory';
 import { Dashboard } from './features/dashboard/Dashboard';
 import { useInventoryExport } from './features/export/useInventoryExport';
 import { ExportModal } from './features/export/ExportModal';
@@ -283,13 +282,6 @@ function App() {
     }
   }, [sessionId, preferences.theme, savePreferences]);
 
-  const { items: dashboardItems, role: dashboardRole, loading: dashboardLoading } = useDashboardInventory({
-    active: currentPage === 'dashboard' && Boolean(session && canAccessDashboard(session.role)),
-    userId: session?.id,
-    userRole: session?.role ?? null,
-    refreshKey,
-    onApiError: reportError,
-  });
   const { entries: history, loading: historyLoading, error: historyError } = useHistoryEntries(historyItem?.uuid, reportError);
 
   const exportError = reportError;
@@ -471,9 +463,11 @@ function App() {
       {currentPage === 'dashboard'
         ? <Dashboard
             user={session}
-            items={dashboardRole === session.role ? dashboardItems : []}
-            loading={dashboardLoading || dashboardRole !== session.role}
-            pendingTypes={dashboardRole === session.role ? pendingInventoryTypes : []}
+            refreshKey={refreshKey}
+            onApiError={reportError}
+            preferences={preferences}
+            savePreferences={savePreferences}
+            pendingTypes={pendingInventoryTypes}
             openHistory={setHistoryItem}
             approveType={(type) => { void reviewInventoryTypeRequest(type, 'approve'); }}
             rejectType={(type) => { void reviewInventoryTypeRequest(type, 'reject'); }}

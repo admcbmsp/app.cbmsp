@@ -3,6 +3,8 @@ import type {
   ApiAppUserDto,
   ApiFieldErrorDto,
   ApiProblemDto,
+  DashboardCardId,
+  DashboardPreferencesDto,
   InventoryMovementDto,
   InventoryTypeDto,
   InventoryHistoryEntryDto,
@@ -102,6 +104,50 @@ const itemStates = ['novo', 'bom', 'regular'] as const satisfies readonly ItemSt
 const operationalStatuses = ['operacional', 'em-manutencao', 'inservivel', 'em-transito'] as const satisfies readonly OperationalStatus[];
 const inventoryTypeApprovalStatuses = ['pending', 'approved', 'rejected'] as const;
 const inventoryMovementActions = ['entry', 'exit', 'transfer'] as const;
+const dashboardCardIds = [
+  'active-items',
+  'pending-type-count',
+  'pending-types',
+  'items-by-type',
+  'recent-items',
+] as const satisfies readonly DashboardCardId[];
+
+function parseDashboardPreferences(value: unknown, path: string): DashboardPreferencesDto {
+  const source = objectAt(value, path);
+  if (!Array.isArray(source.views)) return invalid(`${path}.views`, 'uma lista');
+  const ids = new Set<string>();
+  const views = source.views.map((entry, index) => {
+    const viewPath = `${path}.views[${index}]`;
+    const view = objectAt(entry, viewPath);
+    const id = stringAt(view.id, `${viewPath}.id`);
+    if (!id.trim() || ids.has(id)) return invalid(`${viewPath}.id`, 'uma identificação única');
+    ids.add(id);
+    const snapshot = objectAt(view.snapshot, `${viewPath}.snapshot`);
+    const filters = objectAt(snapshot.filters, `${viewPath}.snapshot.filters`);
+    const eb = nullableStringAt(filters.eb, `${viewPath}.snapshot.filters.eb`);
+    if (!Array.isArray(snapshot.cards)) return invalid(`${viewPath}.snapshot.cards`, 'uma lista');
+    const cardIds = snapshot.cards.map((card, cardIndex) => enumAt(
+      card,
+      dashboardCardIds,
+      `${viewPath}.snapshot.cards[${cardIndex}]`,
+    ));
+    if (new Set(cardIds).size !== cardIds.length) {
+      return invalid(`${viewPath}.snapshot.cards`, 'uma lista sem cards repetidos');
+    }
+    return {
+      id,
+      name: stringAt(view.name, `${viewPath}.name`),
+      snapshot: { filters: { eb }, cards: cardIds },
+      createdAt: stringAt(view.createdAt, `${viewPath}.createdAt`),
+      updatedAt: stringAt(view.updatedAt, `${viewPath}.updatedAt`),
+    };
+  });
+  const defaultViewId = nullableStringAt(source.defaultViewId, `${path}.defaultViewId`);
+  if (defaultViewId !== null && !ids.has(defaultViewId)) {
+    return invalid(`${path}.defaultViewId`, 'uma identificação de visualização existente ou nula');
+  }
+  return { views, defaultViewId };
+}
 
 export function parseUserPreferences(value: unknown, path = 'preferences'): UserPreferencesDto {
   const source = objectAt(value, path);
@@ -109,6 +155,9 @@ export function parseUserPreferences(value: unknown, path = 'preferences'): User
 
   if ('theme' in source) {
     result.theme = source.theme === null ? null : enumAt(source.theme, ['light', 'dark'] as const, `${path}.theme`);
+  }
+  if ('dashboard' in source) {
+    result.dashboard = parseDashboardPreferences(source.dashboard, `${path}.dashboard`);
   }
   if ('inventory' in source) {
     const inventory = objectAt(source.inventory, `${path}.inventory`);

@@ -18,5 +18,12 @@ export type {
 } from './inventory.dto';
 export type { PagedResultDto } from './pagination.dto';
 export type { ProfileUnitOptionDto, UserProfilePatchDto } from './profile.dto';
-export type { UserPreferencesDto, UserPreferencesPatchDto } from './preferences.dto';
+export type {
+  DashboardCardId,
+  DashboardPreferencesDto,
+  DashboardViewSnapshotDto,
+  SavedDashboardViewDto,
+  UserPreferencesDto,
+  UserPreferencesPatchDto,
+} from './preferences.dto';
 export type { ApiFieldErrorDto, ApiProblemDto } from './problem.dto';
