@@ -8,6 +8,7 @@ import type { PaginationPageSize } from './ListPaginationFooter';
 import { TableActionMenu } from './TableActionMenu';
 import type { TableAction } from './TableActionMenu';
 import { COLOR_TRANSITION_CLASS } from '../theme/motion';
+import { ControlHeight, getControlHeightClass } from '../library/utils/controlHeight';
 
 export type TableTextAlignment = 'start' | 'center' | 'end';
 export type MobileChipTone = 'primary' | 'success' | 'warning' | 'error' | 'neutral';
@@ -212,7 +213,7 @@ export function DynamicDataTable<T, Key extends string = string>({
         aria-expanded={columnMenuOpen}
         aria-haspopup="true"
         onClick={toggleColumnMenu}
-        className={`inline-flex h-9 items-center gap-2 rounded-md border px-3 text-sm font-medium ${COLOR_TRANSITION_CLASS} focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${columnMenuOpen ? 'border-primary bg-[var(--color-hover)] text-primary' : 'border-line bg-card text-foreground hover:bg-muted/50'}`}
+        className={`inline-flex ${getControlHeightClass(ControlHeight.Medium)} items-center gap-2 rounded-md border px-3 text-sm font-medium ${COLOR_TRANSITION_CLASS} focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${columnMenuOpen ? 'border-primary bg-[var(--color-hover)] text-primary' : 'border-line bg-card text-foreground hover:bg-muted/50'}`}
       >
         Colunas
         <span className="text-xs text-muted-foreground">{visibleColumns.length}/{columns.length}</span>
@@ -283,7 +284,7 @@ export function DynamicDataTable<T, Key extends string = string>({
             id={mobileSortId}
             value={sortedColumn ? sort?.key ?? '' : ''}
             onChange={(event) => setSort(event.target.value ? { key: event.target.value as Key, direction: 'asc' } : null)}
-            className="h-9 min-w-0 flex-1 rounded-md border border-line bg-card px-2 text-sm text-foreground"
+            className={`${getControlHeightClass(ControlHeight.Medium)} min-w-0 flex-1 rounded-md border border-line bg-card px-2 text-sm text-foreground`}
           >
             <option value="">Ordem original</option>
             {visibleColumns.filter((column) => column.sortValue).map((column) => <option key={column.key} value={column.key}>{column.label}</option>)}
@@ -293,7 +294,7 @@ export function DynamicDataTable<T, Key extends string = string>({
             aria-label={`Inverter ordem. Atual: ${sortedColumn && sort?.direction === 'desc' ? 'decrescente' : 'crescente'}`}
             disabled={!sortedColumn}
             onClick={() => setSort((current) => current ? { ...current, direction: current.direction === 'asc' ? 'desc' : 'asc' } : current)}
-            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md border border-line bg-card px-3 text-sm text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+            className={`inline-flex ${getControlHeightClass(ControlHeight.Medium)} shrink-0 items-center gap-1.5 rounded-md border border-line bg-card px-3 text-sm text-foreground disabled:cursor-not-allowed disabled:opacity-50`}
           >
             <Icon name={sort?.direction === 'desc' ? 'arrow-down' : 'arrow-up'} className="h-4 w-4" />
             {sortedColumn && sort?.direction === 'desc' ? 'Desc' : 'Cres'}

@@ -1,10 +1,10 @@
 import { forwardRef, InputHTMLAttributes, useId } from 'react';
 import { Field } from './Field';
-import type { FieldMetaProps } from './types';
+import type { ControlHeightProps, FieldMetaProps } from './types';
 import { cn } from './utils/cn';
 import { getFieldInputClasses } from './utils/fieldStyles';
 
-export interface CurrencyFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'id' | 'type'>, FieldMetaProps {
+export interface CurrencyFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'id' | 'type' | 'height'>, FieldMetaProps, ControlHeightProps {
   currencySymbol?: string;
 }
 
@@ -15,6 +15,7 @@ export const CurrencyField = forwardRef<HTMLInputElement, CurrencyFieldProps>(fu
     error,
     required,
     id,
+    height,
     fieldClassName,
     className,
     currencySymbol = 'R$',
@@ -37,7 +38,7 @@ export const CurrencyField = forwardRef<HTMLInputElement, CurrencyFieldProps>(fu
           inputMode="decimal"
           step={props.step ?? '0.01'}
           aria-invalid={error ? true : props['aria-invalid']}
-          className={getFieldInputClasses({ invalid: Boolean(error), className: cn('pl-11', className) })}
+          className={getFieldInputClasses({ height, invalid: Boolean(error), className: cn('pl-11', className) })}
         />
       </div>
     </Field>

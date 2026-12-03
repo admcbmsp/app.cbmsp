@@ -22,6 +22,7 @@ import type { InventoryLayoutSnapshot } from './InventoryViewTemplates';
 import { NullableOperational, NullableState, StatusBadge } from './InventoryStatusBadges';
 import { useInventoryQuery } from './useInventoryQuery';
 import { getAppRouteStatus, updateAppRouteUrl } from '../../utils/appRouting';
+import { ControlHeight, getControlHeightClass } from '../../library/utils/controlHeight';
 
 interface InventoryGroup {
   inventoryTypeId: string;
@@ -70,6 +71,8 @@ const emptyDetailFilters: DetailFilters = {
   quantidade: '',
   states: [],
 };
+
+const emptyInventoryItems: InventoryItem[] = [];
 
 const noValueFilter = '__not_informed__';
 
@@ -284,7 +287,6 @@ export function InventoryPage({
     );
   }, [filters.q, items, multiFilters]);
 
-  const filteredItems = useMemo(() => groups.flatMap((group) => group.items), [groups]);
   const isDetailView = activeTypeId !== null || activeTypeName !== null;
   useEffect(() => {
     if (isDetailView) return;
@@ -307,7 +309,7 @@ export function InventoryPage({
         }
       : null;
   }, [groups, items, activeTypeName, activeTypeId]);
-  const baseDetailItems = selectedGroup?.items ?? [];
+  const baseDetailItems = selectedGroup?.items ?? emptyInventoryItems;
   const detailQuery = useMemo<InventoryQueryDto | null>(() => {
     if (!activeTypeId) return null;
 
@@ -373,7 +375,6 @@ export function InventoryPage({
     quantidade: makeFilterOptions(baseDetailItems.map((item) => item.quantidade), (value) => formatQuantity(Number(value))),
     states: makeFilterOptions(baseDetailItems.map((item) => item.state), (value) => stateLabels[value as ItemState]),
   }), [baseDetailItems]);
-  const pageLoading = isDetailView ? detailLoading : loading;
   const pageError = isDetailView ? detailError : error;
 
   const savedVisibleColumns = preferences.tables?.inventory?.visibleColumns;
@@ -640,7 +641,7 @@ export function InventoryPage({
                 value={filters.q}
                 onChange={(event) => change('q', event.target.value)}
                 placeholder="Buscar por tipo de bem..."
-                className="h-10 w-full rounded-md border border-slate-200 bg-white pl-10 pr-3 text-sm text-slate-700 outline-none placeholder:text-slate-400 focus:border-primary focus:ring-2 focus:ring-[var(--color-focus)]"
+                className={`${getControlHeightClass(ControlHeight.Medium)} w-full rounded-md border border-slate-200 bg-white pl-10 pr-3 text-sm text-slate-700 outline-none placeholder:text-slate-400 focus:border-primary focus:ring-2 focus:ring-[var(--color-focus)]`}
               />
               <datalist id="inventory-catalog-suggestions">
                 {suggestions.map(([catalogName, count]) => (
@@ -654,7 +655,7 @@ export function InventoryPage({
               aria-expanded={filtersExpanded}
               aria-controls={filterToggleId}
               onClick={() => setFiltersExpanded((current) => !current)}
-              className="inline-flex h-10 items-center gap-2 rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-700 hover:bg-slate-50 sm:hidden"
+              className={`inline-flex ${getControlHeightClass(ControlHeight.Medium)} items-center gap-2 rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-700 hover:bg-slate-50 sm:hidden`}
             >
               <Icon name="filter" className="h-4 w-4" />
               Filtros{activeFilterGroups > 0 ? ` · ${activeFilterGroups}` : ''}
@@ -722,33 +723,19 @@ export function InventoryPage({
 
       {pageError && <p role="alert" className="mb-4 text-sm text-rose-700">{pageError}</p>}
 
-      <section aria-label={isDetailView ? 'Bens do tipo selecionado' : 'Bens cadastrados'} className="mt-1 min-w-0">
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 sm:mb-3 sm:gap-3">
-          {!isDetailView && (
-            <div>
-              <h2 className="text-sm font-semibold text-slate-950">
-                Bens cadastrados
-              </h2>
-              <p className="mt-1 text-xs text-slate-500">
-                {pageLoading
-                  ? 'Carregando inventário…'
-                  : `${formatQuantity(groups.length)} ${groups.length === 1 ? 'tipo' : 'tipos'} de bem · ${formatQuantity(filteredItems.length)} ${filteredItems.length === 1 ? 'bem encontrado' : 'bens encontrados'} de ${formatQuantity(items.length)} no total.`}
-              </p>
-            </div>
-          )}
-        </div>
-
+      <section aria-label={isDetailView ? 'Bens do tipo selecionado' : 'Bens cadastrados'} className="mt-3 min-w-0">
         {isDetailView && (
           <>
           <div className="flex flex-wrap items-end gap-2">
             <ProfileUnitSelect
               id="inventory-details-eb"
-              label="EB"
+              label=""
               value={detailFilters.eb}
               disabled={false}
               required={false}
-              placeholder="Todas as EBs"
+              placeholder="Buscar por EB..."
               className="relative min-w-[16rem] flex-1"
+              showSearchIcon
               onChange={(value) => updateDetailFilter('eb', value)}
               onSelectionPendingChange={() => undefined}
               onApiError={onError}
@@ -776,7 +763,8 @@ export function InventoryPage({
             />
             <div className="min-w-[14rem] flex-1">
               <SelectField
-                label="Última movimentação"
+                label=""
+                aria-label="Última movimentação"
                 value={detailFilters.lastTimeTouched}
                 onChange={(event) => updateDetailFilter('lastTimeTouched', event.target.value)}
                 placeholder="Todas as datas"
@@ -785,7 +773,8 @@ export function InventoryPage({
             </div>
             <div className="min-w-[12rem] flex-1">
               <SelectField
-                label="Quantidade"
+                label=""
+                aria-label="Quantidade"
                 value={detailFilters.quantidade}
                 onChange={(event) => updateDetailFilter('quantidade', event.target.value)}
                 placeholder="Todas as quantidades"

@@ -1,4 +1,5 @@
 import type { ApiAppUserDto } from '../../services/api/dto';
+import type { ControlHeight } from '../../library/utils/controlHeight';
 
 export interface ProfileFormValues {
   firstName: string;
@@ -25,6 +26,8 @@ export interface ProfileUnitSelectProps {
   id?: string;
   label?: string;
   className?: string;
+  height?: ControlHeight;
+  showSearchIcon?: boolean;
   required?: boolean;
   placeholder?: string;
 }

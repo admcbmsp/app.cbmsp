@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { InputField } from './InputField';
+import { Icon } from './Icon';
+import type { ControlHeight } from './utils/controlHeight';
 
 const defaultSearchErrorText = (failure: unknown) => failure instanceof Error
   ? failure.message
@@ -22,6 +24,8 @@ export interface AsyncSearchSelectProps<T> {
   id?: string;
   label: string;
   className?: string;
+  height?: ControlHeight;
+  showSearchIcon?: boolean;
   required?: boolean;
   placeholder?: string;
   minLength?: number;
@@ -46,6 +50,8 @@ export function AsyncSearchSelect<T>({
   id,
   label,
   className = 'relative',
+  height,
+  showSearchIcon = false,
   required = false,
   placeholder,
   minLength = 3,
@@ -154,9 +160,19 @@ export function AsyncSearchSelect<T>({
 
   return (
     <div className={className}>
+      {showSearchIcon && (
+        <Icon
+          name="search"
+          aria-hidden="true"
+          className="pointer-events-none absolute left-3 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-slate-400"
+        />
+      )}
       <InputField
         id={id}
         label={label}
+        aria-label={!label ? placeholder : undefined}
+        height={height}
+        className={showSearchIcon ? 'pl-10' : undefined}
         value={inputValue}
         required={required}
         maxLength={maxLength}

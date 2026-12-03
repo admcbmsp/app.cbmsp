@@ -25,6 +25,8 @@ export function ProfileUnitSelect({
   id = 'profile-unit',
   label = 'Unidade',
   className = 'relative sm:col-span-2',
+  height,
+  showSearchIcon = false,
   required = true,
   placeholder = 'Digite o nome da unidade',
 }: ProfileUnitSelectProps) {
@@ -32,6 +34,8 @@ export function ProfileUnitSelect({
     <AsyncSearchSelect
       id={id}
       label={label}
+      height={height}
+      showSearchIcon={showSearchIcon}
       value={value}
       disabled={disabled}
       error={error}

@@ -1,9 +1,9 @@
 import { forwardRef, InputHTMLAttributes, useId } from 'react';
 import { Field } from './Field';
-import type { FieldMetaProps } from './types';
+import type { ControlHeightProps, FieldMetaProps } from './types';
 import { getFieldInputClasses } from './utils/fieldStyles';
 
-export interface InputFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'id'>, FieldMetaProps {}
+export interface InputFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'id' | 'height'>, FieldMetaProps, ControlHeightProps {}
 
 export const InputField = forwardRef<HTMLInputElement, InputFieldProps>(function InputField(
   {
@@ -12,6 +12,7 @@ export const InputField = forwardRef<HTMLInputElement, InputFieldProps>(function
     error,
     required,
     id,
+    height,
     fieldClassName,
     className,
     ...props
@@ -28,7 +29,7 @@ export const InputField = forwardRef<HTMLInputElement, InputFieldProps>(function
         ref={ref}
         id={inputId}
         aria-invalid={error ? true : props['aria-invalid']}
-        className={getFieldInputClasses({ invalid: Boolean(error), className })}
+        className={getFieldInputClasses({ height, invalid: Boolean(error), className })}
       />
     </Field>
   );

@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import { Icon } from '../../components/Icon';
 import type { ItemState, ItemStatus, OperationalStatus } from '../../types/domain';
 import { Button } from '../../library';
+import { ControlHeight, getControlHeightClass } from '../../library/utils/controlHeight';
 import { columns, defaultColumns, defaultGroupColumns, operationalStatuses, states, statuses } from './inventory.constants';
 import type { ColumnKey, InventoryGroupColumnKey } from './inventory.types';
 
@@ -280,7 +281,7 @@ export function InventoryViewTemplates({ userId, snapshot, onApply, autoApplyDef
         aria-expanded={isOpen}
         aria-haspopup="dialog"
         onClick={() => setIsOpen((current) => !current)}
-        className="inline-flex h-10 items-center gap-2 rounded-md border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        className={`inline-flex ${getControlHeightClass(ControlHeight.Medium)} items-center gap-2 rounded-md border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary`}
       >
         <Icon name="dashboard" className="h-4 w-4" />
         Visualizações
@@ -309,7 +310,7 @@ export function InventoryViewTemplates({ userId, snapshot, onApply, autoApplyDef
                   maxLength={60}
                   onChange={(event) => setNewName(event.target.value)}
                   placeholder="Nome da visualização"
-                  className="h-9 min-w-0 flex-1 rounded-md border border-slate-200 bg-white px-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-[var(--color-focus)]"
+                  className={`${getControlHeightClass(ControlHeight.Medium)} min-w-0 flex-1 rounded-md border border-slate-200 bg-white px-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-[var(--color-focus)]`}
                 />
                 <Button type="submit" disabled={!newName.trim()} className="min-h-9 px-3 text-xs">Salvar</Button>
               </div>

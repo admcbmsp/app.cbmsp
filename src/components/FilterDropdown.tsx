@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from './Icon';
 import { COLOR_TRANSITION_CLASS } from '../theme/motion';
+import { ControlHeight, getControlHeightClass } from '../library/utils/controlHeight';
 
 export type FilterDropdownOption = {
   value: string;
@@ -10,12 +11,13 @@ export type FilterDropdownOption = {
 type FilterDropdownProps = {
   id: string;
   label: string;
+  height?: ControlHeight;
   options: FilterDropdownOption[];
   selectedValues: string[];
   onChange: (values: string[]) => void;
 };
 
-export function FilterDropdown({ id, label, options, selectedValues, onChange }: FilterDropdownProps) {
+export function FilterDropdown({ id, label, height = ControlHeight.Medium, options, selectedValues, onChange }: FilterDropdownProps) {
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -60,7 +62,7 @@ export function FilterDropdown({ id, label, options, selectedValues, onChange }:
         aria-controls={menuId}
         aria-haspopup="true"
         onClick={() => setIsOpen((current) => !current)}
-        className={`inline-flex h-10 max-w-64 items-center gap-2 rounded-md border px-3 text-sm font-medium ${COLOR_TRANSITION_CLASS} focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${selectedValues.length ? 'border-primary bg-[var(--color-hover)] text-primary' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}
+        className={`inline-flex ${getControlHeightClass(height)} max-w-64 items-center gap-2 rounded-md border px-3 text-sm font-medium ${COLOR_TRANSITION_CLASS} focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${selectedValues.length ? 'border-primary bg-[var(--color-hover)] text-primary' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}
       >
         <span className="truncate">{label}</span>
         <Icon name="chevron-down" className="h-3.5 w-3.5 shrink-0 text-slate-400" />

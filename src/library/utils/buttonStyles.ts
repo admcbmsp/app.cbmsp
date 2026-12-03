@@ -1,5 +1,6 @@
 import { cn } from './cn';
 import { COLOR_TRANSITION_CLASS } from '../../theme/motion';
+import { ControlHeight, getControlHeightClass } from './controlHeight';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger' | 'link';
 export type ButtonSize = 'sm' | 'md' | 'lg';
@@ -17,14 +18,15 @@ export const buttonVariantClasses: Record<ButtonVariant, string> = {
 };
 
 export const buttonSizeClasses: Record<ButtonSize, string> = {
-  sm: 'min-h-9 px-3 text-xs',
-  md: 'min-h-11 px-4 text-sm',
-  lg: 'min-h-12 px-5 text-base',
+  sm: 'px-3 text-xs',
+  md: 'px-4 text-sm',
+  lg: 'px-5 text-base',
 };
 
 interface ButtonClassOptions {
   variant?: ButtonVariant;
   size?: ButtonSize;
+  height?: ControlHeight;
   className?: string;
   fullWidth?: boolean;
 }
@@ -32,6 +34,7 @@ interface ButtonClassOptions {
 export function getButtonClasses({
   variant = 'primary',
   size = 'md',
+  height = ControlHeight.Medium,
   className,
   fullWidth = false,
 }: ButtonClassOptions) {
@@ -39,6 +42,7 @@ export function getButtonClasses({
     buttonBaseClasses,
     buttonVariantClasses[variant],
     buttonSizeClasses[size],
+    getControlHeightClass(height),
     variant === 'link' && 'px-0',
     fullWidth && 'w-full',
     className,

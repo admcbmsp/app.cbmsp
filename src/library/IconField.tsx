@@ -1,10 +1,10 @@
 import { forwardRef, InputHTMLAttributes, ReactNode, useId } from 'react';
 import { Field } from './Field';
-import type { FieldMetaProps } from './types';
+import type { ControlHeightProps, FieldMetaProps } from './types';
 import { cn } from './utils/cn';
 import { getFieldInputClasses } from './utils/fieldStyles';
 
-export interface IconFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'id'>, FieldMetaProps {
+export interface IconFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'id' | 'height'>, FieldMetaProps, ControlHeightProps {
   icon: ReactNode;
   iconLabel?: string;
 }
@@ -16,6 +16,7 @@ export const IconField = forwardRef<HTMLInputElement, IconFieldProps>(function I
     error,
     required,
     id,
+    height,
     fieldClassName,
     className,
     icon,
@@ -38,7 +39,7 @@ export const IconField = forwardRef<HTMLInputElement, IconFieldProps>(function I
           ref={ref}
           id={inputId}
           aria-invalid={error ? true : props['aria-invalid']}
-          className={getFieldInputClasses({ invalid: Boolean(error), className: cn('pl-10', className) })}
+          className={getFieldInputClasses({ height, invalid: Boolean(error), className: cn('pl-10', className) })}
         />
       </div>
     </Field>

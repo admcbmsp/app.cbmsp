@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import type { ControlHeight } from './utils/controlHeight';
 
 export interface FieldMetaProps {
   label?: ReactNode;
@@ -7,4 +8,8 @@ export interface FieldMetaProps {
   required?: boolean;
   id?: string;
   fieldClassName?: string;
+}
+
+export interface ControlHeightProps {
+  height?: ControlHeight;
 }

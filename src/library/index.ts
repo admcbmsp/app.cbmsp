@@ -31,3 +31,4 @@ export * from './TextAreaField';
 export * from './types';
 export * from './utils/buttonStyles';
 export * from './utils/cn';
+export * from './utils/controlHeight';

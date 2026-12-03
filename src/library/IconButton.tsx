@@ -1,5 +1,6 @@
 import { ButtonHTMLAttributes, ReactNode } from 'react';
 import { cn } from './utils/cn';
+import type { ControlHeight } from './utils/controlHeight';
 import { ButtonSize, ButtonVariant, getButtonClasses } from './utils/buttonStyles';
 
 export interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'aria-label'> {
@@ -7,6 +8,7 @@ export interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonEle
   children: ReactNode;
   variant?: ButtonVariant;
   size?: ButtonSize;
+  height?: ControlHeight;
   loading?: boolean;
 }
 
@@ -14,6 +16,7 @@ export function IconButton({
   label,
   variant = 'ghost',
   size = 'md',
+  height,
   loading = false,
   disabled,
   className,
@@ -31,6 +34,7 @@ export function IconButton({
       className={getButtonClasses({
         variant,
         size,
+        height,
         className: cn('aspect-square shrink-0 p-0', className),
       })}
     >

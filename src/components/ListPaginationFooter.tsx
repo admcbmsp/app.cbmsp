@@ -2,6 +2,7 @@
 import { useId } from 'react';
 import { Icon } from './Icon';
 import { COLOR_TRANSITION_CLASS } from '../theme/motion';
+import { ControlHeight, getControlHeightClass } from '../library/utils/controlHeight';
 
 const PAGE_SIZE_OPTIONS = [10, 25, 50] as const;
 
@@ -39,7 +40,7 @@ export function ListPaginationFooter({
           aria-label="Bens por página"
           value={pageSize}
           onChange={(event) => onPageSizeChange(Number(event.target.value) as PaginationPageSize)}
-          className="h-8 rounded-md border border-line bg-card px-2 text-xs text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:h-9 sm:px-2.5 sm:text-sm"
+          className={`${getControlHeightClass(ControlHeight.Short)} rounded-md border border-line bg-card px-2 text-xs text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:px-2.5 sm:text-sm`}
         >
           {PAGE_SIZE_OPTIONS.map((size) => <option key={size} value={size}>{size}</option>)}
         </select>
@@ -57,7 +58,7 @@ export function ListPaginationFooter({
           aria-label="Página anterior"
           disabled={currentPage <= 1}
           onClick={() => onPageChange(Math.max(1, currentPage - 1))}
-          className={`inline-flex h-8 w-8 items-center justify-center rounded-md border border-line bg-card text-foreground sm:h-9 sm:w-9 ${COLOR_TRANSITION_CLASS} hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50`}
+          className={`inline-flex ${getControlHeightClass(ControlHeight.Short)} w-9 items-center justify-center rounded-md border border-line bg-card text-foreground ${COLOR_TRANSITION_CLASS} hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50`}
         >
           <Icon name="chevron-left" className="h-4 w-4" />
         </button>
@@ -70,7 +71,7 @@ export function ListPaginationFooter({
           aria-label="Próxima página"
           disabled={currentPage >= pageCount}
           onClick={() => onPageChange(Math.min(pageCount, currentPage + 1))}
-          className={`inline-flex h-8 w-8 items-center justify-center rounded-md border border-line bg-card text-foreground sm:h-9 sm:w-9 ${COLOR_TRANSITION_CLASS} hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50`}
+          className={`inline-flex ${getControlHeightClass(ControlHeight.Short)} w-9 items-center justify-center rounded-md border border-line bg-card text-foreground ${COLOR_TRANSITION_CLASS} hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50`}
         >
           <Icon name="chevron-right" className="h-4 w-4" />
         </button>

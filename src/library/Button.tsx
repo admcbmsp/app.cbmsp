@@ -1,10 +1,12 @@
 import { ButtonHTMLAttributes, ReactNode } from 'react';
 import { cn } from './utils/cn';
+import type { ControlHeight } from './utils/controlHeight';
 import { ButtonSize, ButtonVariant, getButtonClasses } from './utils/buttonStyles';
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
   size?: ButtonSize;
+  height?: ControlHeight;
   loading?: boolean;
   fullWidth?: boolean;
   leftIcon?: ReactNode;
@@ -18,6 +20,7 @@ function LoadingSpinner() {
 export function Button({
   variant = 'primary',
   size = 'md',
+  height,
   loading = false,
   fullWidth = false,
   leftIcon,
@@ -32,7 +35,7 @@ export function Button({
       {...props}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
-      className={getButtonClasses({ variant, size, fullWidth, className })}
+      className={getButtonClasses({ variant, size, height, fullWidth, className })}
     >
       {loading ? <LoadingSpinner /> : leftIcon}
       <span className={cn('inline-flex items-center gap-2', loading && 'opacity-90')}>{children}</span>

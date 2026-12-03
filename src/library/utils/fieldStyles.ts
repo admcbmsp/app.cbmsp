@@ -1,8 +1,9 @@
 import { cn } from './cn';
 import { COLOR_TRANSITION_CLASS } from '../../theme/motion';
+import { ControlHeight, getControlHeightClass } from './controlHeight';
 
 export const fieldInputBaseClasses =
-  `h-11 w-full rounded-xl border bg-white px-3.5 text-sm text-slate-900 outline-none ${COLOR_TRANSITION_CLASS} placeholder:text-slate-400 focus:ring-4 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400`;
+  `w-full rounded-xl border bg-white px-3.5 text-sm text-slate-900 outline-none ${COLOR_TRANSITION_CLASS} placeholder:text-slate-400 focus:ring-4 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400`;
 
 export const fieldInputStateClasses = {
   default: 'border-slate-200 focus:border-primary focus:ring-[var(--color-focus)]',
@@ -10,15 +11,17 @@ export const fieldInputStateClasses = {
 };
 
 interface FieldInputClassOptions {
+  height?: ControlHeight;
   invalid?: boolean;
   className?: string;
 }
 
 export function getFieldInputClasses({
+  height = ControlHeight.Medium,
   invalid = false,
   className,
 }: FieldInputClassOptions) {
-  return cn(fieldInputBaseClasses, invalid ? fieldInputStateClasses.invalid : fieldInputStateClasses.default, className);
+  return cn(getControlHeightClass(height), fieldInputBaseClasses, invalid ? fieldInputStateClasses.invalid : fieldInputStateClasses.default, className);
 }
 
 export const fieldLabelClasses = 'mb-2 block text-xs font-bold uppercase tracking-[0.12em] text-slate-500';

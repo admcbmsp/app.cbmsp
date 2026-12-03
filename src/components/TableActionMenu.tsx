@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import type { IconName } from './Icon';
 import { Icon } from './Icon';
 import { COLOR_TRANSITION_CLASS } from '../theme/motion';
+import { ControlHeight, getControlHeightClass } from '../library/utils/controlHeight';
 
 export type TableAction = {
   key: string;
@@ -115,7 +116,7 @@ export function TableActionMenu({ label, actions }: TableActionMenuProps) {
           setMenuStyle(null);
           setIsOpen((current) => !current);
         }}
-        className={`inline-flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground ${COLOR_TRANSITION_CLASS} hover:bg-muted/50 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary`}
+        className={`inline-flex ${getControlHeightClass(ControlHeight.Short)} w-9 items-center justify-center rounded-md text-muted-foreground ${COLOR_TRANSITION_CLASS} hover:bg-muted/50 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary`}
       >
         <Icon name="more-horizontal" className="h-5 w-5" />
         <span className="sr-only">Abrir menu de ações</span>
