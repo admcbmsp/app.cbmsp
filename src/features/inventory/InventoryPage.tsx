@@ -51,7 +51,7 @@ const emptyMultiFilters: MultiFilters = {
   operationalStatuses: [],
 };
 
-type DetailFilterKey = 'eb' | 'lastTimeTouched' | 'quantidade';
+type DetailFilterKey = 'eb' | 'lastTimeTouched';
 type DetailMultiFilterKey = 'operationalStatuses' | 'statuses' | 'states';
 
 interface DetailFilters {
@@ -59,7 +59,6 @@ interface DetailFilters {
   operationalStatuses: string[];
   statuses: string[];
   lastTimeTouched: string;
-  quantidade: string;
   states: string[];
 }
 
@@ -68,7 +67,6 @@ const emptyDetailFilters: DetailFilters = {
   operationalStatuses: [],
   statuses: [],
   lastTimeTouched: '',
-  quantidade: '',
   states: [],
 };
 
@@ -323,13 +321,11 @@ export function InventoryPage({
     const operationalStatuses = selectedFilterQueryValues(detailFilters.operationalStatuses);
     const statuses = selectedFilterQueryValues(detailFilters.statuses);
     const states = selectedFilterQueryValues(detailFilters.states);
-    const quantidade = selectedFilterQueryValue(detailFilters.quantidade);
     const lastTimeTouched = selectedFilterQueryValue(detailFilters.lastTimeTouched);
 
     if (operationalStatuses.length > 0 && !operationalStatuses.includes(item.operationalStatus ?? '__null__')) return false;
     if (statuses.length > 0 && !statuses.includes(item.status)) return false;
     if (states.length > 0 && !states.includes(item.state ?? '__null__')) return false;
-    if (quantidade !== undefined && String(item.quantidade) !== quantidade) return false;
     const itemLastTimeTouched = lastMovementFilterValue(item.lastTimeTouched);
     if (lastTimeTouched === '__null__' && itemLastTimeTouched !== null) return false;
     if (lastTimeTouched !== undefined && lastTimeTouched !== '__null__' && itemLastTimeTouched !== lastTimeTouched) return false;
@@ -372,7 +368,6 @@ export function InventoryPage({
     operationalStatuses: makeFilterOptions(baseDetailItems.map((item) => item.operationalStatus), (value) => operationalStatusLabels[value as OperationalStatus]),
     statuses: makeFilterOptions(baseDetailItems.map((item) => item.status), (value) => statusLabels[value as ItemStatus]),
     lastTimeTouched: makeFilterOptions(baseDetailItems.map((item) => lastMovementFilterValue(item.lastTimeTouched)), (value) => formatDate(String(value))),
-    quantidade: makeFilterOptions(baseDetailItems.map((item) => item.quantidade), (value) => formatQuantity(Number(value))),
     states: makeFilterOptions(baseDetailItems.map((item) => item.state), (value) => stateLabels[value as ItemState]),
   }), [baseDetailItems]);
   const pageError = isDetailView ? detailError : error;
@@ -428,7 +423,7 @@ export function InventoryPage({
 
   const hasDetailFilters = Boolean(
     detailFilters.eb || detailFilters.operationalStatuses.length || detailFilters.statuses.length
-    || detailFilters.lastTimeTouched || detailFilters.quantidade || detailFilters.states.length,
+    || detailFilters.lastTimeTouched || detailFilters.states.length,
   );
   const detailActiveFilterChips: ActiveFilterChip[] = [
     ...(detailFilters.eb
@@ -455,13 +450,6 @@ export function InventoryPage({
           key: 'lastTimeTouched',
           label: `Última movimentação: ${filterOptionLabel(detailFilterOptions.lastTimeTouched, detailFilters.lastTimeTouched)}`,
           remove: () => updateDetailFilter('lastTimeTouched', ''),
-        }]
-      : []),
-    ...(detailFilters.quantidade
-      ? [{
-          key: 'quantidade',
-          label: `Quantidade: ${filterOptionLabel(detailFilterOptions.quantidade, detailFilters.quantidade)}`,
-          remove: () => updateDetailFilter('quantidade', ''),
         }]
       : []),
     ...detailFilters.states.map((value) => ({
@@ -769,16 +757,6 @@ export function InventoryPage({
                 onChange={(event) => updateDetailFilter('lastTimeTouched', event.target.value)}
                 placeholder="Todas as datas"
                 options={detailFilterOptions.lastTimeTouched}
-              />
-            </div>
-            <div className="min-w-[12rem] flex-1">
-              <SelectField
-                label=""
-                aria-label="Quantidade"
-                value={detailFilters.quantidade}
-                onChange={(event) => updateDetailFilter('quantidade', event.target.value)}
-                placeholder="Todas as quantidades"
-                options={detailFilterOptions.quantidade}
               />
             </div>
             <div className="ml-auto flex items-center gap-2">
