@@ -73,6 +73,11 @@ const emptyDetailFilters: DetailFilters = {
   states: [],
 };
 
+const defaultDetailFilters = (profileUnit: string | null | undefined): DetailFilters => ({
+  ...emptyDetailFilters,
+  eb: profileUnit?.trim() ?? '',
+});
+
 const emptyInventoryItems: InventoryItem[] = [];
 
 const noValueFilter = '__not_informed__';
@@ -229,6 +234,7 @@ export function InventoryPage({
     ...emptyMultiFilters,
     statuses: initialRouteStatus ? [initialRouteStatus] : [],
   }));
+  const [inventoryEbFilter, setInventoryEbFilter] = useState(() => user.unidade?.trim() ?? '');
   const [columnsVisible, setColumnsVisible] = useState(() =>
     resolveVisibleColumns(preferences.tables?.inventory?.visibleColumns),
   );
@@ -237,7 +243,7 @@ export function InventoryPage({
   const [groupColumnControlTarget, setGroupColumnControlTarget] = useState<HTMLDivElement | null>(null);
   const [detailColumnControlTarget, setDetailColumnControlTarget] = useState<HTMLDivElement | null>(null);
   const [detailFilters, setDetailFilters] = useState<DetailFilters>(() => ({
-    ...emptyDetailFilters,
+    ...defaultDetailFilters(user.unidade),
     statuses: initialRouteStatus ? [filterOptionValue(initialRouteStatus)] : [],
   }));
   const [queriedDetailItems, setQueriedDetailItems] = useState<InventoryItem[]>([]);
@@ -247,26 +253,26 @@ export function InventoryPage({
 
   useEffect(() => {
     const status = getAppRouteStatus(window.location.hash);
-    setDetailFilters((current) => {
-      return {
-        ...emptyDetailFilters,
-        statuses: status ? [filterOptionValue(status)] : [],
-      };
+    setDetailFilters({
+      ...defaultDetailFilters(user.unidade),
+      statuses: status ? [filterOptionValue(status)] : [],
     });
-  }, [activeTypeId]);
+  }, [activeTypeId, user.unidade]);
 
   const groups = useMemo(() => {
     const grouped = new Map<string, InventoryGroup>();
     const normalizedQuery = normalizeSearchText(filters.q.trim());
+    const selectedEb = inventoryEbFilter.trim();
     const filteredItems = items.filter((item) => {
       const typeName = inventoryTypeNameOf(item);
       const matchesCatalog = !normalizedQuery || normalizeSearchText(typeName).includes(normalizedQuery);
+      const matchesEb = !selectedEb || item.eb === selectedEb;
       const matchesType = multiFilters.types.length === 0 || multiFilters.types.includes(catalogCategoryFor(item));
       const matchesStatus = multiFilters.statuses.length === 0 || multiFilters.statuses.includes(item.status);
       const matchesState = multiFilters.states.length === 0 || (item.state !== null && multiFilters.states.includes(item.state));
       const matchesOperation = multiFilters.operationalStatuses.length === 0
         || (item.operationalStatus !== null && multiFilters.operationalStatuses.includes(item.operationalStatus));
-      return matchesCatalog && matchesType && matchesStatus && matchesState && matchesOperation;
+      return matchesCatalog && matchesEb && matchesType && matchesStatus && matchesState && matchesOperation;
     });
 
     filteredItems.forEach((item) => {
@@ -284,7 +290,7 @@ export function InventoryPage({
     return Array.from(grouped.values()).sort((left, right) =>
       left.name.localeCompare(right.name, 'pt-BR', { sensitivity: 'base' }),
     );
-  }, [filters.q, items, multiFilters]);
+  }, [filters.q, inventoryEbFilter, items, multiFilters]);
 
   const isDetailView = activeTypeId !== null || activeTypeName !== null;
   useEffect(() => {
@@ -472,10 +478,12 @@ export function InventoryPage({
 
   const clearAllFilters = () => {
     clearFilters();
+    setInventoryEbFilter('');
     setMultiFilters(emptyMultiFilters);
   };
 
   const activeFilterGroups = [
+    Boolean(inventoryEbFilter.trim()),
     multiFilters.types.length > 0,
     multiFilters.statuses.length > 0,
     multiFilters.states.length > 0,
@@ -485,6 +493,9 @@ export function InventoryPage({
   const activeFilterChips: ActiveFilterChip[] = [
     ...(filters.q.trim()
       ? [{ key: 'query', label: `Busca: ${filters.q.trim()}`, remove: () => change('q', '') }]
+      : []),
+    ...(inventoryEbFilter.trim()
+      ? [{ key: 'eb', label: `EB: ${inventoryEbFilter.trim()}`, remove: () => setInventoryEbFilter('') }]
       : []),
     ...multiFilters.types.map((value) => ({
       key: `type:${value}`,
@@ -536,9 +547,8 @@ export function InventoryPage({
     { key: 'internalLocation', label: 'Local', align: 'start', sortValue: (item) => item.place, renderCell: (item) => dash(item.place) },
     { key: 'state', label: 'Condição', sortValue: (item) => item.state, renderCell: (item) => <NullableState state={item.state} /> },
     { key: 'operationalStatus', label: 'Situação de uso', sortValue: (item) => item.operationalStatus, mobileChipTone: 'success', renderCell: (item) => <NullableOperational status={item.operationalStatus} /> },
-    { key: 'quantidade', label: 'Quantidade', numeric: true, sortValue: (item) => item.quantidade, renderCell: (item) => formatQuantity(item.quantidade) },
     { key: 'valor', label: 'Valor estimado', numeric: true, sortValue: (item) => item.valor, renderCell: (item) => item.valor === null ? '—' : formatCurrency(item.valor) },
-    { key: 'status', label: 'Situação da unidade', sortValue: (item) => item.status, mobileChipTone: 'neutral', renderCell: (item) => <StatusBadge status={item.status} /> },
+    { key: 'status', label: 'Situação', sortValue: (item) => item.status, mobileChipTone: 'neutral', renderCell: (item) => <StatusBadge status={item.status} /> },
     { key: 'lastTimeTouched', label: 'Última movimentação', sortValue: (item) => item.lastTimeTouched, renderCell: (item) => formatDate(item.lastTimeTouched) },
   ], []);
 
@@ -553,17 +563,19 @@ export function InventoryPage({
     groupColumns: [...groupColumnsVisible],
     filters: {
       q: filters.q,
+      eb: inventoryEbFilter,
       types: [...multiFilters.types],
       statuses: [...multiFilters.statuses],
       states: [...multiFilters.states],
       operationalStatuses: [...multiFilters.operationalStatuses],
     },
     detailColumns: [...columnsVisible],
-  }), [columnsVisible, filters, groupColumnsVisible, multiFilters]);
+  }), [columnsVisible, filters, groupColumnsVisible, inventoryEbFilter, multiFilters]);
 
   const isDefaultFilterState = !filters.q
     && !filters.status
     && !filters.operationalStatus
+    && inventoryEbFilter === (user.unidade?.trim() ?? '')
     && multiFilters.types.length === 0
     && multiFilters.statuses.length === 0
     && multiFilters.states.length === 0
@@ -573,6 +585,7 @@ export function InventoryPage({
     changeFilter('q', snapshot.filters.q);
     changeFilter('status', '');
     changeFilter('operationalStatus', '');
+    setInventoryEbFilter(snapshot.filters.eb);
     setMultiFilters({
       types: [...snapshot.filters.types],
       statuses: [...snapshot.filters.statuses],
@@ -583,6 +596,20 @@ export function InventoryPage({
     setGroupColumnsVisible(resolveVisibleGroupColumns(snapshot.groupColumns));
     if (activeTypeId !== null || activeTypeName !== null) backToInventory();
   }, [activeTypeId, activeTypeName, backToInventory, changeFilter]);
+
+  const applyDefaultDetailView = () => {
+    if (activeTypeId) {
+      updateAppRouteUrl('details', true, {
+        inventoryTypeId: activeTypeId,
+        description: activeTypeName ?? '',
+      }, null);
+    }
+    clearFilters();
+    setInventoryEbFilter(user.unidade?.trim() ?? '');
+    setMultiFilters(emptyMultiFilters);
+    setDetailFilters(defaultDetailFilters(user.unidade));
+    setColumnsVisible([...defaultColumns]);
+  };
 
   const clearButton = hasAnyFilters ? (
     <Button variant="ghost" onClick={clearAllFilters} className="min-h-9 px-3 text-sm">
@@ -617,6 +644,7 @@ export function InventoryPage({
             userId={user.id}
             snapshot={layoutSnapshot}
             onApply={applyLayout}
+            onApplyDefault={isDetailView ? applyDefaultDetailView : undefined}
             autoApplyDefault={!isDetailView && isDefaultFilterState}
           />
         </div>
@@ -643,6 +671,19 @@ export function InventoryPage({
                 ))}
               </datalist>
             </div>
+            <ProfileUnitSelect
+              id="inventory-eb-filter"
+              label=""
+              value={inventoryEbFilter}
+              disabled={false}
+              required={false}
+              placeholder="Buscar por EB..."
+              className="relative min-w-[16rem] flex-1"
+              showSearchIcon
+              onChange={setInventoryEbFilter}
+              onSelectionPendingChange={() => undefined}
+              onApiError={onError}
+            />
             <button
               type="button"
               aria-label={filtersExpanded ? 'Ocultar filtros' : 'Mostrar filtros'}

@@ -21,7 +21,6 @@ export type ColumnKey =
   | 'internalLocation'
   | 'state'
   | 'operationalStatus'
-  | 'quantidade'
   | 'valor'
   | 'status'
   | 'lastTimeTouched';

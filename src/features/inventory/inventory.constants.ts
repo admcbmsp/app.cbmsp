@@ -26,13 +26,12 @@ export const columns: InventoryColumn[] = [
   { key: 'internalLocation', label: 'Local' },
   { key: 'state', label: 'Condição' },
   { key: 'operationalStatus', label: 'Situação de uso' },
-  { key: 'quantidade', label: 'Quantidade' },
   { key: 'valor', label: 'Valor estimado' },
   { key: 'status', label: 'Situação do cadastro' },
   { key: 'lastTimeTouched', label: 'Última movimentação' },
 ];
 
 export const defaultColumns: ColumnKey[] = [
-  'nrPatrimonio', 'catalogCategory', 'sgb', 'eb', 'state', 'operationalStatus', 'status', 'lastTimeTouched',
+  'nrPatrimonio', 'internalLocation', 'state', 'operationalStatus', 'status',
 ];
 

@@ -9,6 +9,7 @@ import type { ColumnKey, InventoryGroupColumnKey } from './inventory.types';
 
 export interface InventoryLayoutFilters {
   q: string;
+  eb: string;
   types: string[];
   statuses: ItemStatus[];
   states: ItemState[];
@@ -33,6 +34,7 @@ interface InventoryViewTemplatesProps {
   userId: string;
   snapshot: InventoryLayoutSnapshot;
   onApply: (snapshot: InventoryLayoutSnapshot) => void;
+  onApplyDefault?: () => void;
   autoApplyDefault?: boolean;
 }
 
@@ -66,6 +68,7 @@ const readFilters = (value: unknown): InventoryLayoutFilters => {
   const q = typeof source.q === 'string' ? source.q : typeof source.query === 'string' ? source.query : '';
   return {
     q,
+    eb: typeof source.eb === 'string' ? source.eb : '',
     types: typeValues,
     statuses: statusValues,
     states: stateValues,
@@ -93,7 +96,6 @@ const readSnapshot = (value: unknown): InventoryLayoutSnapshot => {
     internalLocation: 'internalLocation',
     state: 'state',
     operationalStatus: 'operationalStatus',
-    quantidade: 'quantidade',
     valor: 'valor',
     status: 'status',
     lastTimeTouched: 'lastTimeTouched',
@@ -157,7 +159,7 @@ const cloneSnapshot = (snapshot: InventoryLayoutSnapshot): InventoryLayoutSnapsh
 
 const createId = () => `view-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 
-export function InventoryViewTemplates({ userId, snapshot, onApply, autoApplyDefault = false }: InventoryViewTemplatesProps) {
+export function InventoryViewTemplates({ userId, snapshot, onApply, onApplyDefault, autoApplyDefault = false }: InventoryViewTemplatesProps) {
   const [layouts, setLayouts] = useState<SavedInventoryLayout[]>([]);
   const [defaultId, setDefaultId] = useState<string | null>(null);
   const [loadedUserId, setLoadedUserId] = useState<string | null>(null);
@@ -299,6 +301,25 @@ export function InventoryViewTemplates({ userId, snapshot, onApply, autoApplyDef
               <Icon name="close" className="h-4 w-4" />
             </button>
           </header>
+
+          {onApplyDefault && (
+            <div className="border-b border-slate-100 p-3">
+              <button
+                type="button"
+                onClick={() => {
+                  onApplyDefault();
+                  setIsOpen(false);
+                }}
+                className="flex w-full items-center gap-3 rounded-md border border-slate-200 bg-white px-3 py-2.5 text-left hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              >
+                <Icon name="check" className="h-4 w-4 shrink-0 text-primary" />
+                <span className="min-w-0">
+                  <span className="block text-sm font-semibold text-slate-800">Default</span>
+                  <span className="block text-xs text-slate-500">Restaurar filtros e colunas iniciais</span>
+                </span>
+              </button>
+            </div>
+          )}
 
           <div className="min-h-0 flex-1 overflow-y-auto p-3">
             <form onSubmit={saveNewLayout} className="rounded-md bg-slate-50 p-3">

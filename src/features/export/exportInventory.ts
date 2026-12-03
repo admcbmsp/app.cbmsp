@@ -24,7 +24,6 @@ export function downloadInventory(items: InventoryItem[], keys: ColumnKey[], for
         case 'internalLocation': return dash(item.place);
         case 'state': return item.state ? stateLabels[item.state] : 'Não informado';
         case 'operationalStatus': return item.operationalStatus ? operationalStatusLabels[item.operationalStatus] : 'Não informado';
-        case 'quantidade': return formatQuantity(item.quantidade);
         case 'valor': return item.valor === null ? 'Não informado' : formatCurrency(item.valor);
         case 'status': return statusLabels[item.status];
         case 'lastTimeTouched': return formatDate(item.lastTimeTouched);
