@@ -38,8 +38,9 @@ Essas contas são fixtures de desenvolvimento do backend. A sessão do Supabase 
 ## Comportamento integrado
 
 - A API controla as permissões. O frontend nunca atribui função a partir de metadados ou de uma escolha do usuário.
-- A lista usa filtros aceitos por `GET /api/v1/inventory/items` e páginas de 25 itens. O dashboard e a exportação completa percorrem todas as páginas visíveis para a conta.
-- Tipos aprovados são pesquisados em `GET /api/v1/inventory/types`; solicitações pendentes usam `GET /api/v1/inventory/types/requests/pending`. Entrada, baixa e transferência usam `POST /api/v1/inventory/movements`.
+- A lista separa o estado do cadastro do tipo (Ativo, Inativo, Pendente, Rejeitado) do estado administrativo do bem concreto (Ativo, Pendente, Rejeitado, Baixado). Reader vê apenas tipos e bens ativos; almoxarife e adm também veem rejeitados, inativos e baixados quando aplicável. O dashboard e a exportação completa percorrem todas as páginas visíveis para a conta.
+- Tipos ativos são pesquisados em `GET /api/v1/inventory/types`. Almoxarifes também veem tipos rejeitados ou inativos no catálogo e acompanham o resultado das próprias solicitações. Cadastro de tipo e inclusão de bem concreto feitos pelo almoxarife começam pendentes; o adm cadastra ambos como ativos. A aprovação e a rejeição são feitas pelo adm.
+- Entrada e transferência usam `POST /api/v1/inventory/movements`. A baixa solicitada pelo almoxarife usa `POST /api/v1/inventory/items/{id}/write-off-requests`; só após aprovação do adm o bem passa para `Baixado` e `Fora de uso`.
 - Os formulários de entrada e edição usam seletores obrigatórios de SGB, EB e local. As opções de EB dependem do SGB escolhido, e as opções de local dependem da EB.
 - A edição envia somente campos aceitos por `PATCH /api/v1/inventory/items/{id}` e, quando a localização muda, envia `sgbId`, `ebId` e `placeId` juntos.
 - Histórico, aprovação e rejeição usam rotas próprias. Erros de sessão, acesso, validação e conflito são apresentados na interface.
@@ -47,8 +48,8 @@ Essas contas são fixtures de desenvolvimento do backend. A sessão do Supabase 
 
 ## Rotas da aplicaÃ§Ã£o
 
-- `#/inventory/types/new`: solicitar o cadastro de um novo tipo de bem.
-- `#/inventory/movements/new`: registrar entrada ou baixa de uma unidade.
+- `#/inventory/types/new`: cadastrar um novo tipo de bem.
+- `#/inventory/movements/new`: registrar entrada, transferência ou solicitar a baixa de uma unidade.
 
 ## Rotas da API usadas pelo frontend
 
@@ -65,12 +66,24 @@ GET    /api/v1/inventory/location-entities?level=place&parentId={ebId}&page=0&si
 GET    /api/v1/inventory/types?q=mang&page=0&size=25
 POST   /api/v1/inventory/types
 GET    /api/v1/inventory/types/requests/pending?page=0&size=100
+GET    /api/v1/inventory/types/requests/rejected?page=0&size=100
+GET    /api/v1/inventory/types/requests/inactive?page=0&size=100
 POST   /api/v1/inventory/types/{id}/approve
 POST   /api/v1/inventory/types/{id}/reject
+POST   /api/v1/inventory/types/{id}/resubmit
+POST   /api/v1/inventory/types/{id}/activate
+POST   /api/v1/inventory/types/{id}/deactivate
 GET    /api/v1/inventory/items
 PATCH  /api/v1/inventory/items/{id}
+POST   /api/v1/inventory/items/{id}/approve
+POST   /api/v1/inventory/items/{id}/reject
 GET    /api/v1/inventory/items/{id}/history?page=0&size=100
 POST   /api/v1/inventory/movements
+POST   /api/v1/inventory/items/{id}/write-off-requests
+GET    /api/v1/inventory/write-off-requests/pending?page=0&size=100
+GET    /api/v1/inventory/write-off-requests/mine?page=0&size=100
+POST   /api/v1/inventory/write-off-requests/{id}/approve
+POST   /api/v1/inventory/write-off-requests/{id}/reject
 ```
 
 `POST /api/v1/inventory/types/{id}/reject` exige o campo `note`. A API não expõe rotas `/api/v1/catalog` nem `/api/v1/inventory` sem um segmento de recurso.

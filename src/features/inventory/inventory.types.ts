@@ -2,6 +2,7 @@ import type {
   ApiAppUserDto as AppUser,
   InventoryItemDto as InventoryItem,
   InventoryMovementRequestDto as InventoryMovementRequest,
+  InventoryTypeRequestHistoryDto,
   InventoryTypeRequestDto as InventoryTypeRequest,
   InventoryWritePayloadDto as InventoryWritePayload,
   UserPreferencesDto,
@@ -25,7 +26,7 @@ export type ColumnKey =
   | 'status'
   | 'lastTimeTouched';
 
-export type InventoryGroupColumnKey = 'description' | 'total' | `operational:${OperationalStatus}` | `status:${ItemStatus}`;
+export type InventoryGroupColumnKey = 'description' | 'total' | 'registrationStatus' | `operational:${OperationalStatus}` | `status:${ItemStatus}`;
 
 export interface InventoryColumn {
   key: ColumnKey;
@@ -59,6 +60,7 @@ export interface InventoryPageProps {
   onError: (error: unknown) => void;
   openHistory: (item: InventoryItem) => void;
   edit: (item: InventoryItem) => void;
+  toggleInventoryType?: (typeId: string, active: boolean) => void;
   /** @deprecated Unit approvals moved to master type requests. */
   approve?: (item: InventoryItem) => void;
   /** @deprecated Unit approvals moved to master type requests. */
@@ -85,8 +87,13 @@ export interface ItemModalProps {
 }
 
 export interface InventoryTypeRequestPageProps {
+  role: UserRole;
   onCancel: () => void;
-  onRequest: (payload: InventoryTypeRequest) => Promise<void>;
+  onRequest: (payload: InventoryTypeRequest, resubmissionId?: string) => Promise<void>;
+  requestHistory: InventoryTypeRequestHistoryDto[];
+  requestHistoryLoading: boolean;
+  requestHistoryError: string;
+  onRefreshRequestHistory: () => void;
   onApiError: (error: unknown) => void;
   onToast?: (toast: ToastMessage) => void;
 }
@@ -95,6 +102,7 @@ export interface InventoryMovementPageProps {
   role: UserRole;
   onCancel: () => void;
   save: (payload: InventoryMovementRequest) => Promise<void>;
+  requestWriteOff: (itemId: string, note: string) => Promise<void>;
   onApiError: (error: unknown) => void;
   onToast?: (toast: ToastMessage) => void;
 }

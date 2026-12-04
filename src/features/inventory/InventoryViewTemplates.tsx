@@ -1,17 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Icon } from '../../components/Icon';
-import type { ItemState, ItemStatus, OperationalStatus } from '../../types/domain';
+import type { InventoryTypeStatus, ItemState, OperationalStatus } from '../../types/domain';
 import { Button } from '../../library';
 import { ControlHeight, getControlHeightClass } from '../../library/utils/controlHeight';
-import { columns, defaultColumns, defaultGroupColumns, operationalStatuses, states, statuses } from './inventory.constants';
+import { columns, defaultColumns, defaultGroupColumns, inventoryTypeStatuses, operationalStatuses, states, statuses } from './inventory.constants';
 import type { ColumnKey, InventoryGroupColumnKey } from './inventory.types';
 
 export interface InventoryLayoutFilters {
   q: string;
   eb: string;
   types: string[];
-  statuses: ItemStatus[];
+  statuses: InventoryTypeStatus[];
   states: ItemState[];
   operationalStatuses: OperationalStatus[];
 }
@@ -44,6 +44,7 @@ const detailColumnOptions = new Set<string>(columns.map(({ key }) => key));
 const groupColumnOptions = new Set<string>([
   'description',
   'total',
+  'registrationStatus',
   ...operationalStatuses.map((status) => `operational:${status}`),
   ...statuses.map((status) => `status:${status}`),
 ]);
@@ -61,7 +62,8 @@ const stringArray = (value: unknown): string[] =>
 const readFilters = (value: unknown): InventoryLayoutFilters => {
   const source = asRecord(value);
   const typeValues = stringArray(source.types);
-  const statusValues = stringArray(source.statuses).filter((entry): entry is ItemStatus => statuses.includes(entry as ItemStatus));
+  const statusValues = stringArray(source.statuses)
+    .filter((entry): entry is InventoryTypeStatus => inventoryTypeStatuses.includes(entry as InventoryTypeStatus));
   const stateValues = stringArray(source.states).filter((entry): entry is ItemState => states.includes(entry as ItemState));
   const operationValues = stringArray(source.operationalStatuses)
     .filter((entry): entry is OperationalStatus => operationalStatuses.includes(entry as OperationalStatus));

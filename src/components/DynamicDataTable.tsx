@@ -48,6 +48,7 @@ type DynamicDataTableProps<T, Key extends string = string> = {
   getRowKey: (row: T) => string;
   getActions?: (row: T) => TableAction[];
   onRowClick?: (row: T) => void;
+  isRowClickable?: (row: T) => boolean;
   getRowLabel?: (row: T) => string;
   getActionMenuLabel?: (row: T) => string;
   actionLabel?: string;
@@ -69,6 +70,7 @@ export function DynamicDataTable<T, Key extends string = string>({
   getRowKey,
   getActions,
   onRowClick,
+  isRowClickable,
   getRowLabel,
   getActionMenuLabel = () => 'Ações',
   actionLabel = 'Ações',
@@ -266,8 +268,10 @@ export function DynamicDataTable<T, Key extends string = string>({
   const isRowControl = (target: EventTarget | null) =>
     target instanceof Element && Boolean(target.closest('[data-row-control], button, a, input, select, textarea, [role="button"], [role="link"]'));
 
+  const canOpenRow = (row: T) => Boolean(onRowClick && (!isRowClickable || isRowClickable(row)));
+
   const handleRowKeyDown = (row: T, event: ReactKeyboardEvent<HTMLTableRowElement>) => {
-    if (!onRowClick || isRowControl(event.target)) return;
+    if (!onRowClick || (isRowClickable && !isRowClickable(row)) || isRowControl(event.target)) return;
     if (event.key !== 'Enter' && event.key !== ' ') return;
     event.preventDefault();
     onRowClick(row);
@@ -329,13 +333,13 @@ export function DynamicDataTable<T, Key extends string = string>({
               <tr
                 key={getRowKey(row)}
                 role="row"
-                aria-label={onRowClick ? getRowLabel?.(row) : undefined}
-                tabIndex={onRowClick ? 0 : undefined}
+                aria-label={canOpenRow(row) ? getRowLabel?.(row) : undefined}
+                tabIndex={canOpenRow(row) ? 0 : undefined}
                 onClick={(event) => {
-                  if (onRowClick && !isRowControl(event.target)) onRowClick(row);
+                  if (canOpenRow(row) && onRowClick && !isRowControl(event.target)) onRowClick(row);
                 }}
                 onKeyDown={(event) => handleRowKeyDown(row, event)}
-                className={`group rounded ${COLOR_TRANSITION_CLASS} even:bg-muted/60 hover:bg-muted ${onRowClick ? 'cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary' : ''}`}
+                className={`group rounded ${COLOR_TRANSITION_CLASS} even:bg-muted/60 hover:bg-muted ${canOpenRow(row) ? 'cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary' : ''}`}
               >
                 {visibleColumns.map((column) => (
                   <td key={column.key} role="cell" data-label={column.label} data-align={column.align ?? 'center'} data-mobile-chip-tone={mobileCardLayout === 'summary-chips' ? (column.mobileChipTone ?? 'neutral') : undefined} className="px-4 py-4 first:pl-5 sm:first:pl-6">

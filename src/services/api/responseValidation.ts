@@ -6,7 +6,9 @@ import type {
   DashboardCardId,
   DashboardPreferencesDto,
   InventoryMovementDto,
+  InventoryWriteOffRequestDto,
   InventoryTypeDto,
+  InventoryTypeRequestHistoryDto,
   InventoryHistoryEntryDto,
   InventoryItemDto,
   InventoryLocationEntityDto,
@@ -99,11 +101,11 @@ function optionalNullableEnumAt<TValue extends string>(
 }
 
 const roles = ['reader', 'almoxarife', 'adm'] as const satisfies readonly UserRole[];
-const itemStatuses = ['active', 'deactivated', 'pending', 'rejected'] as const satisfies readonly ItemStatus[];
+const itemStatuses = ['active', 'pending', 'rejected', 'written_off'] as const satisfies readonly ItemStatus[];
 const itemStates = ['novo', 'bom', 'regular'] as const satisfies readonly ItemState[];
 const operationalStatuses = ['operacional', 'em-manutencao', 'inservivel', 'em-transito'] as const satisfies readonly OperationalStatus[];
-const inventoryTypeApprovalStatuses = ['pending', 'approved', 'rejected'] as const;
-const inventoryMovementActions = ['entry', 'exit', 'transfer'] as const;
+const inventoryTypeApprovalStatuses = ['pending', 'approved', 'inactive', 'rejected'] as const;
+const inventoryMovementActions = ['entry', 'transfer', 'write_off', 'exit'] as const;
 const dashboardCardIds = [
   'active-items',
   'pending-type-count',
@@ -255,6 +257,21 @@ export function parseInventoryType(value: unknown, path = 'inventoryType'): Inve
   };
 }
 
+export function parseInventoryTypeRequestHistory(
+  value: unknown,
+  path = 'inventoryTypeRequest',
+): InventoryTypeRequestHistoryDto {
+  const source = objectAt(value, path);
+  return {
+    ...parseInventoryType(value, path),
+    requestedByName: nullableStringAt(source.requestedByName, `${path}.requestedByName`),
+    requestedAt: stringAt(source.requestedAt, `${path}.requestedAt`),
+    reviewedAt: nullableStringAt(source.reviewedAt, `${path}.reviewedAt`),
+    reviewedByName: nullableStringAt(source.reviewedByName, `${path}.reviewedByName`),
+    reviewNote: nullableStringAt(source.reviewNote, `${path}.reviewNote`),
+  };
+}
+
 export function parseInventoryLocationEntity(value: unknown, path = 'locationEntity'): InventoryLocationEntityDto {
   const source = objectAt(value, path);
   return {
@@ -317,6 +334,26 @@ export function parseInventoryMovement(value: unknown, path = 'inventoryMovement
     action: enumAt(source.action, inventoryMovementActions, `${path}.action`),
     inventoryItemId: stringAt(source.inventoryItemId, `${path}.inventoryItemId`),
     occurredAt: stringAt(source.occurredAt, `${path}.occurredAt`),
+  };
+}
+
+export function parseInventoryWriteOffRequest(
+  value: unknown,
+  path = 'writeOffRequest',
+): InventoryWriteOffRequestDto {
+  const source = objectAt(value, path);
+  return {
+    id: stringAt(source.id, `${path}.id`),
+    inventoryItemId: stringAt(source.inventoryItemId, `${path}.inventoryItemId`),
+    inventoryTypeName: stringAt(source.inventoryTypeName, `${path}.inventoryTypeName`),
+    patrimonyNumber: stringAt(source.patrimonyNumber, `${path}.patrimonyNumber`),
+    status: enumAt(source.status, ['pending', 'approved', 'rejected'] as const, `${path}.status`),
+    requestedByName: nullableStringAt(source.requestedByName, `${path}.requestedByName`),
+    requestNote: stringAt(source.requestNote, `${path}.requestNote`),
+    requestedAt: stringAt(source.requestedAt, `${path}.requestedAt`),
+    reviewedByName: nullableStringAt(source.reviewedByName, `${path}.reviewedByName`),
+    reviewedAt: nullableStringAt(source.reviewedAt, `${path}.reviewedAt`),
+    reviewNote: nullableStringAt(source.reviewNote, `${path}.reviewNote`),
   };
 }
 

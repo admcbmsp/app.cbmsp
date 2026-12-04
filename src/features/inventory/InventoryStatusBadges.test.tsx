@@ -3,7 +3,7 @@ import { NullableOperational, NullableState, StatusBadge } from './InventoryStat
 
 test.each([
   ['active', 'Ativo'],
-  ['deactivated', 'Desativado'],
+  ['written_off', 'Baixado'],
   ['pending', 'Pendente'],
   ['rejected', 'Rejeitado'],
 ] as const)('labels the %s administrative status', (status, label) => {

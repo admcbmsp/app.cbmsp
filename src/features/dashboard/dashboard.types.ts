@@ -4,6 +4,7 @@ import type {
   DashboardViewSnapshotDto,
   InventoryItemDto as InventoryItem,
   InventoryTypeDto,
+  InventoryWriteOffRequestDto,
   UserPreferencesDto,
   UserPreferencesPatchDto,
 } from '../../services/api/dto';
@@ -27,4 +28,8 @@ export interface DashboardProps {
   openHistory: (item: InventoryItem) => void;
   approveType?: (type: InventoryTypeDto) => void;
   rejectType?: (type: InventoryTypeDto) => void;
+  approveItem?: (item: InventoryItem) => void;
+  rejectItem?: (item: InventoryItem) => void;
+  approveWriteOff?: (request: InventoryWriteOffRequestDto) => void;
+  rejectWriteOff?: (request: InventoryWriteOffRequestDto) => void;
 }

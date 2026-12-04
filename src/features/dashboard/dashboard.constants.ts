@@ -11,8 +11,8 @@ export const defaultDashboardCards: DashboardCardId[] = [
 
 export const dashboardCardDefinitions: DashboardCardDefinition[] = [
   { id: 'active-items', label: 'Bens ativos' },
-  { id: 'pending-type-count', label: 'Indicador de tipos pendentes' },
-  { id: 'pending-types', label: 'Fila de tipos pendentes' },
+  { id: 'pending-type-count', label: 'Indicador de pendências' },
+  { id: 'pending-types', label: 'Fila de aprovações e solicitações' },
   { id: 'items-by-type', label: 'Bens por tipo' },
   { id: 'recent-items', label: 'Bens atualizados recentemente' },
 ];

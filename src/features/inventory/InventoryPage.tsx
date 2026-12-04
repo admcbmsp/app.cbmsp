@@ -6,21 +6,30 @@ import { FilterDropdown } from '../../components/FilterDropdown';
 import type { TableAction } from '../../components/TableActionMenu';
 import { Icon } from '../../components/Icon';
 import { Badge, Button } from '../../library';
-import { listAllInventory } from '../../services/api';
+import {
+  listAllInventory,
+  listAllInventoryTypes,
+  listMyInventoryTypeRequests,
+  listRejectedInventoryTypeRequests,
+} from '../../services/api';
 import { inventoryTypeNameOf } from '../../services/api/dto';
-import type { InventoryItemDto as InventoryItem, InventoryQueryDto } from '../../services/api/dto';
-import { operationalStatusLabels, stateLabels, statusLabels, visibleItemStatusesByRole } from '../../types/domain';
-import type { ItemState, ItemStatus, OperationalStatus } from '../../types/domain';
+import type {
+  InventoryItemDto as InventoryItem,
+  InventoryQueryDto,
+  InventoryTypeDto,
+} from '../../services/api/dto';
+import { inventoryTypeStatusLabels, operationalStatusLabels, stateLabels, statusLabels, visibleItemStatusesByRole } from '../../types/domain';
+import type { InventoryTypeStatus, ItemState, ItemStatus, OperationalStatus } from '../../types/domain';
 import {
   canEditItem, formatCurrency, formatQuantity,
 } from '../../utils/inventory';
 import { dash, errorText, formatDate } from '../shared/display';
-import { columns, defaultColumns, defaultGroupColumns, operationalStatuses, states, statuses } from './inventory.constants';
+import { columns, defaultColumns, defaultGroupColumns, inventoryTypeStatuses, operationalStatuses, states, statuses } from './inventory.constants';
 import type { ColumnKey, InventoryGroupColumnKey, InventoryPageProps } from './inventory.types';
 import { InventoryViewTemplates } from './InventoryViewTemplates';
 import { ProfileUnitSelect } from '../profile/ProfileUnitSelect';
 import type { InventoryLayoutSnapshot } from './InventoryViewTemplates';
-import { NullableOperational, NullableState, StatusBadge } from './InventoryStatusBadges';
+import { InventoryTypeStatusBadge, NullableOperational, NullableState, StatusBadge } from './InventoryStatusBadges';
 import { useInventoryQuery } from './useInventoryQuery';
 import { getAppRouteStatus, updateAppRouteUrl } from '../../utils/appRouting';
 import { ControlHeight, getControlHeightClass } from '../../library/utils/controlHeight';
@@ -30,11 +39,14 @@ interface InventoryGroup {
   name: string;
   category: string | null;
   items: InventoryItem[];
+  registrationStatuses: InventoryTypeStatus[];
+  typeRecordStatus: InventoryTypeStatus | null;
+  hasPhysicalItems: boolean;
 }
 
 interface MultiFilters {
   types: string[];
-  statuses: ItemStatus[];
+  statuses: InventoryTypeStatus[];
   states: ItemState[];
   operationalStatuses: OperationalStatus[];
 }
@@ -140,6 +152,9 @@ const catalogCategoryFor = (item: InventoryItem) => item.catalogCategory === und
   ? inventoryTypeNameOf(item)
   : item.catalogCategory?.trim() || 'Sem tipo informado';
 
+const inventoryTypeStatus = (status: InventoryTypeDto['approvalStatus']): InventoryTypeStatus =>
+  status === 'approved' ? 'active' : status;
+
 const operationalStatusMobileChipTones: Record<OperationalStatus, MobileChipTone> = {
   operacional: 'success',
   'em-manutencao': 'warning',
@@ -151,7 +166,7 @@ const itemStatusMobileChipTones: Record<ItemStatus, MobileChipTone> = {
   active: 'success',
   pending: 'warning',
   rejected: 'error',
-  deactivated: 'neutral',
+  written_off: 'neutral',
 };
 
 const inventoryGroupColumns: DynamicDataTableColumn<InventoryGroup, InventoryGroupColumnKey>[] = [
@@ -162,6 +177,22 @@ const inventoryGroupColumns: DynamicDataTableColumn<InventoryGroup, InventoryGro
     locked: true,
     sortValue: (group) => group.name,
     renderCell: (group) => <span className="font-medium text-foreground">{group.name}</span>,
+  },
+  {
+    key: 'registrationStatus',
+    label: 'Situação do Cadastro',
+    locked: true,
+    sortValue: (group) => inventoryTypeStatuses
+      .filter((status) => group.registrationStatuses.includes(status))
+      .map((status) => inventoryTypeStatusLabels[status])
+      .join(', '),
+    renderCell: (group) => (
+      <div className="flex flex-wrap gap-1.5">
+        {inventoryTypeStatuses
+          .filter((status) => group.registrationStatuses.includes(status))
+          .map((status) => <InventoryTypeStatusBadge key={status} status={status} />)}
+      </div>
+    ),
   },
   {
     key: 'total',
@@ -182,10 +213,13 @@ const inventoryGroupColumns: DynamicDataTableColumn<InventoryGroup, InventoryGro
   ...statuses.map((status) => ({
     key: `status:${status}` as InventoryGroupColumnKey,
     label: statusLabels[status],
+    locked: true,
     numeric: true,
     mobileChipTone: itemStatusMobileChipTones[status],
     sortValue: (group: InventoryGroup) => group.items.filter((item) => item.status === status).length,
-    renderCell: (group: InventoryGroup) => <span className="tabular-nums text-foreground">{formatQuantity(group.items.filter((item) => item.status === status).length)}</span>,
+    renderCell: (group: InventoryGroup) => <span className="tabular-nums text-foreground">{formatQuantity(
+      group.items.filter((item) => item.status === status).length,
+    )}</span>,
   })),
 ];
 
@@ -193,7 +227,13 @@ const resolveVisibleGroupColumns = (saved: string[] | undefined): InventoryGroup
   if (saved === undefined) return [...defaultGroupColumns];
   const available = new Set(inventoryGroupColumns.map((column) => column.key));
   const selected = saved.filter((key): key is InventoryGroupColumnKey => available.has(key as InventoryGroupColumnKey));
-  return ['description', ...selected.filter((key) => key !== 'description')];
+  const requiredStatusColumns = statuses.map((status) => `status:${status}` as const);
+  return [
+    'description',
+    'registrationStatus',
+    ...requiredStatusColumns,
+    ...selected.filter((key) => key !== 'description' && key !== 'registrationStatus' && !requiredStatusColumns.includes(key as `status:${ItemStatus}`)),
+  ];
 };
 
 export function InventoryPage({
@@ -204,6 +244,7 @@ export function InventoryPage({
   onError,
   openHistory,
   edit,
+  toggleInventoryType,
   selectedInventoryTypeId,
   selectedInventoryTypeName,
   openInventoryType,
@@ -230,15 +271,22 @@ export function InventoryPage({
     onError,
   });
   const visibleStatuses = statuses.filter((status) => visibleItemStatusesByRole[user.role].includes(status));
+  const visibleTypeStatuses = useMemo(
+    () => inventoryTypeStatuses.filter((status) => user.role !== 'reader' || status === 'active'),
+    [user.role],
+  );
   const requestedRouteStatus = getAppRouteStatus(window.location.hash);
   const initialRouteStatus = requestedRouteStatus
-    && visibleItemStatusesByRole[user.role].includes(requestedRouteStatus)
+    && visibleTypeStatuses.includes(requestedRouteStatus)
     ? requestedRouteStatus
     : null;
   const [multiFilters, setMultiFilters] = useState<MultiFilters>(() => ({
     ...emptyMultiFilters,
     statuses: initialRouteStatus ? [initialRouteStatus] : [],
   }));
+  const [inventoryTypeRecords, setInventoryTypeRecords] = useState<InventoryTypeDto[]>([]);
+  const [inventoryTypeRecordsLoading, setInventoryTypeRecordsLoading] = useState(true);
+  const [inventoryTypeRecordsError, setInventoryTypeRecordsError] = useState('');
   const [inventoryEbFilter, setInventoryEbFilter] = useState(() => user.unidade?.trim() ?? '');
   const [columnsVisible, setColumnsVisible] = useState(() =>
     resolveVisibleColumns(preferences.tables?.inventory?.visibleColumns),
@@ -249,7 +297,7 @@ export function InventoryPage({
   const [detailColumnControlTarget, setDetailColumnControlTarget] = useState<HTMLDivElement | null>(null);
   const [detailFilters, setDetailFilters] = useState<DetailFilters>(() => ({
     ...defaultDetailFilters(user.unidade),
-    statuses: initialRouteStatus ? [filterOptionValue(initialRouteStatus)] : [],
+    statuses: [],
   }));
   const [queriedDetailItems, setQueriedDetailItems] = useState<InventoryItem[]>([]);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -257,19 +305,80 @@ export function InventoryPage({
   const filterToggleId = 'inventory-filter-options';
 
   useEffect(() => {
-    const requestedStatus = getAppRouteStatus(window.location.hash);
-    const status = requestedStatus && visibleItemStatusesByRole[user.role].includes(requestedStatus)
-      ? requestedStatus
-      : null;
+    let active = true;
+    const controller = new AbortController();
+    setInventoryTypeRecordsLoading(true);
+    setInventoryTypeRecordsError('');
+
+    const loadTypeRecords = user.role === 'adm'
+      ? Promise.all([
+          listAllInventoryTypes('approved', { signal: controller.signal }),
+          listAllInventoryTypes('pending', { signal: controller.signal }),
+          listRejectedInventoryTypeRequests({ signal: controller.signal }),
+          listAllInventoryTypes('inactive', { signal: controller.signal }),
+        ]).then(([approved, pending, rejected, inactive]) => [...approved, ...pending, ...rejected, ...inactive])
+      : user.role === 'almoxarife'
+        ? Promise.all([
+            listAllInventoryTypes('approved', { signal: controller.signal }),
+            listMyInventoryTypeRequests({ signal: controller.signal }),
+            listRejectedInventoryTypeRequests({ signal: controller.signal }),
+            listAllInventoryTypes('inactive', { signal: controller.signal }),
+          ]).then(([approved, mine, rejected, inactive]) => [...approved, ...mine, ...rejected, ...inactive])
+        : listAllInventoryTypes('approved', { signal: controller.signal });
+
+    void loadTypeRecords
+      .then((records) => {
+        if (active) {
+          const uniqueRecords = new Map<string, InventoryTypeDto>();
+          records.forEach((record) => uniqueRecords.set(record.id, { ...uniqueRecords.get(record.id), ...record }));
+          setInventoryTypeRecords(Array.from(uniqueRecords.values()));
+        }
+      })
+      .catch((failure: unknown) => {
+        if (active && !controller.signal.aborted) {
+          setInventoryTypeRecords([]);
+          setInventoryTypeRecordsError(errorText(failure));
+          onError(failure);
+        }
+      })
+      .finally(() => {
+        if (active) setInventoryTypeRecordsLoading(false);
+      });
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [onError, refreshKey, user.id, user.role]);
+
+  useEffect(() => {
     setMultiFilters((current) => ({
       ...current,
-      statuses: current.statuses.filter((selected) => visibleItemStatusesByRole[user.role].includes(selected)),
+      statuses: current.statuses.filter((selected) => visibleTypeStatuses.includes(selected)),
     }));
-    setDetailFilters({
-      ...defaultDetailFilters(user.unidade),
-      statuses: status ? [filterOptionValue(status)] : [],
-    });
-  }, [activeTypeId, user.role, user.unidade]);
+    setDetailFilters(defaultDetailFilters(user.unidade));
+  }, [activeTypeId, user.role, user.unidade, visibleTypeStatuses]);
+
+  useEffect(() => {
+    const syncStatusFromRoute = () => {
+      const requestedStatus = getAppRouteStatus(window.location.hash);
+      const status = requestedStatus && visibleTypeStatuses.includes(requestedStatus)
+        ? requestedStatus
+        : null;
+
+      setMultiFilters((current) => ({
+        ...current,
+        statuses: status ? [status] : [],
+      }));
+    };
+
+    window.addEventListener('hashchange', syncStatusFromRoute);
+    window.addEventListener('popstate', syncStatusFromRoute);
+    return () => {
+      window.removeEventListener('hashchange', syncStatusFromRoute);
+      window.removeEventListener('popstate', syncStatusFromRoute);
+    };
+  }, [user.role, visibleTypeStatuses]);
 
   const groups = useMemo(() => {
     const grouped = new Map<string, InventoryGroup>();
@@ -280,11 +389,10 @@ export function InventoryPage({
       const matchesCatalog = !normalizedQuery || normalizeSearchText(typeName).includes(normalizedQuery);
       const matchesEb = !selectedEb || item.eb === selectedEb;
       const matchesType = multiFilters.types.length === 0 || multiFilters.types.includes(catalogCategoryFor(item));
-      const matchesStatus = multiFilters.statuses.length === 0 || multiFilters.statuses.includes(item.status);
       const matchesState = multiFilters.states.length === 0 || (item.state !== null && multiFilters.states.includes(item.state));
       const matchesOperation = multiFilters.operationalStatuses.length === 0
         || (item.operationalStatus !== null && multiFilters.operationalStatuses.includes(item.operationalStatus));
-      return matchesCatalog && matchesEb && matchesType && matchesStatus && matchesState && matchesOperation;
+      return matchesCatalog && matchesEb && matchesType && matchesState && matchesOperation;
     });
 
     filteredItems.forEach((item) => {
@@ -295,14 +403,48 @@ export function InventoryPage({
         name: typeName || 'Tipo sem nome',
         category: item.catalogCategory ?? null,
         items: [],
+        registrationStatuses: [],
+        typeRecordStatus: null,
+        hasPhysicalItems: false,
       };
       current.items.push(item);
+      current.hasPhysicalItems = true;
       grouped.set(key, current);
     });
+
+    inventoryTypeRecords.forEach((record) => {
+      const typeName = record.name.trim() || 'Tipo sem nome';
+      const status = inventoryTypeStatus(record.approvalStatus);
+      const category = record.category?.trim() || 'Sem tipo informado';
+      const matchesCatalog = !normalizedQuery || normalizeSearchText(typeName).includes(normalizedQuery);
+      const matchesType = multiFilters.types.length === 0 || multiFilters.types.includes(category);
+      const matchesStatus = multiFilters.statuses.length === 0 || multiFilters.statuses.includes(status);
+      const matchesItemOnlyFilters = multiFilters.states.length === 0 && multiFilters.operationalStatuses.length === 0;
+      const key = record.id;
+      const hasPhysicalGroup = grouped.has(key);
+      if (!matchesCatalog || !matchesType || !matchesStatus || (!matchesItemOnlyFilters && !hasPhysicalGroup)) {
+        grouped.delete(key);
+        return;
+      }
+
+      const current = grouped.get(key) ?? {
+        inventoryTypeId: key,
+        name: typeName,
+        category: record.category,
+        items: [],
+        registrationStatuses: [],
+        typeRecordStatus: null,
+        hasPhysicalItems: false,
+      };
+      current.typeRecordStatus = status;
+      if (!current.registrationStatuses.includes(status)) current.registrationStatuses.push(status);
+      grouped.set(key, current);
+    });
+
     return Array.from(grouped.values()).sort((left, right) =>
       left.name.localeCompare(right.name, 'pt-BR', { sensitivity: 'base' }),
     );
-  }, [filters.q, inventoryEbFilter, items, multiFilters]);
+  }, [filters.q, inventoryEbFilter, inventoryTypeRecords, items, multiFilters]);
 
   const isDetailView = activeTypeId !== null || activeTypeName !== null;
   useEffect(() => {
@@ -383,9 +525,9 @@ export function InventoryPage({
   }, [detailQuery, isDetailView, onError, refreshKey, user.id, user.role]);
   const detailFilterOptions = useMemo(() => ({
     operationalStatuses: makeFilterOptions(baseDetailItems.map((item) => item.operationalStatus), (value) => operationalStatusLabels[value as OperationalStatus]),
-    statuses: makeFilterOptions(baseDetailItems.map((item) => item.status), (value) => statusLabels[value as ItemStatus]),
+    statuses: visibleStatuses.map((status) => ({ value: filterOptionValue(status), label: statusLabels[status] })),
     states: makeFilterOptions(baseDetailItems.map((item) => item.state), (value) => stateLabels[value as ItemState]),
-  }), [baseDetailItems]);
+  }), [baseDetailItems, visibleStatuses]);
   const pageError = isDetailView ? detailError : error;
 
   const savedVisibleColumns = preferences.tables?.inventory?.visibleColumns;
@@ -405,10 +547,11 @@ export function InventoryPage({
     return () => window.clearTimeout(timer);
   }, [columnsVisible, visibleColumnsKey, savedVisibleColumnsKey, user.id, savePreferences]);
 
-  const availableTypes = useMemo(() => Array.from(new Set(items
-    .map(catalogCategoryFor)
-    .filter((value): value is string => Boolean(value?.trim()))))
-    .sort((left, right) => left.localeCompare(right, 'pt-BR', { sensitivity: 'base' })), [items]);
+  const availableTypes = useMemo(() => Array.from(new Set([
+    ...items.map(catalogCategoryFor),
+    ...inventoryTypeRecords.map((record) => record.category?.trim() || 'Sem tipo informado'),
+  ].filter((value): value is string => Boolean(value?.trim()))))
+    .sort((left, right) => left.localeCompare(right, 'pt-BR', { sensitivity: 'base' })), [inventoryTypeRecords, items]);
 
   const suggestions = useMemo(() => {
     const query = normalizeSearchText(filters.q.trim());
@@ -420,10 +563,16 @@ export function InventoryPage({
         counts.set(catalogName, (counts.get(catalogName) ?? 0) + 1);
       }
     });
+    inventoryTypeRecords.forEach((record) => {
+      const catalogName = record.name.trim();
+      if (catalogName && normalizeSearchText(catalogName).includes(query) && !counts.has(catalogName)) {
+        counts.set(catalogName, 1);
+      }
+    });
     return Array.from(counts.entries())
       .sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0], 'pt-BR'))
       .slice(0, 6);
-  }, [filters.q, items]);
+  }, [filters.q, inventoryTypeRecords, items]);
 
   const updateMultiFilter = <Key extends keyof MultiFilters>(key: Key, values: string[]) => {
     setMultiFilters((current) => ({ ...current, [key]: values }) as MultiFilters);
@@ -463,7 +612,7 @@ export function InventoryPage({
     })),
     ...detailFilters.statuses.map((value) => ({
       key: `status:${value}`,
-      label: `Situação do cadastro: ${filterOptionLabel(detailFilterOptions.statuses, value)}`,
+      label: `Situação do bem: ${filterOptionLabel(detailFilterOptions.statuses, value)}`,
       remove: () => updateDetailMultiFilter(
         'statuses',
         detailFilters.statuses.filter((selected) => selected !== value),
@@ -516,7 +665,7 @@ export function InventoryPage({
     })),
     ...multiFilters.statuses.map((value) => ({
       key: `status:${value}`,
-      label: `Situação do cadastro: ${statusLabels[value]}`,
+      label: `Situação do cadastro: ${inventoryTypeStatusLabels[value]}`,
       remove: () => updateMultiFilter('statuses', multiFilters.statuses.filter((selected) => selected !== value)),
     })),
     ...multiFilters.states.map((value) => ({
@@ -560,13 +709,14 @@ export function InventoryPage({
     { key: 'state', label: 'Condição', sortValue: (item) => item.state, renderCell: (item) => <NullableState state={item.state} /> },
     { key: 'operationalStatus', label: 'Situação de uso', sortValue: (item) => item.operationalStatus, mobileChipTone: 'success', renderCell: (item) => <NullableOperational status={item.operationalStatus} /> },
     { key: 'valor', label: 'Valor estimado', numeric: true, sortValue: (item) => item.valor, renderCell: (item) => item.valor === null ? '—' : formatCurrency(item.valor) },
-    { key: 'status', label: 'Situação', sortValue: (item) => item.status, mobileChipTone: 'neutral', renderCell: (item) => <StatusBadge status={item.status} /> },
+    { key: 'status', label: 'Situação do bem', sortValue: (item) => item.status, mobileChipTone: 'neutral', renderCell: (item) => <StatusBadge status={item.status} /> },
     { key: 'lastTimeTouched', label: 'Última movimentação', sortValue: (item) => item.lastTimeTouched, renderCell: (item) => formatDate(item.lastTimeTouched) },
   ], []);
 
   const getItemActions = (item: InventoryItem): TableAction[] => [
     { key: 'history', label: 'Ver histórico', icon: 'history', onSelect: () => openHistory(item) },
-    ...(canEditItem(user.role)
+    ...(canEditItem(user.role) && item.status !== 'written_off'
+      && !(user.role === 'adm' && item.status === 'pending')
       ? [{ key: 'edit', label: 'Editar bem', icon: 'edit' as const, onSelect: () => edit(item) }]
       : []),
   ];
@@ -716,7 +866,7 @@ export function InventoryPage({
               <FilterDropdown
                 id="inventory-status-filter"
                 label="Situação do cadastro"
-                options={visibleStatuses.map((value) => ({ value, label: statusLabels[value] }))}
+                options={visibleTypeStatuses.map((value) => ({ value, label: inventoryTypeStatusLabels[value] }))}
                 selectedValues={multiFilters.statuses}
                 onChange={(values) => updateMultiFilter('statuses', values)}
               />
@@ -793,7 +943,7 @@ export function InventoryPage({
             />
             <FilterDropdown
               id="inventory-details-status-filter"
-              label="Situação do cadastro"
+              label="Situação do bem"
               options={detailFilterOptions.statuses}
               selectedValues={detailFilters.statuses}
               onChange={(values) => updateDetailMultiFilter('statuses', values)}
@@ -859,10 +1009,27 @@ export function InventoryPage({
             columnControlTarget={groupColumnControlTarget}
             getRowKey={(group) => group.inventoryTypeId}
             getRowLabel={(group) => `Ver bens do tipo ${group.name}`}
+            getActionMenuLabel={user.role === 'adm' ? (group) => `Ações para o tipo ${group.name}` : undefined}
+            getActions={user.role === 'adm' ? (group) => [
+              ...(group.hasPhysicalItems ? [{ key: 'open', label: 'Ver bens', icon: 'eye' as const, onSelect: () => openGroup(group) }] : []),
+              ...(user.role === 'adm' && toggleInventoryType && group.typeRecordStatus === 'active' ? [{
+                key: 'deactivate', label: 'Inativar tipo', icon: 'close' as const, tone: 'danger' as const,
+                onSelect: () => toggleInventoryType(group.inventoryTypeId, false),
+              }] : []),
+              ...(user.role === 'adm' && toggleInventoryType && group.typeRecordStatus === 'inactive' ? [{
+                key: 'activate', label: 'Reativar tipo', icon: 'check' as const, tone: 'success' as const,
+                onSelect: () => toggleInventoryType(group.inventoryTypeId, true),
+              }] : []),
+            ] : undefined}
+            isRowClickable={(group) => group.hasPhysicalItems}
             onRowClick={openGroup}
             emptyState={loading
               ? <p className="p-8 text-center text-sm text-slate-500">Carregando inventário…</p>
-              : <p className="p-8 text-center text-sm text-slate-500">Nenhum bem encontrado. Tente mudar a busca ou os filtros.</p>}
+              : inventoryTypeRecordsLoading
+                ? <p className="p-8 text-center text-sm text-slate-500">Carregando tipos de bem…</p>
+                : inventoryTypeRecordsError
+                  ? <p role="alert" className="p-8 text-center text-sm text-rose-700">{inventoryTypeRecordsError}</p>
+                  : <p className="p-8 text-center text-sm text-slate-500">Nenhum item encontrado. Tente mudar a busca ou os filtros.</p>}
           />
         ) : (
           <DynamicDataTable<InventoryItem, ColumnKey>

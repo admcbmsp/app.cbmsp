@@ -28,8 +28,8 @@ const pageDetails: Record<AppPage, PageDetails> = {
     description: 'Atualize seus dados de identificação e contato.',
   },
   'inventory/types/new': {
-    label: 'Solicitar novo tipo de bem',
-    description: 'Peça o cadastro de um tipo para uso no estoque.',
+    label: 'Tipos de bem',
+    description: 'Solicite tipos novos e acompanhe suas solicitações.',
   },
   'inventory/movements/new': {
     label: 'Movimentação de estoque',
@@ -51,7 +51,7 @@ const userManagementNavigation = {
 } as const;
 
 const inventoryActionNavigation = [
-  { id: 'inventory/types/new', href: '#/inventory/types/new', icon: 'plus', label: 'Novo tipo' },
+  { id: 'inventory/types/new', href: '#/inventory/types/new', icon: 'plus', label: 'Tipos de bem' },
   { id: 'inventory/movements/new', href: '#/inventory/movements/new', icon: 'truck', label: 'Movimentar inventário' },
 ] as const;
 

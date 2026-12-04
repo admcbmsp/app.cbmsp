@@ -1,7 +1,8 @@
 import type { ColumnKey, InventoryColumn, InventoryGroupColumnKey } from './inventory.types';
-import type { ItemState, ItemStatus, OperationalStatus } from '../../types/domain';
+import type { InventoryTypeStatus, ItemState, ItemStatus, OperationalStatus } from '../../types/domain';
 
-export const statuses: ItemStatus[] = ['active', 'rejected', 'deactivated'];
+export const statuses: ItemStatus[] = ['active', 'pending', 'rejected', 'written_off'];
+export const inventoryTypeStatuses: InventoryTypeStatus[] = ['active', 'inactive', 'pending', 'rejected'];
 export const states: ItemState[] = ['novo', 'bom', 'regular'];
 export const operationalStatuses: OperationalStatus[] = ['operacional', 'em-manutencao', 'inservivel', 'em-transito'];
 export enum InventoryOrigin {
@@ -11,7 +12,12 @@ export enum InventoryOrigin {
 
 export const defaultGroupColumns: InventoryGroupColumnKey[] = [
   'description',
+  'registrationStatus',
   'total',
+  'status:active',
+  'status:written_off',
+  'status:pending',
+  'status:rejected',
   'operational:operacional',
 ];
 

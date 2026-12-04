@@ -6,9 +6,11 @@ import type {
   InventoryLocationEntityQueryDto,
   InventoryMovementDto,
   InventoryMovementRequestDto,
+  InventoryWriteOffRequestDto,
   InventoryQueryDto,
   InventoryTypeApprovalStatus,
   InventoryTypeDto,
+  InventoryTypeRequestHistoryDto,
   InventoryTypeRequestDto,
   InventoryWritePayloadDto,
   ManagedUserDto,
@@ -28,7 +30,9 @@ import {
   parseInventoryItem,
   parseInventoryLocationEntity,
   parseInventoryMovement,
+  parseInventoryWriteOffRequest,
   parseInventoryType,
+  parseInventoryTypeRequestHistory,
   parseManagedUser,
   parseManagedUsers,
   parsePagedResult,
@@ -265,18 +269,20 @@ export const listInventoryTypes = (
   approvalStatus: InventoryTypeApprovalStatus = 'approved',
   options: ReadOptions = {},
 ) => {
-  if (approvalStatus === 'rejected') {
-    return Promise.reject(new ApiError(400, 'O backend não oferece uma listagem de tipos rejeitados.'));
-  }
-  const path = approvalStatus === 'pending'
-    ? `/api/v1/inventory/types/requests/pending${queryString({ page, size })}`
-    : `/api/v1/inventory/types${queryString({ q, page, size })}`;
+  const path = approvalStatus === 'approved'
+    ? `/api/v1/inventory/types${queryString({ q, page, size })}`
+    : `/api/v1/inventory/types/requests/${approvalStatus}${queryString({ page, size })}`;
   return request<PagedResultDto<InventoryTypeDto>>(
     path,
     parsePagedResult(parseInventoryType),
     { signal: options.signal },
   );
 };
+
+export const listAllInventoryTypes = (
+  approvalStatus: InventoryTypeApprovalStatus = 'approved',
+  options: ReadOptions = {},
+) => fetchAllPages((page) => listInventoryTypes('', page, allPagesPageSize, approvalStatus, options));
 
 export const listMyPendingInventoryTypes = (page = 0, size = 25, options: ReadOptions = {}) =>
   request<PagedResultDto<InventoryTypeDto>>(
@@ -285,10 +291,36 @@ export const listMyPendingInventoryTypes = (page = 0, size = 25, options: ReadOp
     { signal: options.signal },
   );
 
+export const listMyInventoryTypeRequests = (options: ReadOptions = {}) =>
+  fetchAllPages((page) => request<PagedResultDto<InventoryTypeRequestHistoryDto>>(
+    `/api/v1/inventory/types/requests/mine${queryString({ page, size: allPagesPageSize })}`,
+    parsePagedResult(parseInventoryTypeRequestHistory),
+    { signal: options.signal },
+  ));
+
+export const listRejectedInventoryTypeRequests = (options: ReadOptions = {}) =>
+  fetchAllPages((page) => request<PagedResultDto<InventoryTypeRequestHistoryDto>>(
+    `/api/v1/inventory/types/requests/rejected${queryString({ page, size: allPagesPageSize })}`,
+    parsePagedResult(parseInventoryTypeRequestHistory),
+    { signal: options.signal },
+  ));
+
 export const requestInventoryType = (payload: InventoryTypeRequestDto) => request<InventoryTypeDto>(
   '/api/v1/inventory/types',
   parseInventoryType,
   { method: 'POST', body: JSON.stringify(payload) },
+);
+
+export const resubmitInventoryType = (id: string, payload: InventoryTypeRequestDto) => request<InventoryTypeDto>(
+  `/api/v1/inventory/types/${id}/resubmit`,
+  parseInventoryType,
+  { method: 'POST', body: JSON.stringify(payload) },
+);
+
+export const setInventoryTypeActive = (id: string, active: boolean) => request<InventoryTypeDto>(
+  `/api/v1/inventory/types/${id}/${active ? 'activate' : 'deactivate'}`,
+  parseInventoryType,
+  { method: 'POST', body: '{}' },
 );
 
 export function reviewInventoryType(id: string, action: 'approve'): Promise<InventoryTypeDto>;
@@ -314,6 +346,64 @@ export const createInventoryMovement = (payload: InventoryMovementRequestDto) =>
   parseInventoryMovement,
   { method: 'POST', body: JSON.stringify(payload) },
 );
+
+export const listPendingInventoryItemRequests = (options: ReadOptions = {}) =>
+  fetchAllPages((page) => listInventory({ status: 'pending', page, size: allPagesPageSize }, options));
+
+export function reviewInventoryItem(id: string, action: 'approve'): Promise<InventoryItemDto>;
+export function reviewInventoryItem(id: string, action: 'reject', note: string): Promise<InventoryItemDto>;
+export function reviewInventoryItem(
+  id: string,
+  action: 'approve' | 'reject',
+  note?: string,
+): Promise<InventoryItemDto> {
+  const cleanNote = note?.trim();
+  if (action === 'reject' && !cleanNote) {
+    return Promise.reject(new ApiError(400, 'Informe o motivo da rejeição do bem.'));
+  }
+  return request<InventoryItemDto>(
+    `/api/v1/inventory/items/${id}/${action}`,
+    parseInventoryItem,
+    { method: 'POST', body: JSON.stringify(cleanNote ? { note: cleanNote } : {}) },
+  );
+}
+
+export const requestInventoryWriteOff = (itemId: string, note: string) => request<InventoryWriteOffRequestDto>(
+  `/api/v1/inventory/items/${itemId}/write-off-requests`,
+  parseInventoryWriteOffRequest,
+  { method: 'POST', body: JSON.stringify({ note: note.trim() }) },
+);
+
+const listInventoryWriteOffRequests = (path: string, options: ReadOptions = {}) =>
+  fetchAllPages((page) => request<PagedResultDto<InventoryWriteOffRequestDto>>(
+    `${path}${queryString({ page, size: allPagesPageSize })}`,
+    parsePagedResult(parseInventoryWriteOffRequest),
+    { signal: options.signal },
+  ));
+
+export const listPendingInventoryWriteOffRequests = (options: ReadOptions = {}) =>
+  listInventoryWriteOffRequests('/api/v1/inventory/write-off-requests/pending', options);
+
+export const listMyInventoryWriteOffRequests = (options: ReadOptions = {}) =>
+  listInventoryWriteOffRequests('/api/v1/inventory/write-off-requests/mine', options);
+
+export function reviewInventoryWriteOffRequest(id: string, action: 'approve'): Promise<InventoryWriteOffRequestDto>;
+export function reviewInventoryWriteOffRequest(id: string, action: 'reject', note: string): Promise<InventoryWriteOffRequestDto>;
+export function reviewInventoryWriteOffRequest(
+  id: string,
+  action: 'approve' | 'reject',
+  note?: string,
+): Promise<InventoryWriteOffRequestDto> {
+  const cleanNote = note?.trim();
+  if (action === 'reject' && !cleanNote) {
+    return Promise.reject(new ApiError(400, 'Informe o motivo da rejeição da baixa.'));
+  }
+  return request<InventoryWriteOffRequestDto>(
+    `/api/v1/inventory/write-off-requests/${id}/${action}`,
+    parseInventoryWriteOffRequest,
+    { method: 'POST', body: JSON.stringify(cleanNote ? { note: cleanNote } : {}) },
+  );
+}
 
 export function listAllHistory(itemId: string, options: ReadOptions = {}) {
   return fetchAllPages(async (page) => {

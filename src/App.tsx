@@ -5,10 +5,16 @@ import {
   createInventoryMovement,
   listManagedUsers,
   listInventoryTypes,
+  listMyInventoryTypeRequests,
   listMyPendingInventoryTypes,
   patchUserPreferences,
+  requestInventoryWriteOff,
   requestInventoryType,
+  resubmitInventoryType,
+  reviewInventoryItem,
   reviewInventoryType,
+  reviewInventoryWriteOffRequest,
+  setInventoryTypeActive,
   updateManagedUserRole as updateManagedUserRoleApi,
   updateInventoryItem,
   updateMyProfile,
@@ -18,7 +24,9 @@ import type {
   InventoryItemDto as InventoryItem,
   InventoryMovementRequestDto,
   InventoryTypeDto,
+  InventoryTypeRequestHistoryDto,
   InventoryTypeRequestDto,
+  InventoryWriteOffRequestDto,
   InventoryWritePayloadDto as InventoryWritePayload,
   ManagedUserDto,
 } from './services/api/dto';
@@ -75,6 +83,9 @@ function App() {
   const [refreshKey, setRefreshKey] = useState(0);
   const [historyItem, setHistoryItem] = useState<InventoryItem | null>(null);
   const [pendingInventoryTypes, setPendingInventoryTypes] = useState<InventoryTypeDto[]>([]);
+  const [myInventoryTypeRequests, setMyInventoryTypeRequests] = useState<InventoryTypeRequestHistoryDto[]>([]);
+  const [requestHistoryLoading, setRequestHistoryLoading] = useState(false);
+  const [requestHistoryError, setRequestHistoryError] = useState('');
   const [managedUsers, setManagedUsers] = useState<ManagedUserDto[]>([]);
   const [managedUsersLoading, setManagedUsersLoading] = useState(false);
   const [managedUsersError, setManagedUsersError] = useState('');
@@ -207,6 +218,34 @@ function App() {
       controller.abort();
     };
   }, [refreshKey, reportError, session]);
+
+  useEffect(() => {
+    if (!session || session.role !== 'almoxarife') {
+      setMyInventoryTypeRequests([]);
+      setRequestHistoryLoading(false);
+      setRequestHistoryError('');
+      return undefined;
+    }
+    if (currentPage !== 'inventory/types/new') return undefined;
+
+    let active = true;
+    const controller = new AbortController();
+    setRequestHistoryLoading(true);
+    setRequestHistoryError('');
+    void listMyInventoryTypeRequests({ signal: controller.signal })
+      .then((requests) => { if (active) setMyInventoryTypeRequests(requests); })
+      .catch((failure: unknown) => {
+        if (active && !(failure instanceof DOMException && failure.name === 'AbortError')) {
+          setRequestHistoryError(errorText(failure));
+          reportError(failure);
+        }
+      })
+      .finally(() => { if (active) setRequestHistoryLoading(false); });
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [currentPage, refreshKey, reportError, session]);
 
   useEffect(() => {
     if (!session || session.role !== 'adm' || currentPage !== 'users') {
@@ -357,10 +396,18 @@ function App() {
     setToast({ message: 'Unidade atualizada com sucesso.', tone: 'success' });
   };
 
-  const saveInventoryTypeRequest = async (payload: InventoryTypeRequestDto) => {
-    await requestInventoryType(payload);
+  const saveInventoryTypeRequest = async (payload: InventoryTypeRequestDto, resubmissionId?: string) => {
+    if (resubmissionId) await resubmitInventoryType(resubmissionId, payload);
+    else await requestInventoryType(payload);
     changed();
-    setToast({ message: 'Solicitação de novo tipo enviada para aprovação.', tone: 'success' });
+    setToast({
+      message: resubmissionId
+        ? 'Tipo corrigido e reenviado para aprovação.'
+        : session?.role === 'adm'
+          ? 'Tipo criado como ativo.'
+          : 'Solicitação de novo tipo enviada para aprovação.',
+      tone: 'success',
+    });
     returnFromInventoryWorkflow();
   };
 
@@ -383,17 +430,81 @@ function App() {
     });
   };
 
+  const toggleInventoryType = async (typeId: string, active: boolean) => {
+    await setInventoryTypeActive(typeId, active);
+    changed();
+    setToast({
+      message: active ? 'Tipo reativado.' : 'Tipo inativado. Os bens já cadastrados continuam visíveis.',
+      tone: 'success',
+    });
+  };
+
   const saveInventoryMovement = async (payload: InventoryMovementRequestDto) => {
     await createInventoryMovement(payload);
     setHistoryItem(null);
     changed();
-    const messages = {
-      entry: 'Unidade adicionada ao estoque.',
-      exit: 'Baixa registrada para a unidade.',
-      transfer: 'Transferência registrada.',
-    };
-    setToast({ message: messages[payload.action], tone: 'success' });
+    setToast({
+      message: session?.role === 'almoxarife'
+        ? 'Bem cadastrado e enviado para aprovação.'
+        : 'Bem cadastrado como ativo.',
+      tone: 'success',
+    });
     returnFromInventoryWorkflow();
+  };
+
+  const requestInventoryWriteOffFromPage = async (itemId: string, note: string) => {
+    const request = await requestInventoryWriteOff(itemId, note);
+    changed();
+    setToast({
+      message: request.status === 'approved'
+        ? 'Baixa efetivada. O bem foi marcado como fora de uso.'
+        : 'Solicitação de baixa enviada para aprovação.',
+      tone: request.status === 'approved' ? 'success' : 'info',
+    });
+    returnFromInventoryWorkflow();
+  };
+
+  const reviewInventoryItemRequest = async (item: InventoryItem, action: 'approve' | 'reject') => {
+    if (action === 'reject') {
+      const note = window.prompt('Informe o motivo da rejeição do bem:');
+      if (note === null) return;
+      if (!note.trim()) {
+        setToast({ message: 'Informe o motivo da rejeição do bem.', tone: 'error' });
+        return;
+      }
+      await reviewInventoryItem(item.uuid, action, note);
+    } else {
+      await reviewInventoryItem(item.uuid, action);
+    }
+    changed();
+    setToast({
+      message: action === 'approve' ? 'Bem aprovado e incluído no estoque.' : 'Cadastro do bem rejeitado.',
+      tone: action === 'approve' ? 'success' : 'info',
+    });
+  };
+
+  const reviewWriteOffRequest = async (
+    request: InventoryWriteOffRequestDto,
+    action: 'approve' | 'reject',
+  ) => {
+    if (action === 'reject') {
+      const note = window.prompt('Informe o motivo da rejeição da baixa:');
+      if (note === null) return;
+      if (!note.trim()) {
+        setToast({ message: 'Informe o motivo da rejeição da baixa.', tone: 'error' });
+        return;
+      }
+      await reviewInventoryWriteOffRequest(request.id, action, note);
+    } else {
+      await reviewInventoryWriteOffRequest(request.id, action);
+    }
+    changed();
+    setToast({
+      message: action === 'approve'
+        ? 'Baixa aprovada. O bem foi marcado como baixado e fora de uso.'
+        : 'Solicitação de baixa rejeitada; o estado do bem foi mantido.',
+      tone: action === 'approve' ? 'success' : 'info',
+    });
   };
 
   const saveProfile = async (values: ProfileFormValues) => {
@@ -471,6 +582,10 @@ function App() {
             openHistory={setHistoryItem}
             approveType={(type) => { void reviewInventoryTypeRequest(type, 'approve'); }}
             rejectType={(type) => { void reviewInventoryTypeRequest(type, 'reject'); }}
+            approveItem={(item) => { void reviewInventoryItemRequest(item, 'approve'); }}
+            rejectItem={(item) => { void reviewInventoryItemRequest(item, 'reject'); }}
+            approveWriteOff={(request) => { void reviewWriteOffRequest(request, 'approve'); }}
+            rejectWriteOff={(request) => { void reviewWriteOffRequest(request, 'reject'); }}
           />
         : currentPage === 'users'
           ? <UserManagementPage
@@ -485,8 +600,13 @@ function App() {
           ? <ProfilePage user={session} saving={profileSaving} onSave={saveProfile} onApiError={reportError} />
           : currentPage === 'inventory/types/new'
             ? <InventoryTypeRequestPage
+                role={session.role}
                 onCancel={returnFromInventoryWorkflow}
                 onRequest={saveInventoryTypeRequest}
+                requestHistory={myInventoryTypeRequests}
+                requestHistoryLoading={requestHistoryLoading}
+                requestHistoryError={requestHistoryError}
+                onRefreshRequestHistory={() => setRefreshKey((value) => value + 1)}
                 onApiError={reportError}
                 onToast={showToast}
               />
@@ -495,6 +615,7 @@ function App() {
                   role={session.role}
                   onCancel={returnFromInventoryWorkflow}
                   save={saveInventoryMovement}
+                  requestWriteOff={requestInventoryWriteOffFromPage}
                   onApiError={reportError}
                   onToast={showToast}
                 />
@@ -506,6 +627,7 @@ function App() {
             onError={reportError}
             openHistory={setHistoryItem}
             edit={(item) => setModal({ mode: 'edit', item })}
+            toggleInventoryType={(typeId, active) => { void toggleInventoryType(typeId, active); }}
             selectedInventoryTypeId={selectedInventoryType?.inventoryTypeId ?? null}
             selectedInventoryTypeName={selectedInventoryType?.description || null}
             openInventoryType={openInventoryType}

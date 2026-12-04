@@ -109,7 +109,7 @@ export interface InventoryWritePayloadDto {
   nrPatrimonio?: string;
 }
 
-export type InventoryTypeApprovalStatus = 'pending' | 'approved' | 'rejected';
+export type InventoryTypeApprovalStatus = 'pending' | 'approved' | 'inactive' | 'rejected';
 
 /** Master inventory type, approved before it can be used in stock movements. */
 export interface InventoryTypeDto {
@@ -121,6 +121,31 @@ export interface InventoryTypeDto {
   approvalStatus: InventoryTypeApprovalStatus;
 }
 
+export type InventoryWriteOffStatus = 'pending' | 'approved' | 'rejected';
+
+export interface InventoryWriteOffRequestDto {
+  id: string;
+  inventoryItemId: string;
+  inventoryTypeName: string;
+  patrimonyNumber: string;
+  status: InventoryWriteOffStatus;
+  requestedByName: string | null;
+  requestNote: string;
+  requestedAt: string;
+  reviewedByName: string | null;
+  reviewedAt: string | null;
+  reviewNote: string | null;
+}
+
+/** Review metadata shown to the requester in their own request history. */
+export interface InventoryTypeRequestHistoryDto extends InventoryTypeDto {
+  requestedByName: string | null;
+  requestedAt: string;
+  reviewedAt: string | null;
+  reviewedByName: string | null;
+  reviewNote: string | null;
+}
+
 /** New master type request; the API always creates it as pending. */
 export interface InventoryTypeRequestDto {
   name: string;
@@ -129,7 +154,8 @@ export interface InventoryTypeRequestDto {
   subcategory?: string | null;
 }
 
-export type InventoryMovementAction = 'entry' | 'exit' | 'transfer';
+export type InventoryMovementAction = 'entry' | 'transfer' | 'write_off' | 'exit';
+export type InventoryMovementRequestAction = 'entry' | 'transfer';
 
 /** Physical unit data collected as part of an inventory entry. */
 export interface InventoryEntryItemDto {
@@ -145,7 +171,7 @@ export interface InventoryEntryItemDto {
 
 /** A stock operation against one physical item. Entry creates the item. */
 export interface InventoryMovementRequestDto {
-  action: InventoryMovementAction;
+  action: InventoryMovementRequestAction;
   inventoryTypeId?: string;
   inventoryItemId?: string;
   item?: InventoryEntryItemDto;

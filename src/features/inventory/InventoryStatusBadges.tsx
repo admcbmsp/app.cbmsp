@@ -1,10 +1,11 @@
 import type { NullableOperationalProps, NullableStateProps, StatusBadgeProps } from './inventory.types';
-import type { ItemState, ItemStatus, OperationalStatus } from '../../types/domain';
+import type { InventoryTypeStatus, ItemState, ItemStatus, OperationalStatus } from '../../types/domain';
 import {
   getOperationalStatusLabel,
   getStateLabel,
   getStatusLabel,
 } from '../../utils/inventory';
+import { inventoryTypeStatusLabels } from '../../types/domain';
 
 type InventoryBadgeTone = 'primary' | 'success' | 'warning' | 'error' | 'neutral';
 
@@ -12,7 +13,14 @@ const statusTones: Record<ItemStatus, InventoryBadgeTone> = {
   active: 'success',
   pending: 'warning',
   rejected: 'error',
-  deactivated: 'neutral',
+  written_off: 'neutral',
+};
+
+const inventoryTypeStatusTones: Record<InventoryTypeStatus, InventoryBadgeTone> = {
+  active: 'success',
+  inactive: 'neutral',
+  pending: 'warning',
+  rejected: 'error',
 };
 
 const stateTones: Record<ItemState, InventoryBadgeTone> = {
@@ -46,6 +54,16 @@ export function InventoryStatusBadge({ label, tone, dot = false }: InventoryStat
 export function StatusBadge({ status }: StatusBadgeProps) {
   return (
     <InventoryStatusBadge label={getStatusLabel(status)} tone={statusTones[status]} dot />
+  );
+}
+
+export function InventoryTypeStatusBadge({ status }: { status: InventoryTypeStatus }) {
+  return (
+    <InventoryStatusBadge
+      label={inventoryTypeStatusLabels[status]}
+      tone={inventoryTypeStatusTones[status]}
+      dot
+    />
   );
 }
 

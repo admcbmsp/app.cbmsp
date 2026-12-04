@@ -12,7 +12,7 @@ import type { InventoryMovementPageProps } from './inventory.types';
 import { searchApprovedInventoryTypes } from './inventoryTypeSearch';
 import { LocationSelectFields } from './LocationSelectFields';
 
-type InventoryMovementPageAction = 'entry' | 'exit';
+type InventoryMovementPageAction = 'entry' | 'write_off';
 
 const normalizeTypeName = (value: string) => value
   .normalize('NFD')
@@ -28,7 +28,7 @@ const itemLabel = (item: InventoryItemDto) => [
   item.place || item.eb,
 ].filter(Boolean).join(' · ');
 
-export function InventoryMovementPage({ role, onCancel, save, onApiError, onToast }: InventoryMovementPageProps) {
+export function InventoryMovementPage({ role, onCancel, save, requestWriteOff, onApiError, onToast }: InventoryMovementPageProps) {
   const [action, setAction] = useState<InventoryMovementPageAction>('entry');
   const [typeQuery, setTypeQuery] = useState('');
   const [itemQuery, setItemQuery] = useState('');
@@ -53,7 +53,7 @@ export function InventoryMovementPage({ role, onCancel, save, onApiError, onToas
     const query = itemQuery.trim();
     setSelectedItemId('');
 
-    if (action !== 'exit' || query.length < 3) {
+    if (action !== 'write_off' || query.length < 3) {
       setItems([]);
       setItemsLoading(false);
       return () => controller.abort();
@@ -87,8 +87,12 @@ export function InventoryMovementPage({ role, onCancel, save, onApiError, onToas
       setError('Selecione um tipo aprovado. Se for um tipo novo, solicite o cadastro mestre primeiro.');
       return;
     }
-    if (action === 'exit' && !selectedItem) {
+    if (action === 'write_off' && !selectedItem) {
       setError('Busque e selecione a unidade concreta.');
+      return;
+    }
+    if (action === 'write_off' && !notes.trim()) {
+      setError('Informe o motivo para solicitar a baixa.');
       return;
     }
     if (action === 'entry' && (!location.sgbId || !location.ebId || !location.placeId)) {
@@ -111,8 +115,10 @@ export function InventoryMovementPage({ role, onCancel, save, onApiError, onToas
       setError('O valor deve ser igual ou maior que zero.');
       return;
     }
-    const payload = action === 'entry'
-      ? {
+    setBusy(true);
+    try {
+      if (action === 'entry') {
+        await save({
           action,
           inventoryTypeId: selectedType?.id,
           item: {
@@ -126,16 +132,10 @@ export function InventoryMovementPage({ role, onCancel, save, onApiError, onToas
             origin: origin.trim() || null,
           },
           ...(notes.trim() ? { notes: notes.trim() } : {}),
-        }
-      : {
-          action,
-          inventoryItemId: selectedItem?.uuid,
-          ...(notes.trim() ? { notes: notes.trim() } : {}),
-        };
-
-    setBusy(true);
-    try {
-      await save(payload);
+        });
+      } else {
+        await requestWriteOff(selectedItem!.uuid, notes.trim());
+      }
     } catch (failure) {
       const message = errorText(failure);
       setError(message);
@@ -152,7 +152,7 @@ export function InventoryMovementPage({ role, onCancel, save, onApiError, onToas
           <p className="text-xs font-bold uppercase text-primary">Unidade concreta</p>
           <h1 id="inventory-movement-title" className="mt-2 text-2xl font-semibold text-slate-950">Movimentação de estoque</h1>
           <p id="inventory-movement-description" className="mt-1 text-sm text-slate-500">
-            Entrada e baixa de unidades não precisam de aprovação.
+            Inclusões do almoxarife aguardam aprovação. A baixa só é efetivada após aprovação do administrador.
           </p>
         </header>
 
@@ -164,7 +164,7 @@ export function InventoryMovementPage({ role, onCancel, save, onApiError, onToas
             setError('');
           }}>
             <option value="entry">Adicionar unidade ao estoque</option>
-            <option value="exit">Dar baixa em unidade</option>
+            <option value="write_off">Solicitar baixa de unidade</option>
           </Select>
 
           {action === 'entry' ? (
@@ -241,13 +241,16 @@ export function InventoryMovementPage({ role, onCancel, save, onApiError, onToas
             </div>
           )}
 
-          <TextArea id="movement-notes" label="Observação da movimentação" maxLength={2000} value={notes} onChange={(event) => setNotes(event.target.value)} />
+          <TextArea id="movement-notes" label={action === 'write_off' ? 'Motivo da baixa' : 'Observação da movimentação'} required={action === 'write_off'} maxLength={2000} value={notes} onChange={(event) => setNotes(event.target.value)} />
           {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
-          {role === 'almoxarife' && <p className="text-xs text-slate-500">Esta movimentação será registrada sem aprovação administrativa.</p>}
+          {role === 'almoxarife' && action === 'entry' && <p className="text-xs text-amber-700">O bem ficará pendente e só entrará no estoque após aprovação do administrador.</p>}
+          {role === 'almoxarife' && action === 'write_off' && <p className="text-xs text-amber-700">Enquanto aguarda a decisão, o bem permanece no estado atual e continua registrado no estoque.</p>}
+          {role === 'adm' && action === 'entry' && <p className="text-xs text-slate-500">O bem será cadastrado diretamente como ativo.</p>}
+          {role === 'adm' && action === 'write_off' && <p className="text-xs text-slate-500">A baixa será efetivada imediatamente e não poderá ser revertida.</p>}
           <footer className="flex justify-end gap-2 border-t border-slate-100 pt-4">
           <Button type="button" variant="secondary" onClick={onCancel}>Voltar</Button>
           <Button type="submit" loading={busy} disabled={busy || typesLoading}>
-            Registrar movimentação
+            {action === 'entry' ? 'Registrar bem' : role === 'adm' ? 'Efetivar baixa' : 'Solicitar baixa'}
           </Button>
         </footer>
         </form>

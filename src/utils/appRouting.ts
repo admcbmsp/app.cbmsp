@@ -1,6 +1,6 @@
 import type { AppPage } from '../types/app';
-import { itemStatuses } from '../types/domain';
-import type { ItemStatus } from '../types/domain';
+import { inventoryTypeStatuses } from '../types/domain';
+import type { InventoryTypeStatus } from '../types/domain';
 
 export type AppRoute = AppPage | 'login';
 
@@ -36,10 +36,10 @@ export const getAppRouteDetails = (hash: string): AppRouteDetails | null => {
   return inventoryTypeId ? { inventoryTypeId, description: '' } : null;
 };
 
-export const getAppRouteStatus = (hash: string): ItemStatus | null => {
+export const getAppRouteStatus = (hash: string): InventoryTypeStatus | null => {
   const { params } = hashParts(hash);
   const status = params.get('status');
-  return status && itemStatuses.includes(status as ItemStatus) ? status as ItemStatus : null;
+  return status && inventoryTypeStatuses.includes(status as InventoryTypeStatus) ? status as InventoryTypeStatus : null;
 };
 
 export const isValidAppRouteHash = (hash: string) => {
@@ -57,7 +57,7 @@ export const parseAppRoute = (hash: string): AppRoute => {
 export const getAppRouteHash = (
   route: AppRoute,
   details?: AppRouteDetails | null,
-  inventoryStatus?: ItemStatus | null,
+  inventoryStatus?: InventoryTypeStatus | null,
 ) => {
   const routePage: AppRoute = route === 'details' && !details?.inventoryTypeId ? 'inventory' : route;
   const params = new URLSearchParams();
@@ -71,7 +71,7 @@ export const getAppRouteHash = (
     const unit = currentParams.get('unit');
     if (unit) params.set('unit', unit);
     const status = inventoryStatus === undefined ? currentParams.get('status') : inventoryStatus;
-    if (status && itemStatuses.includes(status as ItemStatus)) params.set('status', status);
+    if (status && inventoryTypeStatuses.includes(status as InventoryTypeStatus)) params.set('status', status);
   }
 
   const query = params.toString();
@@ -82,7 +82,7 @@ export const updateAppRouteUrl = (
   route: AppRoute,
   replace = false,
   details?: AppRouteDetails | null,
-  inventoryStatus?: ItemStatus | null,
+  inventoryStatus?: InventoryTypeStatus | null,
 ) => {
   const nextHash = getAppRouteHash(route, details, inventoryStatus);
   if (window.location.hash === nextHash) return;

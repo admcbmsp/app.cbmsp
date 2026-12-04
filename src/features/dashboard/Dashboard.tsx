@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '../../components/Icon';
 import { ProfileUnitSelect } from '../profile/ProfileUnitSelect';
 import { StatusBadge } from '../inventory/InventoryStatusBadges';
@@ -8,6 +8,12 @@ import { formatQuantity, getTypeIcon } from '../../utils/inventory';
 import { inventoryTypeNameOf } from '../../services/api/dto';
 import { dash } from '../shared/display';
 import { useDashboardInventory } from './useDashboardInventory';
+import {
+  listMyInventoryWriteOffRequests,
+  listPendingInventoryItemRequests,
+  listPendingInventoryWriteOffRequests,
+} from '../../services/api';
+import type { InventoryItemDto as InventoryItem, InventoryWriteOffRequestDto } from '../../services/api/dto';
 import { dashboardCardDefinitions, maximumDashboardEbFilters } from './dashboard.constants';
 import { createDefaultDashboardSnapshot } from './dashboard.utils';
 import { DashboardViewTemplates } from './DashboardViewTemplates';
@@ -37,6 +43,10 @@ export function Dashboard({
   openHistory,
   approveType,
   rejectType,
+  approveItem,
+  rejectItem,
+  approveWriteOff,
+  rejectWriteOff,
 }: DashboardProps) {
   const isInventoryManager = user.role === 'almoxarife';
   const ebSelectionPending = useRef(false);
@@ -71,6 +81,8 @@ export function Dashboard({
     }, {}),
   ).sort((left, right) => right[1] - left[1]).slice(0, 5), [items]);
   const maxCategory = categories[0]?.[1] ?? 1;
+  const [pendingItems, setPendingItems] = useState<InventoryItem[]>([]);
+  const [writeOffRequests, setWriteOffRequests] = useState<InventoryWriteOffRequestDto[]>([]);
   const recent = useMemo(() => [...items]
     .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))
     .slice(0, 5), [items]);
@@ -82,6 +94,40 @@ export function Dashboard({
   const noItemsMessage = snapshot.filters.ebs.length > 0
     ? 'Nenhum bem encontrado nas EBs selecionadas.'
     : 'Nenhum bem encontrado.';
+
+  useEffect(() => {
+    if (user.role === 'reader') {
+      setPendingItems([]);
+      setWriteOffRequests([]);
+      return undefined;
+    }
+    let active = true;
+    const controller = new AbortController();
+    const loadWriteOffRequests = user.role === 'adm'
+      ? listPendingInventoryWriteOffRequests({ signal: controller.signal })
+      : listMyInventoryWriteOffRequests({ signal: controller.signal });
+    void Promise.all([
+      listPendingInventoryItemRequests({ signal: controller.signal }),
+      loadWriteOffRequests,
+    ])
+      .then(([items, requests]) => {
+        if (active) {
+          setPendingItems(items);
+          setWriteOffRequests(requests);
+        }
+      })
+      .catch((failure: unknown) => {
+        if (active && !(failure instanceof DOMException && failure.name === 'AbortError')) {
+          setPendingItems([]);
+          setWriteOffRequests([]);
+          onApiError(failure);
+        }
+      });
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [onApiError, refreshKey, user.id, user.role]);
 
   const addEb = (value: string) => {
     if (ebSelectionPending.current) return;
@@ -156,11 +202,11 @@ export function Dashboard({
     if (cardId === 'pending-type-count') {
       return statCard(
         'pending-type-count',
-        isInventoryManager ? 'Seus pedidos pendentes' : 'Tipos aguardando aprovação',
-        formatQuantity(pendingTypes.length),
+        isInventoryManager ? 'Pendências em análise' : 'Pendências aguardando aprovação',
+        formatQuantity(pendingTypes.length + pendingItems.length + writeOffRequests.filter((request) => request.status === 'pending').length),
         isInventoryManager
-          ? 'Tipos que você enviou e aguardam análise.'
-          : 'Tipos mestre que precisam de revisão.',
+          ? 'Tipos, bens concretos e baixas que aguardam análise.'
+          : 'Tipos, bens concretos e baixas que precisam de revisão.',
         'clock',
       );
     }
@@ -170,12 +216,12 @@ export function Dashboard({
         <article className={`min-w-0 rounded border border-slate-200 bg-white p-5 shadow-sm sm:p-6 ${cardLayouts[cardId]}`}>
           <div>
             <h2 className="break-words text-lg font-semibold text-slate-950">
-              {isInventoryManager ? 'Seus tipos aguardando aprovação' : 'Tipos aguardando aprovação'}
+                {isInventoryManager ? 'Solicitações e bens aguardando análise' : 'Aprovações pendentes'}
             </h2>
             <p className="mt-1 break-words text-sm text-slate-500">
               {isInventoryManager
-                ? 'Acompanhe os pedidos de tipo que você enviou para análise.'
-                : 'A aprovação libera o tipo para movimentações de estoque.'}
+                ? 'Acompanhe seus tipos e pedidos de baixa, além dos bens concretos que aguardam aprovação.'
+                : 'Revise tipos, novos bens concretos e pedidos de baixa.'}
             </p>
           </div>
           <div className="mt-5 divide-y divide-slate-100">
@@ -199,11 +245,51 @@ export function Dashboard({
                 )}
               </div>
             ))}
-            {pendingTypes.length === 0 && (
+            {pendingItems.slice(0, 5).map((item) => (
+              <div key={item.uuid} className="flex min-w-0 items-center gap-3 py-3">
+                <div className="min-w-0 flex-1">
+                  <p className="break-words text-sm font-semibold text-slate-800">{inventoryTypeNameOf(item)} · {item.nrPatrimonio}</p>
+                  <p className="mt-1 break-words text-xs text-slate-500">Novo bem concreto pendente de aprovação</p>
+                </div>
+                {user.role === 'adm' && approveItem && rejectItem && (
+                  <div className="flex shrink-0 items-center gap-1">
+                    <AppIconButton label="Aprovar bem" onClick={() => approveItem(item)} className="text-emerald-600">
+                      <Icon name="check" className="h-4 w-4" />
+                    </AppIconButton>
+                    <AppIconButton label="Rejeitar bem" onClick={() => rejectItem(item)} className="text-rose-600">
+                      <Icon name="close" className="h-4 w-4" />
+                    </AppIconButton>
+                  </div>
+                )}
+              </div>
+            ))}
+            {writeOffRequests.map((request) => (
+              <div key={request.id} className="flex min-w-0 items-center gap-3 py-3">
+                <div className="min-w-0 flex-1">
+                  <p className="break-words text-sm font-semibold text-slate-800">Baixa · {request.inventoryTypeName} · {request.patrimonyNumber}</p>
+                  <p className="mt-1 break-words text-xs text-slate-500">{request.requestNote}</p>
+                  {request.status === 'rejected' && request.reviewNote && (
+                    <p className="mt-1 break-words text-xs text-rose-700">Motivo da rejeição: {request.reviewNote}</p>
+                  )}
+                  {user.role === 'almoxarife' && <Badge variant={request.status === 'rejected' ? 'danger' : request.status === 'approved' ? 'success' : 'warning'}>{request.status === 'approved' ? 'Aprovada' : request.status === 'rejected' ? 'Rejeitada' : 'Pendente'}</Badge>}
+                </div>
+                {user.role === 'adm' && request.status === 'pending' && approveWriteOff && rejectWriteOff && (
+                  <div className="flex shrink-0 items-center gap-1">
+                    <AppIconButton label="Aprovar baixa" onClick={() => approveWriteOff(request)} className="text-emerald-600">
+                      <Icon name="check" className="h-4 w-4" />
+                    </AppIconButton>
+                    <AppIconButton label="Rejeitar baixa" onClick={() => rejectWriteOff(request)} className="text-rose-600">
+                      <Icon name="close" className="h-4 w-4" />
+                    </AppIconButton>
+                  </div>
+                )}
+              </div>
+            ))}
+            {pendingTypes.length === 0 && pendingItems.length === 0 && writeOffRequests.length === 0 && (
               <p className="py-5 text-sm text-slate-500">
                 {isInventoryManager
-                  ? 'Você não tem tipos aguardando aprovação.'
-                  : 'Nenhum tipo aguardando aprovação.'}
+                  ? 'Você não tem solicitações para acompanhar.'
+                  : 'Nenhuma aprovação pendente.'}
               </p>
             )}
           </div>

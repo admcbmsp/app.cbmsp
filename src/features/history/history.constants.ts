@@ -5,5 +5,7 @@ export const actionLabels: Record<string, string> = {
   approved: 'Aprovado',
   rejected: 'Não aprovado',
   moved: 'Movimentado',
-  deactivated: 'Inativado',
+  resubmitted: 'Reenviado para aprovação',
+  written_off: 'Baixado',
+  write_off_rejected: 'Baixa rejeitada',
 };

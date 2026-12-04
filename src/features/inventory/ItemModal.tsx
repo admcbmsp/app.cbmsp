@@ -131,7 +131,11 @@ export function ItemModal({ item, role, close, save, onApiError, onToast }: Item
             Cancelar
           </Button>
           <Button type="submit" form="inventory-item-form" disabled={busy}>
-            {busy ? 'Salvando…' : 'Salvar alterações'}
+            {busy
+              ? 'Salvando…'
+              : role === 'almoxarife' && item.status === 'rejected'
+                ? 'Corrigir e reenviar'
+                : 'Salvar alterações'}
           </Button>
         </footer>
       </section>
