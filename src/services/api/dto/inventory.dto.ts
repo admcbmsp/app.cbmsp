@@ -121,6 +121,16 @@ export interface InventoryTypeDto {
   approvalStatus: InventoryTypeApprovalStatus;
 }
 
+export interface InventoryTypeHistoryEntryDto {
+  id: string;
+  actorAppUserId: string;
+  actorName: string | null;
+  occurredAt: string;
+  previousStatus: InventoryTypeApprovalStatus | null;
+  nextStatus: InventoryTypeApprovalStatus;
+  note: string | null;
+}
+
 export type InventoryWriteOffStatus = 'pending' | 'approved' | 'rejected';
 
 export interface InventoryWriteOffRequestDto {

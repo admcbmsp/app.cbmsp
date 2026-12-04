@@ -16,6 +16,7 @@ export type {
   InventoryQueryDto,
   InventoryTypeApprovalStatus,
   InventoryTypeDto,
+  InventoryTypeHistoryEntryDto,
   InventoryTypeRequestHistoryDto,
   InventoryTypeRequestDto,
   InventoryWritePayloadDto,

@@ -8,6 +8,7 @@ import type {
   InventoryMovementDto,
   InventoryWriteOffRequestDto,
   InventoryTypeDto,
+  InventoryTypeHistoryEntryDto,
   InventoryTypeRequestHistoryDto,
   InventoryHistoryEntryDto,
   InventoryItemDto,
@@ -257,6 +258,26 @@ export function parseInventoryType(value: unknown, path = 'inventoryType'): Inve
   };
 }
 
+export function parseInventoryTypeHistoryEntry(
+  value: unknown,
+  path = 'inventoryTypeHistoryEntry',
+): InventoryTypeHistoryEntryDto {
+  const source = objectAt(value, path);
+  return {
+    id: stringAt(source.id, `${path}.id`),
+    actorAppUserId: stringAt(source.actorAppUserId, `${path}.actorAppUserId`),
+    actorName: nullableStringAt(source.actorName, `${path}.actorName`),
+    occurredAt: stringAt(source.occurredAt, `${path}.occurredAt`),
+    previousStatus: nullableEnumAt(
+      source.previousStatus,
+      inventoryTypeApprovalStatuses,
+      `${path}.previousStatus`,
+    ),
+    nextStatus: enumAt(source.nextStatus, inventoryTypeApprovalStatuses, `${path}.nextStatus`),
+    note: nullableStringAt(source.note, `${path}.note`),
+  };
+}
+
 export function parseInventoryTypeRequestHistory(
   value: unknown,
   path = 'inventoryTypeRequest',
@@ -412,6 +433,9 @@ export function parseApiProblem(value: unknown): ApiProblemDto {
   if (typeof source.title === 'string') result.title = source.title;
   if (typeof source.detail === 'string') result.detail = source.detail;
   if (typeof source.code === 'string') result.code = source.code;
+  if (typeof source.details === 'object' && source.details !== null && !Array.isArray(source.details)) {
+    result.details = source.details as Record<string, unknown>;
+  }
   if (Array.isArray(source.errors)) {
     const errors: ApiFieldErrorDto[] = source.errors.flatMap((fieldError) => {
       if (typeof fieldError !== 'object' || fieldError === null || Array.isArray(fieldError)) return [];

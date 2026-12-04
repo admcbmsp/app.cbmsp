@@ -12,6 +12,7 @@ export type TableAction = {
   icon?: IconName;
   tone?: 'default' | 'success' | 'danger';
   disabled?: boolean;
+  description?: string;
 };
 
 type TableActionMenuProps = {
@@ -136,11 +137,15 @@ export function TableActionMenu({ label, actions }: TableActionMenuProps) {
               type="button"
               role="menuitem"
               disabled={action.disabled}
+              title={action.description}
               onClick={() => closeAfterSelect(action)}
-              className={`flex min-h-10 w-full items-center gap-2.5 rounded-md px-3 py-2 text-left text-sm font-medium ${COLOR_TRANSITION_CLASS} ${toneClasses[action.tone ?? 'default']} disabled:cursor-not-allowed disabled:opacity-50`}
+              className={`flex min-h-10 w-full items-start gap-2.5 rounded-md px-3 py-2 text-left text-sm font-medium ${COLOR_TRANSITION_CLASS} ${toneClasses[action.tone ?? 'default']} disabled:cursor-not-allowed disabled:opacity-50`}
             >
-              {action.icon && <Icon name={action.icon} className="h-4 w-4 shrink-0" />}
-              <span>{action.label}</span>
+              {action.icon && <Icon name={action.icon} className="mt-0.5 h-4 w-4 shrink-0" />}
+              <span className="min-w-0">
+                <span className="block">{action.label}</span>
+                {action.description && <span className="mt-0.5 block text-xs font-normal opacity-80">{action.description}</span>}
+              </span>
             </button>
           ))}
         </div>,

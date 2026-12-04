@@ -41,7 +41,18 @@ interface InventoryGroup {
   items: InventoryItem[];
   registrationStatuses: InventoryTypeStatus[];
   typeRecordStatus: InventoryTypeStatus | null;
+  typeRecord: InventoryTypeDto | null;
+  activeItemCount: number;
+  pendingItemCount: number;
   hasPhysicalItems: boolean;
+}
+
+function blockingItemsDescription(activeItems: number, pendingItems: number) {
+  const counts = [
+    ...(activeItems > 0 ? [`${activeItems} ${activeItems === 1 ? 'bem ativo' : 'bens ativos'}`] : []),
+    ...(pendingItems > 0 ? [`${pendingItems} ${pendingItems === 1 ? 'bem pendente' : 'bens pendentes'}`] : []),
+  ];
+  return `Bloqueado: ${counts.join(' e ')}.`;
 }
 
 interface MultiFilters {
@@ -245,6 +256,8 @@ export function InventoryPage({
   openHistory,
   edit,
   toggleInventoryType,
+  requestTypeActivation,
+  openInventoryTypeHistory,
   selectedInventoryTypeId,
   selectedInventoryTypeName,
   openInventoryType,
@@ -303,6 +316,19 @@ export function InventoryPage({
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState('');
   const filterToggleId = 'inventory-filter-options';
+
+  const typeItemStatusCounts = useMemo(() => {
+    const counts = new Map<string, { active: number; pending: number }>();
+    items.forEach((item) => {
+      const typeId = item.inventoryTypeId ?? item.catalogRecordId;
+      if (!typeId || (item.status !== 'active' && item.status !== 'pending')) return;
+      const current = counts.get(typeId) ?? { active: 0, pending: 0 };
+      if (item.status === 'active') current.active += 1;
+      else current.pending += 1;
+      counts.set(typeId, current);
+    });
+    return counts;
+  }, [items]);
 
   useEffect(() => {
     let active = true;
@@ -405,6 +431,9 @@ export function InventoryPage({
         items: [],
         registrationStatuses: [],
         typeRecordStatus: null,
+        typeRecord: null,
+        activeItemCount: typeItemStatusCounts.get(key)?.active ?? 0,
+        pendingItemCount: typeItemStatusCounts.get(key)?.pending ?? 0,
         hasPhysicalItems: false,
       };
       current.items.push(item);
@@ -434,9 +463,15 @@ export function InventoryPage({
         items: [],
         registrationStatuses: [],
         typeRecordStatus: null,
+        typeRecord: null,
+        activeItemCount: typeItemStatusCounts.get(key)?.active ?? 0,
+        pendingItemCount: typeItemStatusCounts.get(key)?.pending ?? 0,
         hasPhysicalItems: false,
       };
       current.typeRecordStatus = status;
+      current.typeRecord = record;
+      current.activeItemCount = typeItemStatusCounts.get(record.id)?.active ?? 0;
+      current.pendingItemCount = typeItemStatusCounts.get(record.id)?.pending ?? 0;
       if (!current.registrationStatuses.includes(status)) current.registrationStatuses.push(status);
       grouped.set(key, current);
     });
@@ -444,7 +479,7 @@ export function InventoryPage({
     return Array.from(grouped.values()).sort((left, right) =>
       left.name.localeCompare(right.name, 'pt-BR', { sensitivity: 'base' }),
     );
-  }, [filters.q, inventoryEbFilter, inventoryTypeRecords, items, multiFilters]);
+  }, [filters.q, inventoryEbFilter, inventoryTypeRecords, items, multiFilters, typeItemStatusCounts]);
 
   const isDetailView = activeTypeId !== null || activeTypeName !== null;
   useEffect(() => {
@@ -1009,16 +1044,28 @@ export function InventoryPage({
             columnControlTarget={groupColumnControlTarget}
             getRowKey={(group) => group.inventoryTypeId}
             getRowLabel={(group) => `Ver bens do tipo ${group.name}`}
-            getActionMenuLabel={user.role === 'adm' ? (group) => `Ações para o tipo ${group.name}` : undefined}
-            getActions={user.role === 'adm' ? (group) => [
+            getActionMenuLabel={user.role !== 'reader' ? (group) => `Ações para o tipo ${group.name}` : undefined}
+            getActions={user.role !== 'reader' ? (group) => [
               ...(group.hasPhysicalItems ? [{ key: 'open', label: 'Ver bens', icon: 'eye' as const, onSelect: () => openGroup(group) }] : []),
+              ...(group.typeRecord && openInventoryTypeHistory ? [{
+                key: 'history', label: 'Ver histórico', icon: 'clock' as const,
+                onSelect: () => openInventoryTypeHistory(group.typeRecord!),
+              }] : []),
               ...(user.role === 'adm' && toggleInventoryType && group.typeRecordStatus === 'active' ? [{
                 key: 'deactivate', label: 'Inativar tipo', icon: 'close' as const, tone: 'danger' as const,
+                disabled: loading || Boolean(error) || group.activeItemCount > 0 || group.pendingItemCount > 0,
+                description: loading
+                  ? 'Carregando bens para validar a inativação.'
+                  : error
+                    ? 'Não foi possível confirmar os bens. Atualize o inventário.'
+                    : group.activeItemCount > 0 || group.pendingItemCount > 0
+                      ? blockingItemsDescription(group.activeItemCount, group.pendingItemCount)
+                      : undefined,
                 onSelect: () => toggleInventoryType(group.inventoryTypeId, false),
               }] : []),
-              ...(user.role === 'adm' && toggleInventoryType && group.typeRecordStatus === 'inactive' ? [{
+              ...(user.role === 'adm' && requestTypeActivation && group.typeRecordStatus === 'inactive' && group.typeRecord ? [{
                 key: 'activate', label: 'Reativar tipo', icon: 'check' as const, tone: 'success' as const,
-                onSelect: () => toggleInventoryType(group.inventoryTypeId, true),
+                onSelect: () => requestTypeActivation(group.typeRecord!, 'reactivate'),
               }] : []),
             ] : undefined}
             isRowClickable={(group) => group.hasPhysicalItems}

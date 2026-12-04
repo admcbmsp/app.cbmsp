@@ -44,7 +44,10 @@ import { useInventoryExport } from './features/export/useInventoryExport';
 import { ExportModal } from './features/export/ExportModal';
 import { HistoryDrawer } from './features/history/HistoryDrawer';
 import { useHistoryEntries } from './features/history/useHistoryEntries';
+import { useInventoryTypeHistory } from './features/history/useInventoryTypeHistory';
 import { InventoryPage } from './features/inventory/InventoryPage';
+import { InventoryTypeActivationDialog } from './features/inventory/InventoryTypeActivationDialog';
+import type { InventoryTypeActivationAction } from './features/inventory/InventoryTypeActivationDialog';
 import { ItemModal } from './features/inventory/ItemModal';
 import { InventoryMovementPage } from './features/inventory/InventoryMovementPage';
 import { InventoryTypeRequestPage } from './features/inventory/InventoryTypeRequestPage';
@@ -82,6 +85,7 @@ function App() {
   const [selectedInventoryType, setSelectedInventoryType] = useState(() => getAppRouteDetails(window.location.hash));
   const [refreshKey, setRefreshKey] = useState(0);
   const [historyItem, setHistoryItem] = useState<InventoryItem | null>(null);
+  const [historyType, setHistoryType] = useState<InventoryTypeDto | null>(null);
   const [pendingInventoryTypes, setPendingInventoryTypes] = useState<InventoryTypeDto[]>([]);
   const [myInventoryTypeRequests, setMyInventoryTypeRequests] = useState<InventoryTypeRequestHistoryDto[]>([]);
   const [requestHistoryLoading, setRequestHistoryLoading] = useState(false);
@@ -90,6 +94,12 @@ function App() {
   const [managedUsersLoading, setManagedUsersLoading] = useState(false);
   const [managedUsersError, setManagedUsersError] = useState('');
   const [modal, setModal] = useState<InventoryModalState>(null);
+  const [pendingTypeActivation, setPendingTypeActivation] = useState<{
+    type: InventoryTypeDto;
+    action: InventoryTypeActivationAction;
+  } | null>(null);
+  const [typeActivationBusy, setTypeActivationBusy] = useState(false);
+  const [typeActivationError, setTypeActivationError] = useState('');
   const [toast, setToast] = useState<Toast>(null);
   const { session, authReady, authBusy, authMessage, login, signUp, logout: logoutAuth, invalidateSession, updateSessionProfile } = useAuth();
   const currentPage = session && !isAppProfileReady(session)
@@ -322,6 +332,11 @@ function App() {
   }, [sessionId, preferences.theme, savePreferences]);
 
   const { entries: history, loading: historyLoading, error: historyError } = useHistoryEntries(historyItem?.uuid, reportError);
+  const {
+    entries: typeHistory,
+    loading: typeHistoryLoading,
+    error: typeHistoryError,
+  } = useInventoryTypeHistory(historyType?.id, reportError);
 
   const exportError = reportError;
   const exportCompleted = useCallback((message: string) => {
@@ -334,7 +349,10 @@ function App() {
 
   useLayoutEffect(() => {
     setHistoryItem(null);
+    setHistoryType(null);
     setModal(null);
+    setPendingTypeActivation(null);
+    setTypeActivationError('');
     closeExport();
   }, [session?.role, closeExport]);
 
@@ -351,7 +369,9 @@ function App() {
     updateAppRouteUrl('login', true);
     setSelectedInventoryType(null);
     setHistoryItem(null);
+    setHistoryType(null);
     setModal(null);
+    setPendingTypeActivation(null);
     closeExport();
     setToast(null);
   };
@@ -431,12 +451,52 @@ function App() {
   };
 
   const toggleInventoryType = async (typeId: string, active: boolean) => {
-    await setInventoryTypeActive(typeId, active);
-    changed();
-    setToast({
-      message: active ? 'Tipo reativado.' : 'Tipo inativado. Os bens já cadastrados continuam visíveis.',
-      tone: 'success',
-    });
+    try {
+      await setInventoryTypeActive(typeId, active);
+      changed();
+      setToast({
+        message: active ? 'Tipo reativado.' : 'Tipo inativado. Os bens já cadastrados continuam visíveis.',
+        tone: 'success',
+      });
+    } catch (failure) {
+      if (failure instanceof ApiError && failure.code === 'inventory_type_has_active_or_pending_items') {
+        changed();
+      }
+      throw failure;
+    }
+  };
+
+  const requestTypeActivation = (type: InventoryTypeDto, action: InventoryTypeActivationAction) => {
+    setTypeActivationError('');
+    setPendingTypeActivation({ type, action });
+  };
+
+  const closeTypeActivation = () => {
+    if (typeActivationBusy) return;
+    setPendingTypeActivation(null);
+    setTypeActivationError('');
+  };
+
+  const confirmTypeActivation = async () => {
+    if (!pendingTypeActivation) return;
+    setTypeActivationBusy(true);
+    setTypeActivationError('');
+    try {
+      if (pendingTypeActivation.action === 'approve') {
+        await reviewInventoryType(pendingTypeActivation.type.id, 'approve');
+        setToast({ message: 'Tipo aprovado e disponível para movimentações.', tone: 'success' });
+      } else {
+        await setInventoryTypeActive(pendingTypeActivation.type.id, true);
+        setToast({ message: 'Tipo reativado.', tone: 'success' });
+      }
+      changed();
+      setPendingTypeActivation(null);
+    } catch (failure) {
+      setTypeActivationError(errorText(failure));
+      reportError(failure);
+    } finally {
+      setTypeActivationBusy(false);
+    }
   };
 
   const saveInventoryMovement = async (payload: InventoryMovementRequestDto) => {
@@ -579,9 +639,9 @@ function App() {
             preferences={preferences}
             savePreferences={savePreferences}
             pendingTypes={pendingInventoryTypes}
-            openHistory={setHistoryItem}
-            approveType={(type) => { void reviewInventoryTypeRequest(type, 'approve'); }}
-            rejectType={(type) => { void reviewInventoryTypeRequest(type, 'reject'); }}
+            openHistory={(item) => { setHistoryType(null); setHistoryItem(item); }}
+            approveType={(type) => requestTypeActivation(type, 'approve')}
+            rejectType={(type) => { void reviewInventoryTypeRequest(type, 'reject').catch(reportError); }}
             approveItem={(item) => { void reviewInventoryItemRequest(item, 'approve'); }}
             rejectItem={(item) => { void reviewInventoryItemRequest(item, 'reject'); }}
             approveWriteOff={(request) => { void reviewWriteOffRequest(request, 'approve'); }}
@@ -625,16 +685,38 @@ function App() {
             savePreferences={savePreferences}
             refreshKey={refreshKey}
             onError={reportError}
-            openHistory={setHistoryItem}
+            openHistory={(item) => { setHistoryType(null); setHistoryItem(item); }}
             edit={(item) => setModal({ mode: 'edit', item })}
-            toggleInventoryType={(typeId, active) => { void toggleInventoryType(typeId, active); }}
+            toggleInventoryType={(typeId, active) => { void toggleInventoryType(typeId, active).catch(reportError); }}
+            requestTypeActivation={requestTypeActivation}
+            openInventoryTypeHistory={(type) => { setHistoryItem(null); setHistoryType(type); }}
             selectedInventoryTypeId={selectedInventoryType?.inventoryTypeId ?? null}
             selectedInventoryTypeName={selectedInventoryType?.description || null}
             openInventoryType={openInventoryType}
             backToInventory={backToInventory}
           />}
     </InventoryShell>
-    <HistoryDrawer item={historyItem} entries={history} loading={historyLoading} error={historyError} close={() => setHistoryItem(null)} />
+    <HistoryDrawer
+      item={historyItem}
+      entries={history}
+      loading={historyLoading}
+      error={historyError}
+      type={historyType}
+      typeEntries={typeHistory}
+      typeHistoryLoading={typeHistoryLoading}
+      typeHistoryError={typeHistoryError}
+      close={() => { setHistoryItem(null); setHistoryType(null); }}
+    />
+    {pendingTypeActivation && (
+      <InventoryTypeActivationDialog
+        type={pendingTypeActivation.type}
+        action={pendingTypeActivation.action}
+        busy={typeActivationBusy}
+        error={typeActivationError}
+        onClose={closeTypeActivation}
+        onConfirm={() => { void confirmTypeActivation(); }}
+      />
+    )}
     {modal?.mode === 'edit' && <ItemModal
       key={modal.item.uuid}
       item={modal.item}

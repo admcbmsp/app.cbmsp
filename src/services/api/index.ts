@@ -10,6 +10,7 @@ import type {
   InventoryQueryDto,
   InventoryTypeApprovalStatus,
   InventoryTypeDto,
+  InventoryTypeHistoryEntryDto,
   InventoryTypeRequestHistoryDto,
   InventoryTypeRequestDto,
   InventoryWritePayloadDto,
@@ -32,6 +33,7 @@ import {
   parseInventoryMovement,
   parseInventoryWriteOffRequest,
   parseInventoryType,
+  parseInventoryTypeHistoryEntry,
   parseInventoryTypeRequestHistory,
   parseManagedUser,
   parseManagedUsers,
@@ -50,13 +52,21 @@ export class ApiError extends Error {
   status: number;
   code?: string;
   fieldErrors: ApiFieldErrorDto[];
+  details?: Record<string, unknown>;
 
-  constructor(status: number, message: string, code?: string, fieldErrors: ApiFieldErrorDto[] = []) {
+  constructor(
+    status: number,
+    message: string,
+    code?: string,
+    fieldErrors: ApiFieldErrorDto[] = [],
+    details?: Record<string, unknown>,
+  ) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.code = code;
     this.fieldErrors = fieldErrors;
+    this.details = details;
   }
 }
 
@@ -114,7 +124,11 @@ async function request<T>(path: string, parseResponse: DtoParser<T>, init: Reque
       // The API may return an empty or non-JSON response for infrastructure errors.
     }
 
-    const message = response.status === 409 && ['inventory_type_exists', 'inventory_type_duplicate'].includes(problem.code ?? '')
+    const message = response.status === 409 && problem.code === 'inventory_type_has_active_or_pending_items'
+      ? `Não é possível inativar: ${Number(problem.details?.activeItems ?? 0)} bem(ns) ativo(s) e ${Number(problem.details?.pendingItems ?? 0)} pendente(s).`
+      : response.status === 409 && problem.code === 'inventory_type_not_active'
+        ? 'O tipo vinculado não está ativo. Peça ao administrador para deixá-lo ativo antes de reenviar este bem concreto.'
+        : response.status === 409 && ['inventory_type_exists', 'inventory_type_duplicate'].includes(problem.code ?? '')
       ? 'Este tipo já está cadastrado. Use uma movimentação de estoque para incluir ou retirar uma unidade.'
       : response.status === 409 && ['catalog_type_not_approved', 'inventory_type_not_approved'].includes(problem.code ?? '')
         ? 'Este tipo ainda não foi aprovado e não pode ser usado em uma movimentação.'
@@ -130,7 +144,7 @@ async function request<T>(path: string, parseResponse: DtoParser<T>, init: Reque
               ? 'Confira os dados informados e tente novamente.'
               : 'Não foi possível concluir a solicitação. Tente novamente em instantes.';
 
-    throw new ApiError(response.status, message, problem.code, problem.errors ?? []);
+    throw new ApiError(response.status, message, problem.code, problem.errors ?? [], problem.details);
   }
 
   if (response.status === 204) {
@@ -283,6 +297,22 @@ export const listAllInventoryTypes = (
   approvalStatus: InventoryTypeApprovalStatus = 'approved',
   options: ReadOptions = {},
 ) => fetchAllPages((page) => listInventoryTypes('', page, allPagesPageSize, approvalStatus, options));
+
+export const listInventoryTypeHistory = (
+  typeId: string,
+  page = 0,
+  size = 25,
+  options: ReadOptions = {},
+) => request<PagedResultDto<InventoryTypeHistoryEntryDto>>(
+  `/api/v1/inventory/types/${typeId}/history${queryString({ page, size })}`,
+  parsePagedResult(parseInventoryTypeHistoryEntry),
+  { signal: options.signal },
+);
+
+export const listAllInventoryTypeHistory = (
+  typeId: string,
+  options: ReadOptions = {},
+) => fetchAllPages((page) => listInventoryTypeHistory(typeId, page, allPagesPageSize, options));
 
 export const listMyPendingInventoryTypes = (page = 0, size = 25, options: ReadOptions = {}) =>
   request<PagedResultDto<InventoryTypeDto>>(

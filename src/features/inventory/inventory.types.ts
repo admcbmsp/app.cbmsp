@@ -3,6 +3,7 @@ import type {
   InventoryItemDto as InventoryItem,
   InventoryMovementRequestDto as InventoryMovementRequest,
   InventoryTypeRequestHistoryDto,
+  InventoryTypeDto,
   InventoryTypeRequestDto as InventoryTypeRequest,
   InventoryWritePayloadDto as InventoryWritePayload,
   UserPreferencesDto,
@@ -61,6 +62,8 @@ export interface InventoryPageProps {
   openHistory: (item: InventoryItem) => void;
   edit: (item: InventoryItem) => void;
   toggleInventoryType?: (typeId: string, active: boolean) => void;
+  requestTypeActivation?: (type: InventoryTypeDto, action: 'approve' | 'reactivate') => void;
+  openInventoryTypeHistory?: (type: InventoryTypeDto) => void;
   /** @deprecated Unit approvals moved to master type requests. */
   approve?: (item: InventoryItem) => void;
   /** @deprecated Unit approvals moved to master type requests. */

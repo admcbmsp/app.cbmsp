@@ -10,4 +10,5 @@ export interface ApiProblemDto {
   detail?: string;
   code?: string;
   errors?: ApiFieldErrorDto[];
+  details?: Record<string, unknown>;
 }
