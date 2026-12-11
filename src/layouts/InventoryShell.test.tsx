@@ -1,17 +1,12 @@
 import { render, screen } from '@testing-library/react';
-import type { AppUser } from '../types/inventory';
+import type { ApiAppUserDto as AppUser } from '../services/api/dto';
 import { InventoryShell } from './InventoryShell';
 
 const user: AppUser = {
   id: 'test-user',
   name: 'Test User',
-  firstName: 'Test',
-  lastName: 'User',
   email: 'test@example.com',
   role: 'reader',
-  patente: '',
-  unidade: '',
-  telefoneContato: '',
 };
 
 test('lets page content grow so the document can scroll naturally', () => {
@@ -22,8 +17,6 @@ test('lets page content grow so the document can scroll naturally', () => {
       onNavigate={jest.fn()}
       onLogout={jest.fn()}
       onExportAll={jest.fn()}
-      selectedUnit={null}
-      onSelectUnit={jest.fn()}
       theme="light"
       onToggleTheme={jest.fn()}
     >
@@ -33,17 +26,13 @@ test('lets page content grow so the document can scroll naturally', () => {
       </>
     </InventoryShell>,
   );
-  const shell = container.querySelector('.application-shell') as HTMLElement;
-  const main = container.querySelector('.application-main') as HTMLElement;
-  const viewSlot = container.querySelector('.application-view-slot') as HTMLElement;
+  const shell = container.firstElementChild as HTMLElement;
+  const main = container.querySelector('#main-content') as HTMLElement;
 
-  expect(shell).toHaveClass('application-shell');
-  expect(shell).not.toHaveClass('overflow-hidden');
-  expect(shell.style.height).toBe('');
-  expect(shell.style.maxHeight).toBe('');
+  expect(shell).toHaveClass('min-h-screen');
   expect(main).not.toHaveClass('overflow-y-auto', 'overscroll-y-contain');
   expect(main.style.height).toBe('');
-  expect(viewSlot).toHaveClass('flex', 'flex-col');
-  expect(viewSlot.children[0]).toBe(screen.getByTestId('first-view-section'));
-  expect(viewSlot.children[1]).toBe(screen.getByTestId('second-view-section'));
+  expect(main).toHaveClass('min-h-[calc(100vh-4rem)]');
+  expect(main.children[0]).toBe(screen.getByTestId('first-view-section'));
+  expect(main.children[1]).toBe(screen.getByTestId('second-view-section'));
 });

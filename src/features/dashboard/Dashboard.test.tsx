@@ -1,7 +1,17 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { listPendingInventoryItemRequests, listPendingInventoryWriteOffRequests, listMyInventoryWriteOffRequests } from '../../services/api';
 import type { ApiAppUserDto, InventoryItemDto } from '../../services/api/dto';
-import type { AppPage } from '../../types/app';
 import { Dashboard } from './Dashboard';
+
+jest.mock('../../services/api', () => ({
+  listPendingInventoryItemRequests: jest.fn(),
+  listPendingInventoryWriteOffRequests: jest.fn(),
+  listMyInventoryWriteOffRequests: jest.fn(),
+}));
+
+const mockListPendingItems = listPendingInventoryItemRequests as jest.MockedFunction<typeof listPendingInventoryItemRequests>;
+const mockListPendingWriteOffs = listPendingInventoryWriteOffRequests as jest.MockedFunction<typeof listPendingInventoryWriteOffRequests>;
+const mockListMyWriteOffs = listMyInventoryWriteOffRequests as jest.MockedFunction<typeof listMyInventoryWriteOffRequests>;
 
 const admin: ApiAppUserDto = {
   id: 'admin-1',
@@ -51,11 +61,16 @@ const pendingItem: InventoryItemDto = {
 };
 
 const makeCallbacks = () => ({
-  navigate: jest.fn<void, [AppPage]>(),
   openHistory: jest.fn<void, [InventoryItemDto]>(),
-  approve: jest.fn<void, [InventoryItemDto]>(),
-  reject: jest.fn<void, [InventoryItemDto]>(),
+  approveItem: jest.fn<void, [InventoryItemDto]>(),
+  rejectItem: jest.fn<void, [InventoryItemDto]>(),
   create: jest.fn(),
+});
+
+beforeEach(() => {
+  mockListPendingItems.mockReset().mockResolvedValue([]);
+  mockListPendingWriteOffs.mockReset().mockResolvedValue([]);
+  mockListMyWriteOffs.mockReset().mockResolvedValue([]);
 });
 
 test('shows the loading state instead of dashboard metrics', () => {
@@ -65,53 +80,45 @@ test('shows the loading state instead of dashboard metrics', () => {
   expect(screen.queryByText('Itens visíveis')).not.toBeInTheDocument();
 });
 
-test('renders inventory metrics, category distribution, and recent items', () => {
+test('renders inventory metrics, category distribution, and recent items', async () => {
+  mockListPendingItems.mockResolvedValue([pendingItem]);
   render(<Dashboard user={admin} items={[activeItem, pendingItem]} loading={false} {...makeCallbacks()} />);
 
-  expect(screen.getByText(/bom trabalho, mariana/i)).toBeInTheDocument();
-  expect(screen.getByText('Itens visíveis').parentElement).toHaveTextContent('2');
-  expect(screen.getByText('Pendências').parentElement).toHaveTextContent('1');
-  expect(screen.getByText('Valor informado').parentElement).toHaveTextContent('350');
-  expect(screen.getByText('Distribuição por catálogo')).toBeInTheDocument();
+  await waitFor(() => expect(screen.getByText('Pendências aguardando aprovação').parentElement).toHaveTextContent('1'));
+  expect(screen.getByRole('heading', { name: 'Resumo do inventário' })).toBeInTheDocument();
+  expect(screen.getByText('Bens ativos').parentElement).toHaveTextContent('1');
+  expect(screen.getByText('Bens por tipo')).toBeInTheDocument();
 
-  const recentSection = screen.getByRole('heading', { name: 'Atualizados recentemente' }).parentElement;
+  const recentSection = screen.getByRole('heading', { name: 'Bens atualizados recentemente' }).parentElement;
   expect(recentSection).toHaveTextContent('Viatura pendente');
   expect(recentSection).toHaveTextContent('Capacete de resgate');
-  expect(screen.getByRole('button', { name: /novo item/i })).toBeInTheDocument();
 });
 
-test('exposes administrator actions for pending items and invokes the selected callbacks', () => {
+test('exposes administrator actions for pending items and invokes the selected callbacks', async () => {
+  mockListPendingItems.mockResolvedValue([pendingItem]);
   const callbacks = makeCallbacks();
   render(<Dashboard user={admin} items={[pendingItem]} loading={false} {...callbacks} />);
 
-  fireEvent.click(screen.getByRole('button', { name: 'Aprovar item' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Rejeitar item' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Aprovar bem' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Rejeitar bem' }));
   fireEvent.click(screen.getAllByRole('button', { name: /viatura pendente/i })[0]);
 
-  expect(callbacks.approve).toHaveBeenCalledWith(pendingItem);
-  expect(callbacks.reject).toHaveBeenCalledWith(pendingItem);
+  expect(callbacks.approveItem).toHaveBeenCalledWith(pendingItem);
+  expect(callbacks.rejectItem).toHaveBeenCalledWith(pendingItem);
   expect(callbacks.openHistory).toHaveBeenCalledWith(pendingItem);
 });
 
-test('keeps read-only users from creating or reviewing items while allowing inventory navigation', () => {
-  const callbacks = makeCallbacks();
-  render(<Dashboard user={reader} items={[pendingItem]} loading={false} {...callbacks} />);
+test('keeps read-only users from reviewing pending items', () => {
+  render(<Dashboard user={reader} items={[pendingItem]} loading={false} {...makeCallbacks()} />);
 
-  expect(screen.queryByRole('button', { name: /novo item/i })).not.toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: 'Aprovar item' })).not.toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: 'Rejeitar item' })).not.toBeInTheDocument();
-
-  fireEvent.click(screen.getByRole('button', { name: /consultar estoque/i }));
-  expect(callbacks.navigate).toHaveBeenCalledWith('inventory');
+  expect(screen.queryByRole('button', { name: 'Aprovar bem' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Rejeitar bem' })).not.toBeInTheDocument();
 });
 
-test('shows empty states and supports creating an item for inventory managers', () => {
+test('shows empty request and inventory states for inventory managers', () => {
   const manager: ApiAppUserDto = { ...reader, role: 'almoxarife' };
-  const callbacks = makeCallbacks();
-  render(<Dashboard user={manager} items={[]} loading={false} {...callbacks} />);
+  render(<Dashboard user={manager} items={[]} loading={false} {...makeCallbacks()} />);
 
-  expect(screen.getByText(/nenhuma pendência visível/i)).toBeInTheDocument();
-  expect(screen.getByText(/nenhum item disponível/i)).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: /novo item/i }));
-  expect(callbacks.create).toHaveBeenCalledTimes(1);
+  expect(screen.getByText('Você não tem solicitações para acompanhar.')).toBeInTheDocument();
+  expect(screen.getAllByText('Nenhum bem encontrado.')).not.toHaveLength(0);
 });

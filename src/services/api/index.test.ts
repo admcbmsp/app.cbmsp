@@ -55,6 +55,7 @@ function inventoryItem(overrides: Partial<InventoryItemDto> = {}): InventoryItem
   return {
     uuid: 'inventory-1',
     inventoryTypeId: 'type-1',
+    catalogRecordId: 'type-1',
     type: 'Equipamento',
     inventoryTypeName: 'Equipamento',
     description: 'Capacete',
@@ -415,8 +416,7 @@ describe('API error handling', () => {
       code: 'VALIDATION_FAILED',
       fieldErrors: [{ field: 'name', message: 'must be valid' }],
     });
-    expect((error as Error).message).toContain('Review the submitted data.');
-    expect((error as Error).message).toContain('name: must be valid');
+    expect((error as Error).message).toBe('Confira os dados informados e tente novamente.');
   });
 
   test('uses a fallback message when an error response is not JSON', async () => {
@@ -430,19 +430,19 @@ describe('API error handling', () => {
 
     expect(error).toBeInstanceOf(ApiError);
     expect(error).toMatchObject({ status: 503 });
-    expect((error as Error).message).toContain('API');
+    expect((error as Error).message).toContain('concluir');
   });
 
   test.each([
     [401, { detail: 'Backend detail is ignored for expired sessions.' }, 'Sua sessão expirou ou não é válida. Entre novamente.'],
     [403, { detail: 'Backend detail is ignored for access restrictions.' }, ACCESS_RESTRICTION_MESSAGE],
-    [404, {}, 'O registro não existe ou não está disponível para o seu perfil.'],
-    [409, { detail: 'The item was changed by another user.' }, 'The item was changed by another user.'],
-    [409, {}, 'Este registro mudou e a operação não pode ser concluída. Atualize a lista e tente novamente.'],
-    [400, {}, 'Revise os dados informados e tente novamente.'],
-    [502, { detail: 'Upstream unavailable.' }, 'Upstream unavailable.'],
-    [503, { title: 'Service unavailable' }, 'Service unavailable'],
-    [500, {}, 'A API não conseguiu concluir a solicitação.'],
+    [404, {}, 'Este bem não foi encontrado ou não está disponível para o seu acesso.'],
+    [409, { detail: 'The item was changed by another user.' }, 'Os dados deste bem foram alterados. Recarregue a tela e tente novamente.'],
+    [409, {}, 'Os dados deste bem foram alterados. Recarregue a tela e tente novamente.'],
+    [400, {}, 'Confira os dados informados e tente novamente.'],
+    [502, { detail: 'Upstream unavailable.' }, 'Não foi possível concluir a solicitação. Tente novamente em instantes.'],
+    [503, { title: 'Service unavailable' }, 'Não foi possível concluir a solicitação. Tente novamente em instantes.'],
+    [500, {}, 'Não foi possível concluir a solicitação. Tente novamente em instantes.'],
   ])('maps HTTP %i problem responses to the shared client error contract', async (status, body, expectedMessage) => {
     mockFetch.mockResolvedValueOnce(jsonResponse(body, status));
 
@@ -471,7 +471,7 @@ describe('API error handling', () => {
 
     expect(error).toBeInstanceOf(ApiError);
     expect(error).toMatchObject({ status: 0 });
-    expect((error as Error).message).toMatch(/API/);
+    expect((error as Error).message).toContain('conectar');
   });
 
   test('returns undefined for a successful no-content response without parsing JSON', async () => {
@@ -496,7 +496,7 @@ describe('API error handling', () => {
 
     expect(error).toBeInstanceOf(ApiResponseValidationError);
     expect(error).toMatchObject({ endpoint: expect.stringContaining('/api/v1/inventory/items') });
-    expect((error as Error).message).toContain('items[0].inventoryTypeId');
+    expect((error as ApiResponseValidationError).reason).toContain('items[0].inventoryTypeId');
   });
 
   test('rejects a successful profile response with an unsupported user role', async () => {
@@ -510,7 +510,7 @@ describe('API error handling', () => {
     const error = await captureError(getAppProfile('explicit-token'));
 
     expect(error).toBeInstanceOf(ApiResponseValidationError);
-    expect((error as Error).message).toContain('/api/v1/me.role');
+    expect((error as ApiResponseValidationError).reason).toContain('/api/v1/me.role');
   });
 
   test('converts invalid successful JSON into a response validation error', async () => {
@@ -523,7 +523,7 @@ describe('API error handling', () => {
     const error = await captureError(listInventoryTypes());
 
     expect(error).toBeInstanceOf(ApiResponseValidationError);
-    expect((error as Error).message).toContain('JSON válido');
+    expect((error as ApiResponseValidationError).reason).toContain('JSON válido');
   });
 
   test('ignores malformed field entries in problem responses while retaining the HTTP error', async () => {
@@ -539,7 +539,7 @@ describe('API error handling', () => {
       status: 400,
       fieldErrors: [{ field: 'description', message: 'is required' }],
     });
-    expect((error as Error).message).toContain('description: is required');
+    expect((error as Error).message).toBe('Confira os dados informados e tente novamente.');
   });
 });
 

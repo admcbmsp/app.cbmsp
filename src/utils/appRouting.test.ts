@@ -1,61 +1,44 @@
-import { City } from '../types/inventory';
-import type { InventoryFilters } from '../types/inventoryViews';
-import { getAppRouteHash, isValidAppRouteHash, parseAppRoute } from './appRouting';
+import { getAppRouteDetails, getAppRouteHash, getAppRouteStatus, isValidAppRouteHash, parseAppRoute } from './appRouting';
 
-test.each(['dashboard', 'inventory', 'users', 'profile'] as const)(
-  'round-trips the %s navigation route and its unit scope',
-  (page) => {
-    const hash = getAppRouteHash(page, null, City.EB_HOLAMBRA);
-
-    expect(parseAppRoute(hash)).toMatchObject({
-      page,
-      unit: City.EB_HOLAMBRA,
-      hasUnit: true,
-      description: null,
-    });
-  },
-);
-
-test('serializes grouped inventory details with its description, filters, and unit', () => {
-  const description = 'Adaptador storz de engate rápido';
-  const filter: InventoryFilters = {
-    query: 'Adaptador',
-    types: ['ferramenta'],
-    statuses: ['active'],
-    states: ['bom'],
-    operationalStatuses: ['operacional'],
-  };
-  const hash = getAppRouteHash('details', filter, null, description);
-
-  expect(hash).toContain('#/details?');
-  expect(parseAppRoute(hash)).toMatchObject({
-    page: 'details',
-    description,
-    unit: null,
-    hasUnit: true,
-    filter,
-  });
+beforeEach(() => {
+  window.location.hash = '';
 });
 
-test('falls back to inventory when a details route has no description', () => {
-  expect(parseAppRoute('#/details?unit=all')).toMatchObject({
-    page: 'inventory',
-    description: null,
-    unit: null,
-    hasUnit: true,
-  });
-  expect(getAppRouteHash('details', null, null)).toBe('#/inventory?unit=all');
+test.each(['dashboard', 'inventory', 'users', 'profile'] as const)('parses the %s route', (page) => {
+  expect(parseAppRoute(`#/${page}`)).toBe(page);
+  expect(isValidAppRouteHash(`#/${page}`)).toBe(true);
 });
 
-test('unknown routes return to the dashboard', () => {
-  expect(parseAppRoute('#/unknown?unit=all')).toMatchObject({
-    page: 'dashboard',
-    filter: null,
-    unit: null,
-    hasUnit: true,
-    description: null,
+test('parses inventory details from the inventory type id', () => {
+  const hash = '#/details?inventoryTypeId=type-1';
+
+  expect(getAppRouteDetails(hash)).toEqual({ inventoryTypeId: 'type-1', description: '' });
+  expect(parseAppRoute(hash)).toBe('details');
+});
+
+test('accepts the catalog record id alias and rejects details routes without an id', () => {
+  expect(getAppRouteDetails('#/details?catalogRecordId=type-2')).toEqual({
+    inventoryTypeId: 'type-2',
+    description: '',
   });
-  expect(isValidAppRouteHash('#/unknown?unit=all')).toBe(false);
-  expect(isValidAppRouteHash('#/details?unit=all')).toBe(false);
-  expect(isValidAppRouteHash('#/details?description=Adaptador')).toBe(true);
+  expect(parseAppRoute('#/details')).toBe('inventory');
+  expect(isValidAppRouteHash('#/details')).toBe(true);
+});
+
+test('preserves the current unit and a valid inventory status when building inventory routes', () => {
+  window.location.hash = '#/inventory?unit=sgb-1&status=rejected';
+
+  expect(getAppRouteHash('inventory')).toBe('#/inventory?unit=sgb-1&status=rejected');
+  expect(getAppRouteHash('details', { inventoryTypeId: 'type-3', description: '' })).toBe(
+    '#/details?inventoryTypeId=type-3&unit=sgb-1&status=rejected',
+  );
+  expect(getAppRouteStatus(window.location.hash)).toBe('rejected');
+});
+
+test('allows an explicit status reset and falls back from unknown routes to the dashboard', () => {
+  window.location.hash = '#/inventory?unit=sgb-1&status=rejected';
+
+  expect(getAppRouteHash('inventory', null, null)).toBe('#/inventory?unit=sgb-1');
+  expect(parseAppRoute('#/unknown')).toBe('dashboard');
+  expect(isValidAppRouteHash('#/unknown')).toBe(false);
 });

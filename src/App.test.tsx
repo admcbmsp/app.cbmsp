@@ -38,14 +38,26 @@ jest.mock('./services/api', () => ({
   getAppProfile: jest.fn(),
   listAllHistory: jest.fn(),
   listAllInventory: jest.fn(),
+  listAllInventoryTypes: jest.fn(),
   listAllInventoryLocationEntities: jest.fn(),
+  listManagedUsers: jest.fn(),
+  listMyInventoryTypeRequests: jest.fn(),
+  listPendingInventoryItemRequests: jest.fn(),
+  listPendingInventoryWriteOffRequests: jest.fn(),
+  listMyInventoryWriteOffRequests: jest.fn(),
   patchUserPreferences: jest.fn(),
   listInventory: jest.fn(),
   listInventoryTypes: jest.fn(),
   listMyPendingInventoryTypes: jest.fn(),
+  requestInventoryWriteOff: jest.fn(),
   requestInventoryType: jest.fn(),
+  resubmitInventoryType: jest.fn(),
+  reviewInventoryItem: jest.fn(),
   reviewInventoryType: jest.fn(),
+  reviewInventoryWriteOffRequest: jest.fn(),
   searchProfileUnits: jest.fn(),
+  setInventoryTypeActive: jest.fn(),
+  updateManagedUserRole: jest.fn(),
   updateInventoryItem: jest.fn(),
   updateMyProfile: jest.fn(),
 }));
@@ -57,7 +69,7 @@ const reader: AppUser = {
   email: 'reader@cbmsp.test',
   role: 'reader',
   patente: 'Sd.',
-  unidade: 'EB Central',
+  unidade: 'PAULÍNIA',
   telefoneContato: '(11) 99999-9999',
 };
 const administrator: AppUser = {
@@ -127,7 +139,7 @@ const paged = <T,>(items: T[]): PagedResult<T> => ({
 
 const renderLogin = async () => {
   render(<App />);
-  await screen.findByRole('heading', { name: /entrar no almoxarifado/i });
+  await screen.findByRole('heading', { name: /entrar no sistema/i });
 };
 
 const loginAs = async (profile: AppUser) => {
@@ -137,18 +149,18 @@ const loginAs = async (profile: AppUser) => {
   fireEvent.change(screen.getByLabelText(/senha/i), { target: { value: 'senha-segura' } });
   fireEvent.click(screen.getByRole('button', { name: /^entrar$/i }));
   if (profile.role === 'reader') {
-    await screen.findByText('Bens cadastrados');
+    await screen.findByRole('heading', { name: 'Inventário de bens' });
   } else {
-    await screen.findByRole('heading', { name: /visão geral do patrimônio/i });
-    await screen.findByText(/pendências recentes/i);
+    await screen.findByRole('heading', { name: /resumo do inventário/i });
+    await screen.findByRole('heading', { name: 'Aprovações pendentes' });
   }
 };
 
 const openInventory = async () => {
   fireEvent.click(screen.getByRole('button', { name: /abrir navegação/i }));
   expect(screen.queryByRole('link', { name: /visão geral/i })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('link', { name: /estoque patrimonial/i }));
-  await screen.findByText('Bens cadastrados');
+  fireEvent.click(screen.getByRole('link', { name: /inventário/i }));
+  await screen.findByRole('heading', { name: 'Inventário de bens' });
 };
 
 beforeEach(() => {
@@ -176,6 +188,7 @@ beforeEach(() => {
   apiMocks.patchUserPreferences.mockResolvedValue({});
   apiMocks.listAllHistory.mockResolvedValue([]);
   apiMocks.listAllInventory.mockResolvedValue([activeItem]);
+  apiMocks.listAllInventoryTypes.mockResolvedValue([]);
   apiMocks.listAllInventoryLocationEntities.mockImplementation((query) => Promise.resolve(
     query.level === 'sgb' ? [locationSgb]
       : query.level === 'eb' ? [locationEb]
@@ -184,6 +197,11 @@ beforeEach(() => {
   apiMocks.listInventory.mockResolvedValue(paged([activeItem]));
   apiMocks.listInventoryTypes.mockResolvedValue(paged([]));
   apiMocks.listMyPendingInventoryTypes.mockResolvedValue(paged([]));
+  apiMocks.listManagedUsers.mockResolvedValue([]);
+  apiMocks.listMyInventoryTypeRequests.mockResolvedValue([]);
+  apiMocks.listPendingInventoryItemRequests.mockResolvedValue([]);
+  apiMocks.listPendingInventoryWriteOffRequests.mockResolvedValue([]);
+  apiMocks.listMyInventoryWriteOffRequests.mockResolvedValue([]);
   apiMocks.createInventoryMovement.mockResolvedValue({
     id: 'movement-001',
     inventoryItemId: activeItem.uuid,
@@ -215,7 +233,7 @@ test('loads the server profile and dashboard after successful authentication', a
   expect(apiMocks.getAppProfile).toHaveBeenCalledWith('access-token');
   expect(apiMocks.listAllInventory).toHaveBeenCalledTimes(1);
   expect(screen.getAllByText('Eduardo Santos')).not.toHaveLength(0);
-  expect(screen.getAllByRole('button', { name: /novo item/i }).length).toBeGreaterThan(0);
+  expect(screen.getByRole('heading', { name: /resumo do inventário/i })).toBeInTheDocument();
 });
 
 test('restores an existing Supabase session through the API profile endpoint', async () => {
@@ -228,8 +246,8 @@ test('restores an existing Supabase session through the API profile endpoint', a
 
   render(<App />);
 
-  await screen.findByText('Bens cadastrados');
-  expect(screen.queryByRole('heading', { name: /visão geral do patrimônio/i })).not.toBeInTheDocument();
+  await screen.findByRole('heading', { name: 'Inventário de bens' });
+  expect(screen.queryByRole('heading', { name: /resumo do inventário/i })).not.toBeInTheDocument();
   expect(window.location.hash).toBe('#/inventory');
   expect(apiMocks.getAppProfile).toHaveBeenCalledWith('restored-token');
   expect(screen.getAllByText('Mariana Costa')).not.toHaveLength(0);
@@ -257,7 +275,8 @@ test('updates the profile through the API and refreshes the navbar name', async 
 
   fireEvent.click(screen.getByRole('button', { name: /abrir navega/i }));
   fireEvent.click(screen.getByRole('link', { name: 'Meu perfil' }));
-  fireEvent.change(screen.getByLabelText('Patente'), { target: { value: 'Cap.' } });
+  await screen.findByRole('heading', { name: 'Meu perfil' });
+  fireEvent.change(await screen.findByLabelText(/Patente/), { target: { value: 'Cap.' } });
   fireEvent.change(await screen.findByRole('combobox', { name: 'Unidade' }), { target: { value: 'Itapira' } });
   fireEvent.click(await screen.findByRole('option', { name: 'Itapira' }));
   fireEvent.change(screen.getByLabelText('Telefone de contato'), { target: { value: '(19) 99999-0000' } });
@@ -287,7 +306,7 @@ test('shows authentication errors returned by Supabase', async () => {
   fireEvent.change(screen.getByLabelText(/senha/i), { target: { value: 'senha-incorreta' } });
   fireEvent.click(screen.getByRole('button', { name: /^entrar$/i }));
 
-  expect(await screen.findByRole('alert')).toHaveTextContent(/não foi possível entrar/i);
+  expect(await screen.findByRole('alert')).toHaveTextContent('E-mail ou senha incorretos.');
   expect(apiMocks.getAppProfile).not.toHaveBeenCalled();
 });
 
@@ -295,7 +314,7 @@ test('reader sees API inventory results and cannot create inventory records', as
   await loginAs(reader);
   await openInventory();
 
-  expect(await screen.findByRole('button', { name: 'Abrir bens físicos de Ferramenta' })).toBeInTheDocument();
+  expect(await screen.findByRole('row', { name: 'Ver bens do tipo Ferramenta' })).toBeInTheDocument();
   expect(apiMocks.listAllInventory).toHaveBeenCalledWith(
     expect.objectContaining({ q: '', eb: '' }),
     expect.objectContaining({ signal: expect.anything() }),
@@ -303,17 +322,17 @@ test('reader sees API inventory results and cannot create inventory records', as
   expect(screen.queryByRole('button', { name: /novo item/i })).not.toBeInTheDocument();
 });
 
-test('passes inventory search changes to the all-pages API query', async () => {
+test('filters inventory types locally after loading API inventory results', async () => {
   await loginAs(reader);
   await openInventory();
 
-  fireEvent.change(screen.getByLabelText('Busca'), { target: { value: 'viatura' } });
+  expect(await screen.findByRole('row', { name: 'Ver bens do tipo Ferramenta' })).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('Buscar tipo de bem'), { target: { value: 'viatura' } });
 
   await waitFor(() => {
-    expect(apiMocks.listAllInventory).toHaveBeenLastCalledWith(expect.objectContaining({
-      q: 'viatura',
-    }), expect.objectContaining({ signal: expect.anything() }));
+    expect(screen.queryByRole('row', { name: 'Ver bens do tipo Ferramenta' })).not.toBeInTheDocument();
   });
+  expect(apiMocks.listAllInventory).toHaveBeenCalledTimes(1);
 });
 
 test('rejects a profile not authorized by the backend and signs out', async () => {
@@ -326,12 +345,12 @@ test('rejects a profile not authorized by the backend and signs out', async () =
 
   expect(await screen.findByRole('alert')).toHaveTextContent('Perfil sem autorização.');
   await waitFor(() => expect(mockAuth.signOut).toHaveBeenCalledTimes(1));
-  expect(screen.queryByRole('heading', { name: /visão geral do patrimônio/i })).not.toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: /resumo do inventário/i })).not.toBeInTheDocument();
 });
 
 test('submits access requests without entering the application before a session is issued', async () => {
   await renderLogin();
-  fireEvent.click(screen.getByRole('button', { name: /solicitar cadastro/i }));
+  fireEvent.click(screen.getByRole('button', { name: /solicitar acesso/i }));
 
   fireEvent.change(screen.getByLabelText(/nome completo/i), { target: { value: 'Pessoa Autorizada' } });
   fireEvent.change(screen.getByLabelText(/e-mail/i), { target: { value: 'pessoa@cbmsp.test' } });
@@ -344,7 +363,7 @@ test('submits access requests without entering the application before a session 
     options: { data: { full_name: 'Pessoa Autorizada' } },
   });
   expect(await screen.findByRole('status')).toHaveTextContent(/confirme seu e-mail/i);
-  expect(screen.queryByRole('heading', { name: /visão geral do patrimônio/i })).not.toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: /resumo do inventário/i })).not.toBeInTheDocument();
 });
 
 test('logs out from the side navigation and returns to the integrated login screen', async () => {
@@ -353,7 +372,7 @@ test('logs out from the side navigation and returns to the integrated login scre
   fireEvent.click(screen.getByRole('button', { name: 'Sair' }));
 
   expect(mockAuth.signOut).toHaveBeenCalledTimes(1);
-  expect(await screen.findByRole('heading', { name: /entrar no almoxarifado/i })).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: /entrar no sistema/i })).toBeInTheDocument();
 });
 
 test('registers a physical unit through an inventory movement', async () => {
@@ -369,7 +388,9 @@ test('registers a physical unit through an inventory movement', async () => {
     Promise.resolve(paged(approvalStatus === 'approved' ? [approvedType] : [])));
   await loginAs(administrator);
 
-  fireEvent.click(screen.getByRole('button', { name: /novo item/i }));
+  fireEvent.click(screen.getByRole('button', { name: /abrir navega/i }));
+  fireEvent.click(screen.getByRole('link', { name: 'Movimentar inventário' }));
+  await screen.findByRole('heading', { name: /movimentação de estoque/i });
   fireEvent.change(screen.getByLabelText('Tipo de bem'), { target: { value: approvedType.name } });
   await waitFor(() => expect(apiMocks.listInventoryTypes).toHaveBeenCalledWith(
     approvedType.name, 0, 25, 'approved', expect.objectContaining({ signal: expect.any(AbortSignal) }),
@@ -385,7 +406,7 @@ test('registers a physical unit through an inventory movement', async () => {
   fireEvent.change(screen.getByLabelText('Situação de uso'), { target: { value: 'operacional' } });
   fireEvent.change(screen.getByLabelText(/condição/i), { target: { value: 'bom' } });
   fireEvent.change(screen.getByLabelText('Observação da movimentação'), { target: { value: 'Entrada inicial' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Registrar movimentação' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Registrar bem' }));
 
   await waitFor(() => {
     expect(apiMocks.createInventoryMovement).toHaveBeenCalledWith(expect.objectContaining({
@@ -410,6 +431,7 @@ test('allows an administrator to approve a pending inventory type through the AP
   await loginAs(administrator);
 
   fireEvent.click(screen.getByRole('button', { name: 'Aprovar tipo' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Confirmar aprovação' }));
 
   await waitFor(() => {
     expect(apiMocks.reviewInventoryType).toHaveBeenCalledWith('type-pending-001', 'approve');
@@ -420,7 +442,7 @@ test('allows an administrator to approve a pending inventory type through the AP
 test('opens inventory history, toggles the UUID column, and switches the theme', async () => {
   await loginAs(reader);
   await openInventory();
-  fireEvent.click(screen.getByRole('button', { name: 'Ver itens físicos de Ferramenta' }));
+  fireEvent.click(screen.getByRole('row', { name: 'Ver bens do tipo Ferramenta' }));
   expect(await screen.findByText('Chave de impacto')).toBeInTheDocument();
 
   fireEvent.click((await screen.findAllByRole('button', { name: /ver histórico/i }))[0]);

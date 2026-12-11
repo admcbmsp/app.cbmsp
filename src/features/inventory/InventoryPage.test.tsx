@@ -1,10 +1,14 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { listAllInventory } from '../../services/api';
+import { listAllInventory, listAllInventoryTypes } from '../../services/api';
 import type { ApiAppUserDto as AppUser, InventoryItemDto } from '../../services/api/dto';
 import { InventoryPage } from './InventoryPage';
 
-jest.mock('../../services/api', () => ({ listAllInventory: jest.fn() }));
+jest.mock('../../services/api', () => ({
+  listAllInventory: jest.fn(),
+  listAllInventoryTypes: jest.fn().mockResolvedValue([]),
+}));
 const mockListAllInventory = listAllInventory as jest.MockedFunction<typeof listAllInventory>;
+const mockListAllInventoryTypes = listAllInventoryTypes as jest.MockedFunction<typeof listAllInventoryTypes>;
 
 const user: AppUser = {
   id: 'reader-1',
@@ -41,6 +45,8 @@ const inventoryItem: InventoryItemDto = {
 beforeEach(() => {
   mockListAllInventory.mockReset();
   mockListAllInventory.mockResolvedValue([]);
+  mockListAllInventoryTypes.mockReset();
+  mockListAllInventoryTypes.mockResolvedValue([]);
 });
 
 test('searches only catalog registrations and leaves physical fields for the detail view', async () => {
@@ -67,8 +73,8 @@ test('searches only catalog registrations and leaves physical fields for the det
   expect(screen.queryByLabelText('EB')).not.toBeInTheDocument();
   expect(screen.queryByLabelText(/Localiza/i)).not.toBeInTheDocument();
 
-  fireEvent.change(screen.getByLabelText('Cadastro/registro'), { target: { value: 'Gerador' } });
-  expect(screen.getByLabelText('Cadastro/registro')).toHaveValue('Gerador');
+  fireEvent.change(screen.getByLabelText('Buscar tipo de bem'), { target: { value: 'Gerador' } });
+  expect(screen.getByLabelText('Buscar tipo de bem')).toHaveValue('Gerador');
   expect(mockListAllInventory).toHaveBeenCalledTimes(1);
 });
 
@@ -98,13 +104,13 @@ test('shows active filters as removable chips and clears all filters together', 
 
   const selectFilterValue = (filterName: RegExp, optionLabel: string) => {
     fireEvent.click(screen.getByRole('button', { name: filterName }));
-    fireEvent.click(screen.getByLabelText(optionLabel));
+    fireEvent.click(screen.getByRole('checkbox', { name: optionLabel }));
     fireEvent.click(screen.getByRole('button', { name: filterName }));
   };
-  selectFilterValue(/Categoria/, 'INTENDÊNCIA');
-  selectFilterValue(/Situação do cadastro/, 'Ativo');
-  selectFilterValue(/Condição/, 'Novo');
-  selectFilterValue(/Situação de uso/, 'Operacional');
+  selectFilterValue(/^Categoria$/, 'INTENDÊNCIA');
+  selectFilterValue(/^Situação do cadastro$/, 'Ativo');
+  selectFilterValue(/^Condição$/, 'Novo');
+  selectFilterValue(/^Situação de uso$/, 'Operacional');
 
   const categoryFilterButton = screen.getByRole('button', { name: /^Categoria$/ });
   expect(categoryFilterButton).toHaveTextContent('Categoria');

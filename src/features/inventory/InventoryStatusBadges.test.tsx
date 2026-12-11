@@ -31,7 +31,7 @@ test('shows a fallback when the item condition is missing', () => {
 test.each([
   ['operacional', 'Operacional'],
   ['em-manutencao', 'Em manutenção'],
-  ['inservivel', 'Inservível'],
+  ['inservivel', 'Fora de uso'],
   ['em-transito', 'Em trânsito (FMM)'],
 ] as const)('labels the %s operational status', (status, label) => {
   render(<NullableOperational status={status} />);

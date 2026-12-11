@@ -48,13 +48,13 @@ test('shows the selected item and formatted history events', () => {
 
   expect(screen.getByRole('dialog', { name: 'Histórico de alterações' })).toHaveAttribute('aria-modal', 'true');
   expect(screen.getByRole('heading', { name: 'Histórico de alterações' })).toBeInTheDocument();
-  expect(screen.getByText('Capacete de resgate')).toBeInTheDocument();
-  expect(screen.getByText('Patrimônio CBM-001 · Central')).toBeInTheDocument();
+  expect(screen.getByText('Equipamento')).toBeInTheDocument();
+  expect(screen.getByText(/Capacete de resgate · Nº de patrimônio CBM-001 · EB Central/)).toBeInTheDocument();
   expect(screen.getByText('Movimentado')).toBeInTheDocument();
   expect(screen.getByText('Movido para Sala 2.')).toBeInTheDocument();
   expect(screen.getByText('Por Mariana Costa')).toBeInTheDocument();
   expect(screen.getByText('Documento: OS-123')).toBeInTheDocument();
-  expect(screen.getByText('Eventos registrados pela API.')).toBeInTheDocument();
+  expect(screen.getByText('Alterações registradas para este bem.')).toBeInTheDocument();
   expect(screen.getByRole('article').querySelector('time')).not.toBeEmptyDOMElement();
 });
 
@@ -75,7 +75,7 @@ test('shows the loading error and hides the empty-history message', () => {
 test('shows the empty state after a successful history request with no events', () => {
   render(<HistoryDrawer item={item} entries={[]} loading={false} error="" close={jest.fn()} />);
 
-  expect(screen.getByText(/nenhum evento de hist/i)).toBeInTheDocument();
+  expect(screen.getByText(/ainda não há alterações registradas para este bem/i)).toBeInTheDocument();
 });
 
 test('closes from the backdrop and drawer controls', () => {

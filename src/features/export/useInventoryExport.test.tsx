@@ -83,7 +83,7 @@ test.each(['csv', 'pdf'] as const)('exports all loaded inventory as %s', async (
 
   act(() => result.current.exportAll(format));
 
-  expect(mockDownloadInventory).toHaveBeenCalledWith([item], defaultColumns, format, 'almoxarifado-cbm-sp');
+  expect(mockDownloadInventory).toHaveBeenCalledWith([item], defaultColumns, format, 'inventario-cbm-sp');
   expect(onExported).toHaveBeenCalledWith('Arquivo exportado.');
   expect(result.current.items).toBeNull();
 });
