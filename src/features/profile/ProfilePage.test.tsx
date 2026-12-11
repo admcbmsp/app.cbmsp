@@ -44,7 +44,7 @@ test('preloads the profile, selects a unit, and submits the edited profile value
   fireEvent.change(screen.getByRole('combobox', { name: 'Unidade' }), { target: { value: 'Hol' } });
   fireEvent.click(await screen.findByRole('option', { name: 'Holambra' }));
   fireEvent.change(screen.getByLabelText(/^Nome/), { target: { value: 'Maria' } });
-  fireEvent.change(screen.getByLabelText('Telefone de contato'), { target: { value: '(19) 99999-0000' } });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Telefone de contato' }), { target: { value: '(19) 99999-0000' } });
   fireEvent.click(screen.getByRole('button', { name: 'Salvar perfil' }));
 
   await waitFor(() => {
@@ -71,11 +71,13 @@ test('requires selecting a suggested unit when a search has been typed', async (
   expect(onSave).not.toHaveBeenCalled();
 });
 
-test('shows a server save error on the profile form', async () => {
-  const onSave = jest.fn().mockRejectedValue(new Error('Unidade inválida.'));
-  render(<ProfilePage user={user} saving={false} onSave={onSave} onApiError={jest.fn()} />);
+test('reports a server save error to the app error handler', async () => {
+  const failure = new Error('Unidade inválida.');
+  const onSave = jest.fn().mockRejectedValue(failure);
+  const onApiError = jest.fn();
+  render(<ProfilePage user={{ ...user, unidade: 'Holambra' }} saving={false} onSave={onSave} onApiError={onApiError} />);
 
   fireEvent.click(screen.getByRole('button', { name: 'Salvar perfil' }));
 
-  expect(await screen.findByRole('alert')).toHaveTextContent('Unidade inválida.');
+  await waitFor(() => expect(onApiError).toHaveBeenCalledWith(failure));
 });

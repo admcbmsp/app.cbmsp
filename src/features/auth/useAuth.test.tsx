@@ -110,7 +110,7 @@ test('surfaces Supabase login failures and resets the busy state', async () => {
   expect(succeeded).toBe(false);
   expect(result.current.session).toBeNull();
   expect(result.current.authMessage?.tone).toBe('error');
-  expect(result.current.authMessage?.text).toMatch(/n.o foi poss.vel entrar/i);
+  expect(result.current.authMessage?.text).toBe('E-mail ou senha incorretos.');
   expect(result.current.authBusy).toBe(false);
   expect(apiMocks.getAppProfile).not.toHaveBeenCalled();
 });

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import App from './App';
 import * as api from './services/api';
 import { getSupabaseClient } from './services/supabase';
@@ -279,7 +279,7 @@ test('updates the profile through the API and refreshes the navbar name', async 
   fireEvent.change(await screen.findByLabelText(/Patente/), { target: { value: 'Cap.' } });
   fireEvent.change(await screen.findByRole('combobox', { name: 'Unidade' }), { target: { value: 'Itapira' } });
   fireEvent.click(await screen.findByRole('option', { name: 'Itapira' }));
-  fireEvent.change(screen.getByLabelText('Telefone de contato'), { target: { value: '(19) 99999-0000' } });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Telefone de contato' }), { target: { value: '(19) 99999-0000' } });
   fireEvent.change(screen.getByLabelText(/^Nome/), { target: { value: 'Maria' } });
   fireEvent.change(screen.getByLabelText(/^Sobrenome/), { target: { value: 'Silva' } });
   fireEvent.click(screen.getByRole('button', { name: 'Salvar perfil' }));
@@ -316,10 +316,11 @@ test('reader sees API inventory results and cannot create inventory records', as
 
   expect(await screen.findByRole('row', { name: 'Ver bens do tipo Ferramenta' })).toBeInTheDocument();
   expect(apiMocks.listAllInventory).toHaveBeenCalledWith(
-    expect.objectContaining({ q: '', eb: '' }),
-    expect.objectContaining({ signal: expect.anything() }),
+    {},
+    expect.objectContaining({ signal: expect.any(AbortSignal) }),
   );
-  expect(screen.queryByRole('button', { name: /novo item/i })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: /abrir navegação/i }));
+  expect(screen.queryByRole('link', { name: 'Movimentar inventário' })).not.toBeInTheDocument();
 });
 
 test('filters inventory types locally after loading API inventory results', async () => {
@@ -391,20 +392,21 @@ test('registers a physical unit through an inventory movement', async () => {
   fireEvent.click(screen.getByRole('button', { name: /abrir navega/i }));
   fireEvent.click(screen.getByRole('link', { name: 'Movimentar inventário' }));
   await screen.findByRole('heading', { name: /movimentação de estoque/i });
-  fireEvent.change(screen.getByLabelText('Tipo de bem'), { target: { value: approvedType.name } });
+  fireEvent.change(screen.getByRole('combobox', { name: 'Tipo de bem' }), { target: { value: approvedType.name } });
   await waitFor(() => expect(apiMocks.listInventoryTypes).toHaveBeenCalledWith(
     approvedType.name, 0, 25, 'approved', expect.objectContaining({ signal: expect.any(AbortSignal) }),
   ));
-  await screen.findByText('Tipo selecionado: Motosserra');
-  fireEvent.change(screen.getByLabelText(/número de patrimônio/i), { target: { value: 'CBM-002' } });
+  fireEvent.click(await screen.findByRole('option', { name: approvedType.name }));
+  expect(screen.getByText('Tipo selecionado: Motosserra')).toBeInTheDocument();
+  fireEvent.change(screen.getByRole('textbox', { name: 'Número de patrimônio' }), { target: { value: 'CBM-002' } });
   await screen.findByRole('option', { name: locationSgb.identifier });
-  fireEvent.change(screen.getByLabelText('SGB'), { target: { value: locationSgb.id } });
+  fireEvent.change(screen.getByRole('combobox', { name: 'SGB' }), { target: { value: locationSgb.id } });
   await screen.findByRole('option', { name: 'EB PAULÍNIA' });
-  fireEvent.change(screen.getByLabelText('EB'), { target: { value: locationEb.id } });
+  fireEvent.change(screen.getByRole('combobox', { name: 'EB' }), { target: { value: locationEb.id } });
   await screen.findByRole('option', { name: locationEntity.identifier });
-  fireEvent.change(screen.getByLabelText('Local'), { target: { value: locationEntity.id } });
-  fireEvent.change(screen.getByLabelText('Situação de uso'), { target: { value: 'operacional' } });
-  fireEvent.change(screen.getByLabelText(/condição/i), { target: { value: 'bom' } });
+  fireEvent.change(screen.getByRole('combobox', { name: 'Local' }), { target: { value: locationEntity.id } });
+  fireEvent.change(screen.getByRole('combobox', { name: 'Situação de uso' }), { target: { value: 'operacional' } });
+  fireEvent.change(screen.getByRole('combobox', { name: 'Condição' }), { target: { value: 'bom' } });
   fireEvent.change(screen.getByLabelText('Observação da movimentação'), { target: { value: 'Entrada inicial' } });
   fireEvent.click(screen.getByRole('button', { name: 'Registrar bem' }));
 
@@ -423,7 +425,7 @@ test('registers a physical unit through an inventory movement', async () => {
       notes: 'Entrada inicial',
     }));
   });
-  expect(await screen.findByText('Unidade adicionada ao estoque.')).toBeInTheDocument();
+  expect(await screen.findByText('Bem cadastrado como ativo.')).toBeInTheDocument();
 });
 
 test('allows an administrator to approve a pending inventory type through the API', async () => {
@@ -439,23 +441,30 @@ test('allows an administrator to approve a pending inventory type through the AP
   expect(await screen.findByText(/tipo aprovado e disponível para movimentações/i)).toBeInTheDocument();
 });
 
-test('opens inventory history, toggles the UUID column, and switches the theme', async () => {
+test('opens inventory history, toggles the internal code column, and switches the theme', async () => {
   await loginAs(reader);
   await openInventory();
-  fireEvent.click(screen.getByRole('row', { name: 'Ver bens do tipo Ferramenta' }));
-  expect(await screen.findByText('Chave de impacto')).toBeInTheDocument();
+  fireEvent.click(await screen.findByRole('row', { name: 'Ver bens do tipo Ferramenta' }));
+  const itemActions = await screen.findByRole('button', { name: 'Ações para Ferramenta · CBM-001' });
+  expect(apiMocks.listAllInventory).toHaveBeenCalledWith(
+    { inventoryTypeId: activeItem.inventoryTypeId, eb: reader.unidade },
+    expect.objectContaining({ signal: expect.any(AbortSignal) }),
+  );
 
-  fireEvent.click((await screen.findAllByRole('button', { name: /ver histórico/i }))[0]);
-  expect(await screen.findByRole('heading', { name: /histórico de alterações/i })).toBeInTheDocument();
+  fireEvent.click(itemActions);
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Ver histórico' }));
+  const history = await screen.findByRole('dialog', { name: 'Histórico de alterações' });
   expect(apiMocks.listAllHistory).toHaveBeenCalledWith(
     activeItem.uuid,
     expect.objectContaining({ signal: expect.anything() }),
   );
-  fireEvent.click(screen.getAllByRole('button', { name: /fechar histórico/i })[1]);
+  fireEvent.keyDown(history, { key: 'Escape' });
+  expect(history).not.toBeInTheDocument();
 
   fireEvent.click(screen.getByRole('button', { name: /colunas/i }));
-  fireEvent.click(screen.getByRole('checkbox', { name: 'UUID' }));
-  expect(screen.getByRole('columnheader', { name: 'UUID' })).toBeInTheDocument();
+  const columns = screen.getByRole('group', { name: 'Colunas da tabela' });
+  fireEvent.click(within(columns).getByRole('checkbox', { name: 'Código interno' }));
+  expect(screen.getByRole('columnheader', { name: /código interno/i })).toBeInTheDocument();
 
   await act(async () => {
     fireEvent.click(screen.getByRole('button', { name: /ativar modo escuro/i }));
