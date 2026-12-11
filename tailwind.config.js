@@ -3,6 +3,11 @@ module.exports = {
   darkMode: 'class',
   content: ['./src/**/*.{js,jsx,ts,tsx}'],
   theme: {
+    borderRadius: {
+      sm: '0.125rem',
+      md: '0.25rem',
+      full: '9999px',
+    },
     extend: {
       borderRadius: {
         DEFAULT: '0.25rem',
@@ -41,6 +46,10 @@ module.exports = {
         sans: ['var(--font-sans)'],
         display: ['var(--font-display)'],
         mono: ['var(--font-mono)'],
+      },
+      fontSize: {
+        body: ['0.875rem', { lineHeight: '1.25rem' }],
+        label: ['0.75rem', { lineHeight: '1rem' }],
       },
     },
   },
